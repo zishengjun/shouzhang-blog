@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """后台用到的公共小工具：Markdown 渲染、摘要、浏览量、图片处理。"""
+import os
 import re
 
 import markdown as markdown库
+from markdown.preprocessors import Preprocessor
 from pygments.formatters import HtmlFormatter
 
 # Markdown 插件：代码块高亮、表格、脚注、目录锚点
@@ -25,12 +27,141 @@ from pygments.formatters import HtmlFormatter
 }
 
 
+# 媒体内嵌的占位符。Markdown 本身没有视频/音频语法，写作工具栏插入的是
+#   @[bilibili](BV1xx)  @[视频](上传/附件/a.mp4)  @[音频](...)  @[网易云](2136278792)
+# 这里先把它们替换成占位符，免得被 Markdown 当普通链接处理，
+# 渲染完再把占位符换成真正的 HTML。
+_媒体式 = re.compile(
+    r"@\[(bilibili|视频|音频|网易云)\]\(\s*([^)\s]+)\s*\)", re.IGNORECASE
+)
+
+
+class 媒体预处理(Preprocessor):
+    """把 @[种类](值) 换成播放器 HTML。
+
+    注册优先级 24，比 fenced_code(25) 低、比 html_block(20) 高。这个位置是试出来的：
+        · 比 fenced_code 高（如 26）：代码块还没被换成占位符，里面的示例会被误渲染
+        · 比 html_block 低：换出来的 <div> 会被 html_block 当成已处理过的块，
+          原样保留而不是被转义
+
+    换出来的东西用 htmlStash 存，那是 Markdown 官方的「原样输出」口子。
+    """
+
+    def run(self, 行们):
+        from xml.sax.saxutils import escape
+
+        def 换一行(行):
+            # 行内代码里的不碰：把 `...` 里的内容先挖出来
+            段们 = re.split(r"(`+[^`]*`+)", 行)
+            出 = []
+            for 段 in 段们:
+                if 段.startswith("`"):
+                    出.append(段)
+                    continue
+
+                def 换(命中):
+                    网页 = _媒体网页(命中.group(1), 命中.group(2))
+                    if not 网页:
+                        # 写法不对：原样显示成行内代码，别变成可点的坏链接
+                        return "`" + escape(命中.group(0)) + "`"
+                    return self.md.htmlStash.store(网页)
+
+                出.append(_媒体式.sub(换, 段))
+            return "".join(出)
+
+        return [换一行(行) for 行 in 行们]
+
+
+def _媒体网页(种类, 值):
+    """把一条媒体指令变成 HTML。值可能是 BV 号、数字 ID、或 上传/ 下的路径。"""
+    from django.utils.html import escape
+
+    种类 = 种类.lower()
+
+    if 种类 == "bilibili":
+        # 只认 BV 号，别的一律当没写 —— 免得有人塞个 javascript: 进来
+        if not re.fullmatch(r"BV[0-9A-Za-z]{10}", 值):
+            return ""
+        # 用官方的 iframe 外链播放器，比嵌 player.js 稳
+        return (
+            '<div class="媒体框 视频框">'
+            '<iframe src="//player.bilibili.com/player.html?bvid=%s&autoplay=0" '
+            'scrolling="no" frameborder="0" allowfullscreen="true" '
+            'loading="lazy"></iframe></div>' % escape(值)
+        )
+
+    if 种类 == "网易云":
+        if not 值.isdigit():
+            return ""
+        # 网易云只支持 http 的外链，https 会被拦，所以这里显式写 http
+        return (
+            '<div class="媒体框 音频框">'
+            '<iframe frameborder="no" marginwidth="0" marginheight="0" '
+            'src="//music.163.com/outchain/player?type=2&id=%s&auto=0&height=66" '
+            'loading="lazy"></iframe></div>' % escape(值)
+        )
+
+    # 本地视频 / 音频
+    if not 值.startswith("上传/"):
+        return ""
+    # 只允许这些后缀，别让 .svg 之类的东西进来当脚本执行
+    扩展名 = os.path.splitext(值)[1].lower()
+    if 种类 == "视频":
+        if 扩展名 not in {".mp4", ".webm", ".ogv", ".mov", ".m4v"}:
+            return ""
+        return (
+            '<div class="媒体框 视频框">'
+            '<video controls preload="metadata" src="%s"></video></div>' % escape(值)
+        )
+    if 扩展名 not in {".mp3", ".ogg", ".wav", ".m4a", ".flac", ".aac"}:
+        return ""
+    return (
+        '<div class="媒体框 音频框">'
+        '<audio controls preload="metadata" src="%s"></audio></div>' % escape(值)
+    )
+
+
+_图片地址 = re.compile(r'(<img[^>]+src=")([^"]+)(")', re.IGNORECASE)
+_媒体地址 = re.compile(r'(<(?:video|audio)[^>]+src=")([^"]+)(")', re.IGNORECASE)
+
+
+def _补前缀(结果):
+    """把正文里「上传/xxx」这种相对地址补成能访问的绝对路径。
+
+    为什么需要：正文里存的是 上传/文内图/x.png（存相对路径，换部署前缀不会失效），
+    但浏览器解析相对地址时是相对于「当前页面 URL」的。
+    文章页地址是 /文章/hello-world/，相对地址就变成 /文章/上传/... —— 404。
+    所以在渲染时统一补上 MEDIA_URL（它会随部署前缀变化）。
+
+    只补以 上传/ 开头的，外站图片和 /开头的绝对地址都不碰。
+    """
+    from django.conf import settings
+
+    前缀 = settings.MEDIA_URL  # 例如 /上传/ 或 /zisheng/上传/
+    if not 前缀.endswith("/"):
+        前缀 += "/"
+
+    def 换(命中):
+        地址 = 命中.group(2)
+        if 地址.startswith("上传/"):
+            # 前缀已经含 上传/ 了，只取文件名部分
+            余下 = 地址[len("上传/") :]
+            return 命中.group(1) + 前缀 + 余下 + 命中.group(3)
+        return 命中.group(0)
+
+    return _媒体地址.sub(换, _图片地址.sub(换, 结果))
+
+
 def 渲染(正文):
     """把 Markdown 转成 HTML。空内容返回空串。"""
     if not 正文:
         return ""
+
     网页 = markdown库.Markdown(extensions=扩展, extension_configs=扩展配置)
-    return 网页.convert(正文)
+    # 优先级 24：比 fenced_code(25) 低（代码块里的示例不会被误渲染），
+    # 比 html_block(20) 高（换成 HTML 后不会再被转义）。这个值是试出来的，别随便改。
+    网页.preprocessors.register(媒体预处理(网页), "媒体", 24)
+    return _补前缀(网页.convert(正文))
 
 
 _代码配色 = None

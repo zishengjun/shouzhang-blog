@@ -780,6 +780,237 @@ input[type="file"].输入::file-selector-button {
   cursor: pointer;
 }
 
+/* ============================================================ 写作工具栏 */
+.工具栏 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border-radius: var(--圆小) var(--圆小) 0 0;
+  background: #fff;
+  border: 1px solid var(--线);
+  border-bottom: none;
+}
+
+/* 工具栏和编辑器贴在一起，所以编辑器上方圆角去掉 */
+.工具栏 + .编辑器框 {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.工具栏组 {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.工具栏组.右 {
+  margin-left: auto;
+  gap: 9px;
+}
+
+.工具栏隔 {
+  width: 1px;
+  height: 20px;
+  background: var(--线);
+  margin: 0 5px;
+  flex: 0 0 1px;
+}
+
+.工具钮 {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--字);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .14s, color .14s, border-color .14s;
+}
+
+.工具钮:hover {
+  background: var(--主淡);
+  color: var(--主深);
+  border-color: #ddd6fb;
+}
+
+/* 用文字的按钮（H1 H2 H3 B I S {}）小一号、加粗，看起来才像按钮 */
+.工具钮 {
+  font-weight: 500;
+}
+
+.工具钮.打开 {
+  background: var(--主);
+  color: #fff;
+  border-color: var(--主);
+}
+
+/* 三个字母按钮（H1 H2 H3）小一号，免得挤 */
+.工具钮.钮粗,
+.工具钮.钮斜,
+.工具钮.钮删 {
+  font-weight: 750;
+}
+
+.工具钮.钮斜 {
+  font-style: italic;
+}
+
+.工具钮.钮删 {
+  text-decoration: line-through;
+}
+
+.字数 {
+  font-size: 12px;
+  color: var(--字很浅);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.上传状态 {
+  font-size: 12px;
+  color: var(--主深);
+  opacity: 0;
+  transition: opacity .2s;
+  white-space: nowrap;
+}
+
+.上传状态.在传 {
+  opacity: 1;
+}
+
+.上传状态.是错 {
+  color: #d3405c;
+}
+
+/* 工具栏弹出的小面板（表情、视频、音乐） */
+.编辑器面板 {
+  position: absolute;
+  z-index: 60;
+  margin-top: 38px;
+  background: #fff;
+  border: 1px solid var(--线);
+  border-radius: var(--圆小);
+  box-shadow: var(--阴影大);
+  padding: 10px;
+  width: 268px;
+}
+
+.工具栏组 {
+  position: relative;
+}
+
+.表情格 {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+}
+
+.表情项 {
+  border: none;
+  background: none;
+  font-size: 19px;
+  line-height: 1;
+  padding: 5px 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.表情项:hover {
+  background: var(--主淡);
+}
+
+.面板体 { display: flex; flex-direction: column; gap: 7px; }
+
+.面板标 { font-size: 12px; color: var(--字浅); font-weight: 600; }
+
+.面板输入 {
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--线);
+  border-radius: 7px;
+  padding: 0 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+.面板输入:focus { border-color: var(--主); box-shadow: 0 0 0 3px var(--主淡); }
+
+.面板注 { margin: 0; font-size: 11.5px; color: var(--字很浅); }
+
+.面板钮 {
+  height: 32px;
+  border: none;
+  border-radius: 7px;
+  background: var(--主);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.面板钮:hover { background: var(--主深); }
+
+.面板钮.淡 {
+  background: #fff;
+  border: 1px solid var(--线);
+  color: var(--字浅);
+}
+
+.面板钮.淡:hover { border-color: var(--主); color: var(--主深); }
+
+.面板隔 {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--字很浅);
+  position: relative;
+}
+
+.面板隔::before,
+.面板隔::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 38%;
+  height: 1px;
+  background: var(--线);
+}
+
+.面板隔::before { left: 0; }
+.面板隔::after { right: 0; }
+
+/* ============================================================ 全屏写作 */
+body.写作全屏 .顶栏,
+body.写作全屏 .后侧栏 {
+  display: none;
+}
+
+body.写作全屏 .后主区 {
+  padding: 14px 20px 20px;
+}
+
+body.写作全屏 .写布局 {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+body.写作全屏 .CodeMirror {
+  height: calc(100vh - 250px);
+}
+
+body.写作全屏 .区块 {
+  display: none;
+}
+
 /* ============================================================ 登录页 */
 .登录页 {
   min-height: 100vh;

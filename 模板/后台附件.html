@@ -1,0 +1,162 @@
+{% extends "后台基页.html" %}
+{% load static %}
+{% block 标题 %}附件管理{% endblock %}
+
+{% block 主区 %}
+<div class="区块">
+  <span class="区块圆">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M21.4 11.05 12.3 20.1a5.4 5.4 0 0 1-7.6-7.6l9.2-9.2a3.6 3.6 0 0 1 5.1 5.1l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/>
+    </svg>
+  </span>
+  附件管理
+</div>
+
+<div class="白卡" style="margin-bottom:18px">
+  <h3 class="白卡题">
+    上传目录
+    <span style="font-size:12.5px;font-weight:500;color:#a5a2b8">
+      共 {{ 文件们|length }} 个文件 · 合计 {{ 总大小|filesizeformat }}
+    </span>
+  </h3>
+
+  <div class="工具条" style="margin-bottom:0">
+    <button class="按钮 主" type="button" id="传文件">＋ 上传文件</button>
+    <span class="说明" style="margin:0 0 0 4px">
+      图片自动进 <code>上传/文内图/</code>，其它进 <code>上传/附件/</code>
+    </span>
+  </div>
+  <div id="上传结果" class="说明" style="margin-top:10px"></div>
+</div>
+
+{% if 文件们 %}
+<div class="白卡">
+  <table class="表格">
+    <thead>
+      <tr>
+        <th style="width:70px">预览</th>
+        <th>文件名</th>
+        <th style="width:96px">大小</th>
+        <th style="width:150px">时间</th>
+        <th style="width:210px"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for 一 in 文件们 %}
+      <tr>
+        <td>
+          {% if 一.是不是图 %}
+          <img src="{{ 一.网址 }}" alt=""
+               style="width:52px;height:38px;object-fit:cover;border-radius:6px;border:1px solid #e8e6f0">
+          {% else %}
+          <span style="font-size:20px">📄</span>
+          {% endif %}
+        </td>
+        <td class="题列" style="word-break:break-all">{{ 一.路径 }}</td>
+        <td style="font-size:12.5px;color:#a5a2b8">{{ 一.大小|filesizeformat }}</td>
+        <td style="font-size:12.5px;color:#a5a2b8">{{ 一.时间|date:"Y-m-d H:i" }}</td>
+        <td style="text-align:right">
+          <button class="小签钮 复制钮" type="button" data-地址="{{ 一.网址 }}" data-路径="{{ 一.路径 }}"
+                  data-是图="{% if 一.是不是图 %}1{% else %}0{% endif %}"
+                  style="padding:3px 10px;font-size:12px">复制引用</button>
+          <a class="小签钮" href="{{ 一.网址 }}" target="_blank"
+             style="padding:3px 10px;font-size:12px">打开</a>
+          <form method="post" style="display:inline"
+                onsubmit="return confirm('删掉 {{ 一.路径|escapejs }}？引用了它的文章会显示不出图。')">
+            {% csrf_token %}
+            <input type="hidden" name="删" value="{{ 一.路径 }}">
+            <button class="小签钮" type="submit"
+                    style="padding:3px 10px;font-size:12px;border-color:#f8ccd3;color:#d3405c">删</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="白卡">
+  <div class="空行">还没有上传过任何文件。<br>
+    <span style="font-size:12.5px">写文章时点工具栏的 🖼 或 📎 也可以上传。</span>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block 脚本 %}
+<script>
+(function () {
+  "use strict";
+
+  function 取CSRF() {
+    var 枚 = document.cookie.split("; ");
+    for (var i = 0; i < 枚.length; i += 1) {
+      if (枚[i].indexOf("csrftoken=") === 0) return 枚[i].slice(10);
+    }
+    var 藏 = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    return 藏 ? 藏.value : "";
+  }
+
+  var 结果 = document.getElementById("上传结果");
+
+  document.getElementById("传文件").addEventListener("click", function () {
+    var 选 = document.createElement("input");
+    选.type = "file";
+    选.multiple = true;
+    选.addEventListener("change", function () {
+      Array.prototype.forEach.call(选.files, function (文件) {
+        var 数据 = new FormData();
+        数据.append("文件", 文件);
+        // 按类型自动归类：图片进文内图，其它进附件
+        数据.append("种类", 文件.type.indexOf("image/") === 0 ? "图" : "附件");
+        数据.append("csrfmiddlewaretoken", 取CSRF());
+        结果.textContent = "正在上传 " + 文件.name + "…";
+
+        fetch("/写/上传/", { method: "POST", body: 数据 })
+          .then(function (回) { return 回.json(); })
+          .then(function (体) {
+            if (体.ok) {
+              结果.textContent = "上传好了：" + 体.路径 + "，刷新页面就能看到";
+              setTimeout(function () { location.reload(); }, 700);
+            } else {
+              结果.textContent = "失败：" + (体.错误 || "未知错误");
+            }
+          })
+          .catch(function () {
+            结果.textContent = "上传失败，看看文件大小或网络";
+          });
+      });
+    });
+    选.click();
+  });
+
+  // 复制 Markdown 引用
+  document.querySelectorAll(".复制钮").forEach(function (钮) {
+    钮.addEventListener("click", function () {
+      var 是图 = 钮.dataset.是图 === "1";
+      var 文字 = 是图
+        ? "![" + 钮.dataset.路径.split("/").pop() + "](" + 钮.dataset.路径 + ")"
+        : "[📎 " + 钮.dataset.路径.split("/").pop() + "](" + 钮.dataset.路径 + ")";
+
+      var 备 = function (成功) {
+        var 原 = 钮.textContent;
+        钮.textContent = 成功 ? "已复制" : "复制失败";
+        setTimeout(function () { 钮.textContent = 原; }, 1500);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(文字).then(function () { 备(true); }, function () { 备(false); });
+      } else {
+        // 老浏览器兜底
+        var 区 = document.createElement("textarea");
+        区.value = 文字;
+        document.body.appendChild(区);
+        区.select();
+        try { 备(document.execCommand("copy")); } catch (e) { 备(false); }
+        document.body.removeChild(区);
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

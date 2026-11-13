@@ -81,6 +81,7 @@
 
       <div class="导航组">
         <div class="后导航标">站点</div>
+        <a class="后导航项{% if 后台栏目 == '附件' %} 选中{% endif %}" href="{% url '附件管理' %}">附件管理</a>
         <a class="后导航项{% if 后台栏目 == '设置' %} 选中{% endif %}" href="{% url '后台设置' %}">网站设置</a>
         <a class="后导航项{% if 后台栏目 == '个人' %} 选中{% endif %}" href="{% url '后台个人' %}">个人中心</a>
       </div>

@@ -7,8 +7,10 @@
     admin 还留着（/后台/），两者并存，互不影响。
 """
 import json
+import os
 import re
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login as 登录, logout as 退出
 from django.contrib.auth.decorators import login_required
@@ -47,7 +49,7 @@ def 要登录(视图):
 def _安全的下一步(值):
     """只允许站内路径，避免 ?下一步=https://坏站点 把人带走（开放重定向）。
 
-    //evil.com 和 /\evil.com 都会被浏览器当成另一个站，所以也要挡。
+    //evil.com 和 /\\evil.com 都会被浏览器当成另一个站，所以也要挡。
     """
     值 = (值 or "").strip()
     if 值.startswith("/") and not 值.startswith("//") and not 值.startswith("/\\"):
@@ -376,4 +378,176 @@ def 个人中心(请求):
             "总数": 文章.objects.count(),
             "后台栏目": "个人",
         },
+    )
+
+
+# ================================================================ 上传
+# 允许的图片后缀。别信浏览器给的 Content-Type，那玩意儿随便改。
+# 注意没有 svg：SVG 本质是 XML，能内嵌 <script> 和 onload，等于允许上传网页。
+# 上传目录是公开可读的，放一个能执行脚本的文件上去就是自找 XSS。要用 SVG 请先转成 PNG。
+图片后缀 = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".avif"}
+# 单个文件上限：图片 20MB，其它附件 50MB
+图片上限 = 20 * 1024 * 1024
+附件上限 = 50 * 1024 * 1024
+
+# 附件里不允许出现的后缀。上传目录是公开可读的（/上传/ 直接发文件），
+# 让人传个 .py/.exe/.html 上去就等于开了个投毒点。
+危险后缀 = {
+    ".py", ".pyc", ".pyo", ".sh", ".bat", ".cmd", ".com", ".exe", ".dll",
+    ".ps1", ".vbs", ".js", ".mjs", ".jar", ".php", ".asp", ".aspx", ".jsp",
+    ".html", ".htm", ".xhtml", ".svgz", ".msi", ".scr", ".hta", ".cgi",
+}
+
+
+def _安全文件名(原名):
+    """只保留汉字、字母、数字、点、横线、下划线。
+
+    为什么：文件名会变成 URL 的一部分，也是磁盘路径的一部分。
+    原始的 ../ 之类会把文件写到上传目录外面去。
+    """
+    名 = os.path.basename(原名 or "")
+    主, 扩展 = os.path.splitext(名)
+    主 = re.sub(r"[^\w\u4e00-\u9fa5\-]", "_", 主).strip("_.")[:60] or "文件"
+    扩展 = re.sub(r"[^\w.]", "", 扩展).lower()
+    return 主 + 扩展
+
+
+def _看起来是图片(文件):
+    """看文件头判断是不是真图片。别信浏览器报的 Content-Type，那个随便改。
+
+    为什么值得多这一步：上传目录是公开可读的，把一个带 HTML 的「.png」
+    传上去，浏览器按后缀当图片渲染，但如果哪里 sniff 成 HTML 就能挂 XSS。
+    """
+    文件.seek(0)
+    头 = 文件.read(32)
+    文件.seek(0)
+
+    特征 = [
+        b"\x89PNG\r\n\x1a\n",  # PNG
+        b"\xff\xd8\xff",  # JPEG
+        b"GIF87a",  # GIF
+        b"GIF89a",
+        b"BM",  # BMP
+    ]
+    if any(头.startswith(x) for x in 特征):
+        return True
+    # WebP: RIFF....WEBP
+    if 头[:4] == b"RIFF" and 头[8:12] == b"WEBP":
+        return True
+    # AVIF / HEIC：ftyp 盒子
+    if 头[4:8] == b"ftyp":
+        return True
+    return False
+
+
+def _落盘(文件, 子目录, 上限):
+    """把上传的文件存进 上传/<子目录>/，返回 (相对路径 or None, 错误 or None)。
+
+    相对路径是相对 MEDIA_ROOT 的，模板里用 /上传/ + 它 就能访问。
+    """
+    if not 文件:
+        return None, "没有收到文件"
+    if 文件.size > 上限:
+        return None, "文件太大了（上限 %d MB）" % (上限 // 1024 // 1024)
+
+    名 = _安全文件名(文件.name)
+    扩展 = os.path.splitext(名)[1].lower()
+    if 子目录 == "文内图":
+        if 扩展 not in 图片后缀:
+            return None, "只收图片（%s）" % "、".join(sorted(图片后缀))
+        if not _看起来是图片(文件):
+            return None, "这个文件的内容不是图片（只看后缀判断不了）"
+    elif 扩展 in 危险后缀:
+        return None, "这个后缀不允许上传：%s" % 扩展
+
+    目标目录 = os.path.join(settings.MEDIA_ROOT, 子目录)
+    os.makedirs(目标目录, exist_ok=True)
+
+    # 重名就加序号，别覆盖别人的文件
+    目标 = os.path.join(目标目录, 名)
+    序号 = 2
+    while os.path.exists(目标):
+        主, 扩展2 = os.path.splitext(名)
+        目标 = os.path.join(目标目录, "%s-%d%s" % (主, 序号, 扩展2))
+        序号 += 1
+
+    with open(目标, "wb") as 写:
+        for 块 in 文件.chunks():
+            写.write(块)
+
+    return 子目录 + "/" + os.path.basename(目标), None
+
+
+@要登录
+@require_POST
+def 上传文件(请求):
+    """正文插图 / 附件共用的上传接口，返回 JSON。
+
+    返回值里同时给「相对路径」和「可直接用的 URL」：
+      · Markdown 里写 ![](上传/文内图/x.png) —— 用 路径
+      · 浏览器预览 / 附件下载 —— 用 网址
+
+    为什么返回双份：模板里 MEDIA_URL 会随部署前缀变化（/zisheng/上传/），
+    但正文里存绝对路径会在换前缀时失效，所以存相对路径、展示用完整网址。
+    """
+    种类 = 请求.POST.get("种类") or "图"
+    子目录 = "文内图" if 种类 == "图" else "附件"
+    上限 = 图片上限 if 种类 == "图" else 附件上限
+
+    相对, 错误 = _落盘(请求.FILES.get("文件"), 子目录, 上限)
+    if 错误:
+        return JsonResponse({"ok": False, "错误": 错误}, status=400)
+
+    # 正文里要存的是「相对站点根」的路径，也就是带 上传/ 前缀的那种。
+    # 为什么不用完整的 /上传/... ：正文里存绝对路径，一旦部署前缀变了
+    # （域名根 / 与 /zisheng/ 两种），老文章里的图就全挂了。
+    正文路径 = "上传/" + 相对
+    网址 = settings.MEDIA_URL + 相对
+    return JsonResponse(
+        {
+            "ok": True,
+            "路径": 正文路径,  # 存进 Markdown 用这个
+            "网址": 网址,  # 页面上显示 / 附件链接用这个
+            "文件名": os.path.basename(相对),
+            "是不是图": 子目录 == "文内图",
+        }
+    )
+
+
+@要登录
+def 附件管理(请求):
+    """列出 上传/ 下的东西，方便知道有什么、删掉不要的。"""
+    if 请求.method == "POST":
+        相对 = (请求.POST.get("删") or "").strip()
+        # 只允许删上传目录里的东西，别让 ../ 跑出去
+        全路径 = os.path.abspath(os.path.join(settings.MEDIA_ROOT, 相对))
+        根 = os.path.abspath(settings.MEDIA_ROOT)
+        if 全路径.startswith(根 + os.sep) and os.path.isfile(全路径):
+            os.remove(全路径)
+            messages.success(请求, "删掉了 %s" % os.path.basename(全路径))
+        else:
+            messages.error(请求, "删不了：这个文件不在上传目录里")
+        return redirect("附件管理")
+
+    文件们 = []
+    for 当前, _子, 名字们 in os.walk(settings.MEDIA_ROOT):
+        for 名 in 名字们:
+            全 = os.path.join(当前, 名)
+            相对 = os.path.relpath(全, settings.MEDIA_ROOT).replace(os.sep, "/")
+            文件们.append(
+                {
+                    "路径": 相对,
+                    "网址": settings.MEDIA_URL + 相对,
+                    "大小": os.path.getsize(全),
+                    "时间": timezone.datetime.fromtimestamp(os.path.getmtime(全)),
+                    "是不是图": os.path.splitext(名)[1].lower() in 图片后缀,
+                }
+            )
+    文件们.sort(key=lambda 项: 项["时间"], reverse=True)
+
+    总大小 = sum(项["大小"] for 项 in 文件们)
+    return render(
+        请求,
+        "后台附件.html",
+        {"文件们": 文件们, "总大小": 总大小, "后台栏目": "附件"},
     )
