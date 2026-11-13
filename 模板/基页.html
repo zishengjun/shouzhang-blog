@@ -1,0 +1,83 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7fbff">
+<title>{% block 标题 %}{{ 站点名 }}{% endblock %}</title>
+<meta name="description" content="{% block 描述 %}{{ 一句话 }}{% endblock %}">
+<link rel="icon" href="{% static '图/头像.png' %}">
+<link rel="preload" as="image" href="{% static '图/背景.jpg' %}">
+<link rel="stylesheet" href="{% static '样式/基础.css' %}">
+<link rel="stylesheet" href="{% static '样式/布局.css' %}">
+<link rel="stylesheet" href="{% static '样式/首屏.css' %}">
+<link rel="stylesheet" href="{% static '样式/文章.css' %}">
+<link rel="stylesheet" href="{% static '样式/组件.css' %}">
+<link rel="stylesheet" href="{% static '样式/转屏.css' %}">
+{% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}
+{% block 头部 %}{% endblock %}
+</head>
+<body class="{% block 页面类型 %}{% endblock %}">
+
+<!-- 手机竖屏时提示横过来：这站的版式是按横屏设计的 -->
+<div class="转屏提示" id="转屏提示">
+  <div class="转屏图标">📱</div>
+  <div class="转屏字">把手机横过来看</div>
+  <div class="转屏小字">这个站是按横屏做的</div>
+  <button class="转屏跳过" type="button" id="转屏跳过">继续竖屏看</button>
+</div>
+
+<div class="整页">
+    <!-- ============================ 左侧栏 ============================ -->
+    <aside class="侧栏">
+      <div class="侧栏顶部">
+        <div class="天空带">
+          <div class="云 云-a"></div>
+          <div class="云 云-b"></div>
+          <div class="云 云-c"></div>
+        </div>
+        <div class="头像框">
+          <img class="头像" src="{% static '图/头像.png' %}" alt="头像">
+        </div>
+        <p class="头像下字">{{ 头像下字|default:"记录我的成长" }}</p>
+      </div>
+
+      <p class="一句话">{{ 一句话 }}</p>
+
+      <nav class="导航">
+        {% for 项 in 导航 %}
+        <a class="导航项{% if 栏目 and 栏目 == 项.键 %} 选中{% endif %}"
+           href="{% if 项.键 == '登录' %}{% url '登录' %}{% else %}/{{ 项.地址 }}/{% endif %}">
+          <span class="导航图标 图标-{{ 项.图标 }}"></span>
+          <span class="导航字">{{ 项.名 }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+
+      <div class="侧栏底">
+        <a class="侧栏小字" href="/后台/">写作后台</a>
+        {% block 侧栏分类 %}
+        {% if 侧栏分类 %}
+        <div class="侧栏分类">
+          <div class="侧栏小标题">分类</div>
+          {% for 一 in 侧栏分类 %}
+          <a class="分类行" href="{{ 一.网址 }}">
+            <span>{{ 一.名字 }}</span><span class="数目">{{ 一.数 }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% endblock %}
+      </div>
+    </aside>
+
+    <!-- ============================ 主区 ============================ -->
+    <main class="主区">
+      {% block 主区 %}{% endblock %}
+    </main>
+</div>
+
+{% block 脚本 %}{% endblock %}
+<script src="{% static '脚本/转屏.js' %}"></script>
+</body>
+</html>

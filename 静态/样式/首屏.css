@@ -1,0 +1,300 @@
+/* ============================================================
+   首屏：画布 1300×900 里的主区（侧栏另占 300）
+   ------------------------------------------------------------
+   全部用 px，因为整块画布会被 JS 等比缩放；
+   用 vw/vh 会「缩放后再按窗口算一遍」，等于缩两次。
+   ============================================================ */
+
+.首屏 {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 440px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 背景图 */
+.首屏图 {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 26%;
+  background-repeat: no-repeat;
+  z-index: -2;
+}
+
+/* 遮罩：只在左半边压暗，右半边干净 —— 字不能压到人物身上 */
+.首屏罩 {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg,
+      rgba(14, 22, 34, .54) 0%,
+      rgba(14, 22, 34, .44) 20%,
+      rgba(14, 22, 34, .24) 36%,
+      rgba(14, 22, 34, .07) 44%,
+      transparent 48%),
+    linear-gradient(180deg,
+      rgba(14, 22, 34, .42) 0%,
+      transparent 13%,
+      transparent 85%,
+      rgba(14, 22, 34, .44) 100%);
+}
+
+/* ---------------------------------------------------------- 顶部 */
+.首屏顶 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(14px, 3vh, 28px) 34px 0 clamp(20px, 4vw, 54px);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* 大标题：左对齐 */
+.大标题 {
+  margin: 0;
+  font-size: clamp(22px, 3.2vh, 40px);
+  font-weight: 800;
+  letter-spacing: .07em;
+  color: #fff;
+  text-align: left;
+  line-height: 1.2;
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1px 2px rgba(8, 16, 28, .55);
+}
+
+.副标区 {
+  text-align: right;
+  padding-top: 4px;
+  flex: 0 0 auto;
+}
+
+.副标 {
+  margin: 0;
+  font-size: clamp(11px, 1.4vh, 15px);
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: .07em;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(8, 16, 28, .7);
+}
+
+.副标英 {
+  margin: 4px 0 0;
+  font-size: 10px;
+  font-style: italic;
+  color: rgba(255, 255, 255, .74);
+  letter-spacing: .1em;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(8, 16, 28, .6);
+}
+
+/* ---------------------------------------------------------- 文字块 */
+/* 左边一整块，宽度卡死 —— 绝不伸到人物身上 */
+.首屏内容 {
+  position: absolute;
+  left: clamp(20px, 4vw, 54px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(44%, 520px);
+  text-align: left;
+  z-index: 2;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(8, 16, 28, .6);
+}
+
+.招呼 {
+  margin: 0 0 12px;
+  font-size: clamp(12px, 1.9vh, 18px);
+  color: rgba(255, 255, 255, .96);
+  letter-spacing: .1em;
+}
+
+/* 「欢迎来访」也左对齐 */
+.欢迎 {
+  font-size: clamp(40px, 8.6vh, 82px);
+  font-weight: 800;
+  letter-spacing: .1em;
+  line-height: 1.14;
+  margin: 0 0 16px;
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 2px 6px rgba(8, 16, 28, .5);
+}
+
+.域名 {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: clamp(13px, 2.4vh, 24px);
+  letter-spacing: .34em;
+  color: #fff;
+  margin: 0 0 8px;
+  text-shadow: 0 1px 3px rgba(8, 16, 28, .65);
+}
+
+.个博 {
+  font-size: clamp(10px, 1.8vh, 17px);
+  letter-spacing: .28em;
+  color: rgba(255, 255, 255, .94);
+  margin: 0 0 clamp(18px, 4.4vh, 44px);
+  text-shadow: 0 1px 3px rgba(8, 16, 28, .6);
+}
+
+/* ============================================================
+   发光：剪辑软件那套做法
+   ------------------------------------------------------------
+     1. 本体文字不发光，保持锐利
+     2. 复制一份本体文字
+     3. 副本往下挪一点
+     4. 把副本模糊掉
+   挪下去那份就是光晕，看着像光从字底溢出来。
+
+   为什么不用 text-shadow：模糊半径一大（40px+），浏览器会把阴影
+   裁进矩形图层，屏幕上就是一块发光方块 —— 踩过。
+   ============================================================ */
+.大标题::before,
+.欢迎::before {
+  content: attr(data-glow);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: -1;
+  color: #fff;
+  text-shadow: none;
+  transform: translateY(6px);
+  filter: blur(8px);
+  opacity: .9;
+  pointer-events: none;
+  user-select: none;
+  animation: 呼吸 4.4s ease-in-out infinite;
+}
+
+.欢迎::before {
+  transform: translateY(10px);
+  filter: blur(14px);
+  opacity: .85;
+}
+
+.大标题::after,
+.欢迎::after {
+  content: attr(data-glow);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: -1;
+  color: #fff4d8;
+  text-shadow: none;
+  transform: translateY(12px);
+  filter: blur(20px);
+  opacity: .75;
+  pointer-events: none;
+  user-select: none;
+  animation: 呼吸外 4.4s ease-in-out infinite;
+}
+
+.欢迎::after {
+  transform: translateY(20px);
+  filter: blur(32px);
+  opacity: .7;
+}
+
+@keyframes 呼吸 {
+  0%, 100% { opacity: .8; }
+  50% { opacity: 1; }
+}
+
+@keyframes 呼吸外 {
+  0%, 100% { opacity: .6; }
+  50% { opacity: .9; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .大标题::before, .大标题::after,
+  .欢迎::before, .欢迎::after { animation: none; }
+}
+
+/* ---------------------------------------------------------- 两个按钮 */
+.两个按钮 {
+  display: flex;
+  gap: 15px;
+}
+
+/* 按钮用渐变（不是纯色） */
+.按钮 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(120px, 18vh, 168px);
+  height: clamp(34px, 4.6vh, 46px);
+  padding: 0 22px;
+  font-size: clamp(11.5px, 1.5vh, 15px);
+  letter-spacing: .12em;
+  border-radius: 3px;
+  transition: transform .16s, box-shadow .16s, filter .16s, border-color .16s;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.按钮.实心 {
+  background: linear-gradient(180deg, #a8c8ea 0%, #7fa9d9 48%, #5f8fc4 100%);
+  color: #fff;
+  border: 1px solid #93b8e4;
+  box-shadow: 0 6px 20px rgba(20, 44, 76, .32), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+
+.按钮.实心:hover {
+  background: linear-gradient(180deg, #b8d4f0 0%, #8fb7e4 48%, #6d9bcd 100%);
+  border-color: #a6c8ec;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(20, 44, 76, .4), inset 0 1px 0 rgba(255, 255, 255, .34);
+}
+
+.按钮.空心 {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .04) 100%);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .7);
+}
+
+.按钮.空心:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28) 0%, rgba(255, 255, 255, .1) 100%);
+  border-color: #fff;
+  transform: translateY(-2px);
+}
+
+/* ---------------------------------------------------------- 两角小字 */
+.首屏右下,
+.首屏左下 {
+  position: absolute;
+  font-size: 12px;
+  color: rgba(255, 255, 255, .82);
+  letter-spacing: .07em;
+  text-shadow: 0 1px 4px rgba(8, 16, 28, .8);
+  bottom: clamp(10px, 2.2vh, 22px);
+  z-index: 3;
+  line-height: 1.6;
+}
+
+.首屏右下 { right: 34px; }
+
+.首屏左下 { left: clamp(20px, 4vw, 54px); }
+
+.首屏左下的 .主页签 {
+  display: block;
+  font-size: 11px;
+  color: rgba(255, 255, 255, .6);
+}
+
+.首屏左下的 .备案 {
+  display: block;
+  color: rgba(255, 255, 255, .84);
+}

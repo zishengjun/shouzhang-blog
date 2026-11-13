@@ -1,0 +1,80 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}评论管理{% endblock %}
+
+{% block 主区 %}
+<div class="区块">
+  <span class="区块圆">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/>
+    </svg>
+  </span>
+  评论管理
+</div>
+
+<div class="工具条">
+  <a class="小签钮{% if not 状态 %} 选中{% endif %}" href="/写/评论/">全部</a>
+  <a class="小签钮{% if 状态 == '待审' %} 选中{% endif %}" href="/写/评论/?状态=待审">待审核</a>
+  <a class="小签钮{% if 状态 == '已通过' %} 选中{% endif %}" href="/写/评论/?状态=已通过">已通过</a>
+</div>
+
+<div class="白卡">
+  {% if 页.object_list %}
+    {% for 一 in 页.object_list %}
+    <div class="留言条" style="padding:18px 0">
+      <span class="留言头">{{ 一.昵称|slice:":1" }}</span>
+      <div class="留言体" style="flex:1">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="留言名">{{ 一.昵称 }}</span>
+          {% if 一.已通过 %}
+          <span style="font-size:11.5px;color:#1a7f5a;background:#eafaf3;padding:1px 8px;border-radius:999px">已通过</span>
+          {% else %}
+          <span style="font-size:11.5px;color:#a86a00;background:#fff6e5;padding:1px 8px;border-radius:999px">待审核</span>
+          {% endif %}
+          <span style="font-size:12px;color:#a5a2b8">{{ 一.创建时间|date:"Y-m-d H:i" }}</span>
+          <a href="{{ 一.文章.网址 }}" target="_blank"
+             style="font-size:12px;color:#5a8fd6">《{{ 一.文章.标题 }}》</a>
+        </div>
+        <div style="font-size:13.5px;color:#2c2a38;margin-top:6px;line-height:1.8">{{ 一.内容 }}</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <form method="post" style="display:inline">
+            {% csrf_token %}
+            <input type="hidden" name="编号" value="{{ 一.pk }}">
+            {% if 一.已通过 %}
+            <input type="hidden" name="动作" value="隐藏">
+            <button class="小签钮" type="submit" style="padding:3px 11px;font-size:12px">隐藏</button>
+            {% else %}
+            <input type="hidden" name="动作" value="通过">
+            <button class="小签钮" type="submit"
+                    style="padding:3px 11px;font-size:12px;background:#eafaf3;border-color:#c6efdd;color:#1a7f5a">通过</button>
+            {% endif %}
+          </form>
+          <form method="post" style="display:inline" onsubmit="return confirm('删掉这条留言？')">
+            {% csrf_token %}
+            <input type="hidden" name="动作" value="删除">
+            <input type="hidden" name="编号" value="{{ 一.pk }}">
+            <button class="小签钮" type="submit"
+                    style="padding:3px 11px;font-size:12px;border-color:#f8ccd3;color:#d3405c">删除</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    {% if 页.paginator.num_pages > 1 %}
+    <nav class="页码条">
+      {% if 页.has_previous %}
+      <a href="?页={{ 页.previous_page_number }}{% if 状态 %}&状态={{ 状态 }}{% endif %}">上一页</a>
+      {% else %}<span class="禁用">上一页</span>{% endif %}
+      <span class="当前">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
+      {% if 页.has_next %}
+      <a href="?页={{ 页.next_page_number }}{% if 状态 %}&状态={{ 状态 }}{% endif %}">下一页</a>
+      {% else %}<span class="禁用">下一页</span>{% endif %}
+    </nav>
+    {% endif %}
+  {% else %}
+  <div class="空行">
+    {% if 状态 == '待审' %}没有待审核的留言{% else %}还没有留言{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

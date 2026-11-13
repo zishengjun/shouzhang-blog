@@ -1,0 +1,76 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}网站设置{% endblock %}
+
+{% block 主区 %}
+<div class="区块">
+  <span class="区块圆">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 19.4 11a2 2 0 1 1 0 4z"/>
+    </svg>
+  </span>
+  网站设置
+</div>
+
+<form method="post" class="双栏" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">
+  {% csrf_token %}
+  <div class="白卡">
+    <h3 class="白卡题">基本信息</h3>
+
+    <div class="表单行">
+      <label class="表单标">站点名称</label>
+      <input class="输入" type="text" name="站点名" value="{{ 能改的.站点名 }}">
+      <p class="说明">显示在首页最上方和浏览器标题</p>
+    </div>
+
+    <div class="表单行">
+      <label class="表单标">站点副标题</label>
+      <input class="输入" type="text" name="站点副标题" value="{{ 能改的.站点副标题 }}">
+      <p class="说明">首页右上角那行字</p>
+    </div>
+
+    <div class="表单行">
+      <label class="表单标">域名</label>
+      <input class="输入" type="text" name="站点域名" value="{{ 能改的.站点域名 }}">
+      <p class="说明">首页大标题下面显示的域名</p>
+    </div>
+
+    <div class="表单行">
+      <label class="表单标">一句话</label>
+      <textarea class="文本域" name="一句话" rows="2">{{ 能改的.一句话 }}</textarea>
+      <p class="说明">显示在侧栏头像下方</p>
+    </div>
+
+    <div class="表单行">
+      <label class="表单标">头像下方小字</label>
+      <input class="输入" type="text" name="头像下字" value="{{ 能改的.头像下字 }}">
+    </div>
+
+    <div class="表单行" style="margin-bottom:0">
+      <label class="表单标">备案号</label>
+      <input class="输入" type="text" name="备案号" value="{{ 能改的.备案号 }}">
+      <p class="说明">首页左下角显示，留空就不显示</p>
+    </div>
+  </div>
+
+  <div>
+    <div class="白卡" style="margin-bottom:16px">
+      <h3 class="白卡题">保存</h3>
+      <button class="按钮 主" type="submit" style="width:100%">保存设置</button>
+      <p class="说明" style="margin-top:10px">
+        改的是 <code>配置.py</code>。保存后立刻生效，不用重启。
+      </p>
+    </div>
+
+    <div class="白卡">
+      <h3 class="白卡题">其它入口</h3>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <a class="按钮 次" href="/后台/" target="_blank">Django 高级后台</a>
+        <a class="按钮 次" href="/" target="_blank">看前台</a>
+      </div>
+      <p class="说明" style="margin-top:10px">
+        高级后台能改数据库里的一切，但样子没这里好看。
+      </p>
+    </div>
+  </div>
+</form>
+{% endblock %}

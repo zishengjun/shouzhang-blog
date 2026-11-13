@@ -1,0 +1,31 @@
+{% extends "基页.html" %}
+
+{% block 标题 %}登录 · {{ 站点名 }}{% endblock %}
+
+{% block 主区 %}
+<section class="登录区">
+  <div class="登录卡">
+    <h1 class="登录题">进后台写文章</h1>
+    <p class="登录副">这里是站长自己用的。看文章不用登录。</p>
+
+    {% if form.errors %}
+    <p class="登录错">用户名或密码不对，再试一次。</p>
+    {% endif %}
+
+    <form method="post" action="{% url '登录' %}">
+      {% csrf_token %}
+      <label class="登录标">用户名</label>
+      <input class="登录框" type="text" name="username" autocomplete="username" required autofocus>
+
+      <label class="登录标">密码</label>
+      <input class="登录框" type="password" name="password" autocomplete="current-password" required>
+
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <button class="登录钮" type="submit">进去</button>
+    </form>
+
+    <p class="登录脚"><a href="{% url '首页' %}">← 回首页</a></p>
+  </div>
+</section>
+{% endblock %}

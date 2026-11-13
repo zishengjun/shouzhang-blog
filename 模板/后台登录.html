@@ -1,0 +1,49 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · {{ 站点名 }}</title>
+<link rel="icon" href="{% static '图/头像.png' %}">
+<link rel="stylesheet" href="{% static '样式/后台.css' %}">
+</head>
+<body class="后台">
+
+<div class="登录页">
+  <div class="登录卡">
+    <div class="登录牌">
+      <span class="牌图">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5"/>
+        </svg>
+      </span>
+      <span class="牌字">子书梦夏</span>
+    </div>
+
+    <h1 class="登录题">写作后台</h1>
+    <p class="登录副">进来写点东西</p>
+
+    {% if 错误 %}<div class="登录错">{{ 错误 }}</div>{% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="下一步" value="{{ 下一步 }}">
+      <div class="表单行">
+        <label class="表单标">用户名</label>
+        <input class="输入" type="text" name="username" required autofocus autocomplete="username">
+      </div>
+      <div class="表单行">
+        <label class="表单标">密码</label>
+        <input class="输入" type="password" name="password" required autocomplete="current-password">
+      </div>
+      <button class="按钮 主" type="submit" style="width:100%;height:44px;margin-top:6px">进去</button>
+    </form>
+
+    <p style="text-align:center;margin:18px 0 0;font-size:12.5px;color:#a5a2b8">
+      <a href="/">← 回前台</a>
+    </p>
+  </div>
+</div>
+
+</body>
+</html>

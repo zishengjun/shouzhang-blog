@@ -1,0 +1,113 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block 标题 %}写作后台{% endblock %} · {{ 站点名 }}</title>
+<link rel="icon" href="{% static '图/头像.png' %}">
+<link rel="stylesheet" href="{% static '样式/后台.css' %}">
+{% block 头部 %}{% endblock %}
+</head>
+<body class="后台">
+
+<!-- ============================ 顶栏 ============================ -->
+<header class="顶栏">
+  <a class="牌" href="/写/">
+    <span class="牌图">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5"/>
+      </svg>
+    </span>
+    <span class="牌字">子书梦夏</span>
+  </a>
+
+  <form class="搜索" method="get" action="/写/文章/">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+    </svg>
+    <input type="search" name="找" value="{{ 关键词 }}" placeholder="搜文章…">
+  </form>
+
+  <div class="顶右">
+    <a class="顶钮" href="/" title="看前台" target="_blank">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v7H3V3h7"/>
+      </svg>
+    </a>
+    <span class="顶人">
+      <img src="{% static '图/头像.png' %}" alt="">
+      <span class="顶上圆"></span>
+    </span>
+    <a class="顶钮" href="/写/退出/" title="退出登录">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
+      </svg>
+    </a>
+  </div>
+</header>
+
+<div class="后台体">
+
+  <!-- ============================ 侧栏 ============================ -->
+  <aside class="后侧栏">
+    <div class="站长">
+      <img class="站长头" src="{% static '图/头像.png' %}" alt="">
+      <div class="站长文">
+        <b>{{ 请求.user.username|default:"子书梦夏" }}</b>
+        <span>正在写东西</span>
+      </div>
+    </div>
+
+    <nav class="后导航">
+      <div class="导航组">
+        <a class="后导航项{% if 后台栏目 == '首页' %} 选中{% endif %}" href="/写/">后台首页</a>
+        <a class="后导航项{% if 后台栏目 == '写文章' %} 选中{% endif %}" href="/写/文章/新/">撰写文章</a>
+        <a class="后导航项{% if 后台栏目 == '内容' %} 选中{% endif %}" href="/写/文章/">内容管理</a>
+      </div>
+
+      <div class="导航组">
+        <div class="后导航标">分类标签</div>
+        <a class="后导航项{% if 后台栏目 == '分类' %} 选中{% endif %}" href="/写/分类/">分类管理</a>
+        <a class="后导航项{% if 后台栏目 == '标签' %} 选中{% endif %}" href="/写/标签/">标签管理</a>
+      </div>
+
+      <div class="导航组">
+        <div class="后导航标">互动</div>
+        <a class="后导航项{% if 后台栏目 == '评论' %} 选中{% endif %}" href="/写/评论/">
+          评论管理
+          {% if 待审数 %}<span class="角标">{{ 待审数 }}</span>{% endif %}
+        </a>
+      </div>
+
+      <div class="导航组">
+        <div class="后导航标">站点</div>
+        <a class="后导航项{% if 后台栏目 == '设置' %} 选中{% endif %}" href="/写/设置/">网站设置</a>
+        <a class="后导航项{% if 后台栏目 == '个人' %} 选中{% endif %}" href="/写/个人/">个人中心</a>
+      </div>
+    </nav>
+
+    <div class="后侧底">
+      <a class="侧大按钮" href="/" target="_blank">进入前台</a>
+      <a class="侧大按钮 淡" href="/写/退出/">退出登录</a>
+    </div>
+  </aside>
+
+  <!-- ============================ 主内容 ============================ -->
+  <main class="后主区">
+    {% if messages %}
+    <div class="提示堆">
+      {% for 条 in messages %}
+      <div class="提示 提示-{{ 条.tags }}">{{ 条 }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% block 主区 %}{% endblock %}
+  </main>
+
+</div>
+
+<script src="{% static '脚本/后台.js' %}"></script>
+{% block 脚本 %}{% endblock %}
+</body>
+</html>

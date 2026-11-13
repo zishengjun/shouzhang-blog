@@ -1,0 +1,50 @@
+{% extends "基页.html" %}
+
+{% block 标题 %}{{ 文章.标题 }} · {{ 站点名 }}{% endblock %}
+{% block 描述 %}{{ 文章.摘要 }}{% endblock %}
+
+{% block 主区 %}
+<article class="正文区">
+  <header class="文章头">
+    <h1 class="文章标题">{{ 文章.标题 }}</h1>
+    <div class="文章元">
+      <span>{{ 文章.发布时间|date:"Y年n月j日" }}</span>
+      {% if 文章.分类 %}<a href="{{ 文章.分类.网址 }}">{{ 文章.分类.名字 }}</a>{% endif %}
+      <span>{{ 文章.读时 }} 分钟读完</span>
+      <span>{{ 文章.浏览量 }} 次浏览</span>
+      {% if not 文章.已发布 %}<span style="color:#b5701a">草稿</span>{% endif %}
+    </div>
+  </header>
+
+  <div class="正文">
+    {{ 文章.正文网页|safe }}
+  </div>
+
+  {% if 文章.标签.all %}
+  <div class="文章标签">
+    {% for 签 in 文章.标签.all %}
+    <a class="小签" href="{{ 签.网址 }}">{{ 签.名字 }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <nav class="上下篇">
+    {% if 上一篇 %}
+    <a href="{{ 上一篇.网址 }}">
+      <span class="方向">← 上一篇</span>
+      <span class="篇题">{{ 上一篇.标题 }}</span>
+    </a>
+    {% else %}
+    <a class="空"><span class="方向">← 上一篇</span><span class="篇题">没有了</span></a>
+    {% endif %}
+    {% if 下一篇 %}
+    <a href="{{ 下一篇.网址 }}" style="text-align:right">
+      <span class="方向">下一篇 →</span>
+      <span class="篇题">{{ 下一篇.标题 }}</span>
+    </a>
+    {% else %}
+    <a class="空" style="text-align:right"><span class="方向">下一篇 →</span><span class="篇题">没有了</span></a>
+    {% endif %}
+  </nav>
+</article>
+{% endblock %}

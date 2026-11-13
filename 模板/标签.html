@@ -1,0 +1,29 @@
+{% extends "基页.html" %}
+
+{% block 标题 %}标签：{{ 标签对象.名字 }} · {{ 站点名 }}{% endblock %}
+
+{% block 主区 %}
+<section class="列表区">
+  <div class="区块头">
+    <h2>#{{ 标签对象.名字 }}</h2>
+    <span class="更多">{{ 页.paginator.count }} 篇</span>
+  </div>
+
+  {% if 页.object_list %}
+  <div class="卡片列">
+    {% for 一 in 页.object_list %}
+    <a class="卡片" href="{{ 一.网址 }}">
+      <div class="卡片体">
+        {% if 一.分类 %}<div class="卡片头"><span class="小签">{{ 一.分类.名字 }}</span></div>{% endif %}
+        <h3 class="卡片题">{{ 一.标题 }}</h3>
+        <p class="卡片摘">{{ 一.摘要 }}</p>
+        <div class="卡片脚"><span>{{ 一.发布时间|date:"Y-m-d" }}</span></div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="空状态"><p class="空字">这个标签下还没有文章。</p></div>
+  {% endif %}
+</section>
+{% endblock %}

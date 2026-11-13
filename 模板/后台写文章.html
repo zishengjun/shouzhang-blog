@@ -1,0 +1,198 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}撰写文章{% endblock %}
+{% load static %}
+
+{% block 头部 %}
+<link rel="stylesheet" href="{% static '编辑器/lib/codemirror.css' %}">
+<link rel="stylesheet" href="{% static '样式/编辑器主题.css' %}">
+{% endblock %}
+
+{% block 主区 %}
+<div class="区块">
+  <span class="区块圆">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+    </svg>
+  </span>
+  {% if 文章 %}编辑文章{% else %}撰写新文章{% endif %}
+</div>
+
+<form method="post" class="写布局">
+  {% csrf_token %}
+  <div class="写主">
+    <input class="题输入" type="text" name="标题" value="{{ 文章.标题|default:'' }}"
+           placeholder="在这里输入标题…" autofocus required>
+
+    <div class="编辑器框">
+      <textarea id="正文框" name="正文">{{ 文章.正文|default:'' }}</textarea>
+    </div>
+    <p class="说明">用 Markdown 写。支持 <code># 标题</code>、<code>**粗体**</code>、<code>```代码块```</code>、<code>- 列表</code>、<code>&gt; 引用</code>、表格。</p>
+  </div>
+
+  <aside class="写侧">
+    <div class="侧卡">
+      <h4 class="侧卡题">发布</h4>
+
+      <div class="开关行">
+        <span>立即发布</span>
+        <button class="开关" type="button" id="开关-发布"
+                aria-checked="{% if 文章.已发布 or not 文章 %}true{% else %}false{% endif %}"></button>
+        <input type="hidden" name="已发布" id="藏-发布"
+               value="{% if 文章.已发布 or not 文章 %}1{% else %}0{% endif %}">
+      </div>
+
+      <div class="开关行">
+        <span>置顶</span>
+        <button class="开关" type="button" id="开关-置顶"
+                aria-checked="{% if 文章.置顶 %}true{% else %}false{% endif %}"></button>
+        <input type="hidden" name="置顶" id="藏-置顶" value="{% if 文章.置顶 %}1{% else %}0{% endif %}">
+      </div>
+
+      <div class="表单行" style="margin-top:14px">
+        <label class="表单标">发布时间</label>
+        <input class="输入" type="datetime-local" name="发布时间"
+               value="{{ 文章.发布时间|date:'Y-m-d\TH:i' }}">
+      </div>
+    </div>
+
+    <div class="侧卡">
+      <h4 class="侧卡题">分类</h4>
+      {% for 一 in 分类们 %}
+      <label class="分类勾">
+        <input type="radio" name="分类" value="{{ 一.pk }}"
+               {% if 文章.分类_id == 一.pk %}checked{% endif %}>
+        <span>{{ 一.名字 }}</span>
+      </label>
+      {% empty %}
+      <p class="说明">还没有分类，<a href="/写/分类/" style="color:#8b7cf6">去建一个</a></p>
+      {% endfor %}
+    </div>
+
+    <div class="侧卡">
+      <h4 class="侧卡题">标签</h4>
+      <input class="输入" type="text" name="标签" value="{{ 标签串 }}"
+             placeholder="用逗号隔开，比如：随笔，Python">
+      <p class="说明">不存在的标签会自动创建</p>
+    </div>
+
+    <div class="侧卡">
+      <h4 class="侧卡题">摘要与别名</h4>
+      <div class="表单行">
+        <label class="表单标">摘要（列表页显示）</label>
+        <textarea class="文本域" name="摘要" rows="3"
+                  placeholder="留空就自动从正文里抠">{{ 文章.摘要|default:'' }}</textarea>
+      </div>
+      <div class="表单行" style="margin-bottom:0">
+        <label class="表单标">网址别名</label>
+        <input class="输入" type="text" name="别名" value="{{ 文章.别名|default:'' }}"
+               placeholder="留空就用标题">
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="按钮 主" type="submit" name="继续写" value="0">
+        {% if 文章 %}保存修改{% else %}发布文章{% endif %}
+      </button>
+      <button class="按钮 次" type="submit" name="继续写" value="1">保存并继续写</button>
+      <a class="按钮 次" href="/写/文章/">返回列表</a>
+    </div>
+  </aside>
+</form>
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% static '编辑器/lib/codemirror.js' %}"></script>
+<script src="{% static '编辑器/addon/overlay.js' %}"></script>
+<script src="{% static '编辑器/mode/markdown/xml.js' %}"></script>
+<script src="{% static '编辑器/mode/markdown/markdown.js' %}"></script>
+<script src="{% static '编辑器/mode/markdown/gfm.js' %}"></script>
+<script src="{% static '编辑器/addon/active-line.js' %}"></script>
+<script src="{% static '编辑器/addon/closebrackets.js' %}"></script>
+<script src="{% static '编辑器/addon/matchbrackets.js' %}"></script>
+<script>
+(function () {
+  "use strict";
+
+  // 开关按钮：点一下翻转隐藏字段
+  {% for 键 in "发布,置顶"|make_list %}{% endfor %}
+  ["发布", "置顶"].forEach(function (名) {
+    var 钮 = document.getElementById("开关-" + 名);
+    var 藏 = document.getElementById("藏-" + 名);
+    if (!钮 || !藏) return;
+    钮.addEventListener("click", function () {
+      var 现在 = 钮.getAttribute("aria-checked") === "true";
+      钮.setAttribute("aria-checked", 现在 ? "false" : "true");
+      藏.value = 现在 ? "0" : "1";
+    });
+  });
+
+  // Markdown 编辑器
+  var 框 = document.getElementById("正文框");
+  if (框 && window.CodeMirror) {
+    var 编辑器 = CodeMirror.fromTextArea(框, {
+      mode: "gfm",
+      theme: "写稿",
+      lineNumbers: true,
+      lineWrapping: true,
+      styleActiveLine: true,
+      matchBrackets: true,
+      autoCloseBrackets: true,
+      indentUnit: 4,
+      tabSize: 4,
+      extraKeys: {
+        Tab: function (cm) {
+          cm.replaceSelection("    ", "end");
+        },
+        "Shift-Tab": "indentLess"
+      }
+    });
+
+    // 点提交前把编辑器内容写回 textarea（CodeMirror 不会自动同步）
+    框.form.addEventListener("submit", function () {
+      编辑器.save();
+    });
+
+    // Ctrl+S 保存
+    编辑器.addKeyMap({
+      "Ctrl-S": function () {
+        编辑器.save();
+        框.form.submit();
+      }
+    });
+
+    // 空文档时显示一句提示（CodeMirror 没有原生 placeholder）
+    var 提示 = "在这里写正文，支持 Markdown…";
+    function 画提示() {
+      var 空 = 编辑器.getValue().trim() === "";
+      var 旧 = document.querySelector(".空提示层");
+      if (空 && !旧) {
+        var 层 = document.createElement("div");
+        层.className = "空提示层";
+        层.textContent = 提示;
+        var 框元素 = 编辑器.getWrapperElement();
+        框元素.style.position = "relative";
+        框元素.appendChild(层);
+      } else if (!空 && 旧) {
+        旧.remove();
+      }
+    }
+    编辑器.on("change", 画提示);
+    画提示();
+
+    // 页面刚打开时容器可能还没算好高度，强制刷新一次
+    // （否则行号栏和光标会看不见 —— 踩过）
+    setTimeout(function () {
+      编辑器.refresh();
+    }, 60);
+    setTimeout(function () {
+      编辑器.refresh();
+    }, 400);
+    window.addEventListener("load", function () {
+      编辑器.refresh();
+    });
+
+    编辑器.focus();
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,208 @@
+/* ============================================================
+   登录页、搜索框、动态列表 —— 零散组件
+   ============================================================ */
+
+/* ---------------------------------------------------------- 登录 */
+.登录区 {
+  min-height: 70vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 50px 20px;
+}
+
+.登录卡 {
+  width: min(400px, 100%);
+  padding: 40px 36px 32px;
+  border: 1px solid var(--线);
+  border-radius: 20px;
+  background: var(--纸);
+  box-shadow: var(--阴影);
+}
+
+.登录题 { font-size: 21px; margin-bottom: 6px; }
+
+.登录副 { margin: 0 0 26px; font-size: 13px; color: var(--字很浅); }
+
+.登录错 {
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #fdecec;
+  color: #b52b2b;
+  font-size: 13px;
+}
+
+.登录标 {
+  display: block;
+  font-size: 12.5px;
+  color: var(--字浅);
+  margin: 14px 0 6px;
+}
+
+.登录框 {
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--线深);
+  border-radius: 10px;
+  background: var(--纸);
+  outline: none;
+  transition: border-color .16s, box-shadow .16s;
+}
+
+.登录框:focus {
+  border-color: var(--主色);
+  box-shadow: 0 0 0 3px var(--主色淡);
+}
+
+.登录钮 {
+  width: 100%;
+  height: 44px;
+  margin-top: 26px;
+  border: none;
+  border-radius: 10px;
+  background: var(--主色);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .16s, transform .16s;
+}
+
+.登录钮:hover { background: var(--主色深); transform: translateY(-1px); }
+
+.登录脚 {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--字很浅);
+}
+
+.登录脚 a:hover { color: var(--主色); }
+
+/* ---------------------------------------------------------- 搜索 */
+.搜 { display: flex; gap: 8px; }
+
+.搜框 {
+  width: 200px;
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--线);
+  border-radius: 9px;
+  background: var(--纸);
+  outline: none;
+  font-size: 13.5px;
+  transition: border-color .16s;
+}
+
+.搜框:focus { border-color: var(--主色); }
+
+.搜钮 {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--线);
+  border-radius: 9px;
+  background: var(--纸);
+  color: var(--字浅);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.搜钮:hover { border-color: var(--主色); color: var(--主色); }
+
+/* ---------------------------------------------------------- 分类描述 */
+.分类描述 {
+  margin: -14px 0 26px;
+  font-size: 13.5px;
+  color: var(--字浅);
+}
+
+/* ---------------------------------------------------------- 动态列表 */
+.动态列 {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-left: 2px solid var(--线);
+  margin-left: 8px;
+  padding-left: 0;
+}
+
+.动态条 {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 20px;
+  position: relative;
+  padding: 18px 0 18px 26px;
+}
+
+.动态条::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 27px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--纸);
+  border: 2px solid var(--主色);
+}
+
+.动态时间 {
+  font-size: 12.5px;
+  color: var(--字很浅);
+  padding-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.动态题 { font-size: 15.5px; margin-bottom: 6px; }
+.动态题 a:hover { color: var(--主色深); }
+
+.动态原文 {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--字浅);
+  line-height: 1.8;
+}
+
+/* ---------------------------------------------------------- 文章标签 */
+.文章标签 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 36px;
+  padding-top: 22px;
+  border-top: 1px solid var(--线);
+}
+
+/* ---------------------------------------------------------- 手机竖屏 */
+@media (max-width: 900px) and (orientation: portrait) {
+  .登录区 { min-height: 60vh; }
+
+  .登录卡 { padding: 28px 20px 24px; }
+
+  .区块头 { flex-wrap: wrap; }
+
+  .搜框 { width: 140px; }
+
+  .动态条 { grid-template-columns: 1fr; gap: 6px; padding-left: 20px; }
+}
+
+/* ---------------------------------------------------------- 手机横屏 */
+@media (max-height: 480px) and (orientation: landscape) {
+  .登录区 { min-height: 0; padding: 16px; }
+
+  .登录卡 { padding: 16px 20px 18px; border-radius: 14px; }
+
+  .登录题 { font-size: 16px; }
+
+  .登录副 { margin-bottom: 10px; font-size: 11.5px; }
+
+  .登录标 { margin: 8px 0 3px; font-size: 11px; }
+
+  .登录框 { height: 34px; font-size: 13px; }
+
+  .登录钮 { height: 36px; margin-top: 12px; font-size: 13.5px; }
+
+  .登录脚 { margin-top: 10px; font-size: 11.5px; }
+}

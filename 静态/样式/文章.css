@@ -1,0 +1,305 @@
+/* ============================================================
+   文章卡片、列表、正文排版
+   ============================================================ */
+
+/* ---------------------------------------------------------- 区块 */
+.最新,
+.列表区,
+.正文区 {
+  padding: 54px 46px 70px;
+  max-width: 1080px;
+}
+
+.区块头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.区块头 h2 {
+  font-size: 20px;
+  letter-spacing: .04em;
+}
+
+.区块头 h2::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 17px;
+  border-radius: 3px;
+  background: var(--主色);
+  margin-right: 10px;
+  vertical-align: -2px;
+}
+
+.更多 {
+  font-size: 13px;
+  color: var(--字浅);
+  transition: color .16s;
+}
+
+.更多:hover { color: var(--主色); }
+
+/* ---------------------------------------------------------- 卡片 */
+.卡片列 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 22px;
+}
+
+.卡片 {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--线);
+  border-radius: var(--圆);
+  overflow: hidden;
+  background: var(--纸);
+  transition: transform .18s, box-shadow .18s, border-color .18s;
+}
+
+.卡片:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--阴影大);
+  border-color: var(--线深);
+}
+
+.卡片图 {
+  height: 152px;
+  background-size: cover;
+  background-position: center;
+  background-color: var(--主色淡);
+}
+
+.卡片体 { padding: 18px 20px 16px; display: flex; flex-direction: column; flex: 1; }
+
+.卡片头 { display: flex; gap: 8px; margin-bottom: 8px; min-height: 20px; }
+
+.小签 {
+  font-size: 11.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--主色淡);
+  color: var(--主色深);
+  letter-spacing: .04em;
+}
+
+.置顶签 { background: var(--暖淡); color: #b5701a; }
+
+.卡片题 {
+  font-size: 16.5px;
+  margin-bottom: 8px;
+  transition: color .16s;
+}
+
+.卡片:hover .卡片题 { color: var(--主色深); }
+
+.卡片摘 {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--字浅);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.卡片脚 {
+  margin-top: auto;
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--字很浅);
+}
+
+/* ---------------------------------------------------------- 空状态 */
+.空状态 {
+  text-align: center;
+  padding: 70px 20px;
+  border: 1px dashed var(--线深);
+  border-radius: var(--圆);
+}
+
+.空字 { margin: 0 0 6px; color: var(--字浅); }
+
+.空小字 { margin: 0; font-size: 13px; color: var(--字很浅); }
+
+.空小字 a { color: var(--主色); border-bottom: 1px solid currentColor; }
+
+/* ---------------------------------------------------------- 分页 */
+.分页 {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 40px;
+  font-size: 13.5px;
+}
+
+.分页 a,
+.分页 span {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid var(--线);
+  color: var(--字浅);
+}
+
+.分页 a:hover { border-color: var(--主色); color: var(--主色深); }
+
+.分页 .当前 { background: var(--主色); border-color: var(--主色); color: #fff; font-weight: 650; }
+
+.分页 .禁用 { opacity: .4; }
+
+/* ---------------------------------------------------------- 文章正文 */
+.正文区 { max-width: 820px; }
+
+.文章头 { margin-bottom: 30px; padding-bottom: 22px; border-bottom: 1px solid var(--线); }
+
+.文章标题 {
+  font-size: clamp(24px, 3.4vw, 34px);
+  margin-bottom: 14px;
+  letter-spacing: -.01em;
+}
+
+.文章元 {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--字很浅);
+}
+
+.文章元 a { color: var(--主色); }
+
+.正文 {
+  font-size: 16px;
+  line-height: 1.95;
+  color: var(--字);
+}
+
+.正文 p { margin: 0 0 1.3em; }
+
+.正文 h2,
+.正文 h3,
+.正文 h4 {
+  margin: 2em 0 .8em;
+  line-height: 1.35;
+}
+
+.正文 h2 { font-size: 22px; }
+.正文 h3 { font-size: 18.5px; }
+.正文 h4 { font-size: 16px; }
+
+.正文 ul,
+.正文 ol { margin: 0 0 1.3em; padding-left: 1.5em; }
+
+.正文 li { margin: .35em 0; }
+
+.正文 a {
+  color: var(--主色深);
+  border-bottom: 1px solid currentColor;
+  transition: color .16s;
+}
+
+.正文 a:hover { color: var(--主色); }
+
+.正文 img {
+  border-radius: var(--圆小);
+  margin: 1.6em auto;
+  box-shadow: var(--阴影);
+}
+
+.正文 blockquote {
+  margin: 1.6em 0;
+  padding: 14px 20px;
+  border-left: 4px solid var(--主色);
+  background: var(--主色淡);
+  border-radius: 0 var(--圆小) var(--圆小) 0;
+  color: var(--字浅);
+}
+
+.正文 blockquote p:last-child { margin-bottom: 0; }
+
+.正文 code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: .9em;
+  background: var(--主色淡);
+  color: var(--主色深);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.正文 pre {
+  margin: 1.6em 0;
+  padding: 0;
+  border-radius: var(--圆小);
+  overflow: hidden;
+  background: #272822;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.正文 pre code {
+  display: block;
+  padding: 18px 20px;
+  overflow-x: auto;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+.正文 table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.6em 0;
+  font-size: 14px;
+}
+
+.正文 th,
+.正文 td {
+  border: 1px solid var(--线);
+  padding: 9px 13px;
+  text-align: left;
+}
+
+.正文 th { background: var(--侧栏底); font-weight: 650; }
+
+.正文 hr {
+  border: none;
+  border-top: 1px solid var(--线);
+  margin: 2.4em 0;
+}
+
+/* 上一篇 / 下一篇 */
+.上下篇 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 48px;
+  padding-top: 26px;
+  border-top: 1px solid var(--线);
+}
+
+.上下篇 a {
+  padding: 16px 18px;
+  border: 1px solid var(--线);
+  border-radius: var(--圆小);
+  transition: border-color .16s, background .16s;
+  min-height: 76px;
+}
+
+.上下篇 a:hover { border-color: var(--主色); background: var(--主色淡); }
+
+.上下篇 .方向 { font-size: 11.5px; color: var(--字很浅); display: block; margin-bottom: 4px; }
+
+.上下篇 .篇题 { font-size: 14.5px; color: var(--字); display: block; }
+
+.上下篇 .空 { opacity: .38; pointer-events: none; }
+

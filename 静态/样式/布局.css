@@ -1,0 +1,399 @@
+/* ============================================================
+   布局：左侧栏 + 主区
+   ------------------------------------------------------------
+   核心约束（用户要求）：
+     · 左侧栏（登录、我的主页…）**永远不出现滚动条**，一直完整可见
+     · 主区可以滚（看长文章）
+     · 不做等比缩放（试过，不合适）
+
+   怎么保证侧栏永不滚：
+     侧栏里各块的间距、字号、图标尺寸全部用 clamp(最小, vh 基准, 最大)。
+     窗口矮的时候间距自动收窄，高的时候自动放开，
+     所以从 500px 高到 1400px 高都能塞下，永远不会溢出。
+   ============================================================ */
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;          /* 视口不滚 */
+}
+
+.整页 {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------- 左侧栏 */
+.侧栏 {
+  width: 300px;
+  flex: 0 0 300px;
+  background: linear-gradient(180deg, var(--侧栏底) 0%, var(--侧栏底2) 100%);
+  border-right: 1px solid var(--线);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;          /* 关键：侧栏永不滚 */
+}
+
+/* 侧栏顶部：浅蓝天空 + 云，头像压在云上 */
+.侧栏顶部 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  padding-bottom: clamp(6px, 1.4vh, 18px);
+}
+
+.天空带 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: clamp(64px, 11vh, 116px);
+  overflow: hidden;
+  background: linear-gradient(180deg, #d3e4f5 0%, #e6f0fa 55%, #f3f9ff 100%);
+  z-index: 0;
+}
+
+/* 云：纯 CSS，零请求 */
+.云 {
+  position: absolute;
+  background: rgba(255, 255, 255, .82);
+  border-radius: 999px;
+}
+
+.云::before,
+.云::after {
+  content: "";
+  position: absolute;
+  background: inherit;
+  border-radius: 999px;
+}
+
+.云-a {
+  width: 62px;
+  height: 20px;
+  left: -8px;
+  top: 26px;
+}
+.云-a::before {
+  width: 30px;
+  height: 30px;
+  left: 10px;
+  top: -13px;
+}
+.云-a::after {
+  width: 22px;
+  height: 22px;
+  left: 34px;
+  top: -8px;
+}
+
+.云-b {
+  width: 54px;
+  height: 17px;
+  right: 4px;
+  top: 44px;
+  opacity: .7;
+}
+.云-b::before {
+  width: 26px;
+  height: 26px;
+  left: 8px;
+  top: -11px;
+}
+.云-b::after {
+  width: 18px;
+  height: 18px;
+  left: 30px;
+  top: -6px;
+}
+
+.云-c {
+  width: 90px;
+  height: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 62px;
+  opacity: .55;
+}
+.云-c::before {
+  width: 34px;
+  height: 34px;
+  left: 18px;
+  top: -15px;
+}
+.云-c::after {
+  width: 24px;
+  height: 24px;
+  left: 50px;
+  top: -9px;
+}
+
+/* 头像：尺寸跟高度走，矮屏自动变小 */
+.头像框 {
+  position: relative;
+  z-index: 2;
+  margin-top: clamp(34px, 6.2vh, 60px);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(40, 76, 116, .1), 0 10px 30px rgba(40, 76, 116, .16);
+  line-height: 0;
+}
+
+.头像 {
+  width: clamp(56px, 10vh, 92px);
+  height: clamp(56px, 10vh, 92px);
+  border-radius: 16px;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+  margin: 3px;
+}
+
+.头像下字 {
+  position: relative;
+  z-index: 2;
+  margin: clamp(5px, 1.1vh, 12px) 0 0;
+  font-size: clamp(10px, 1.3vh, 12px);
+  color: var(--字很浅);
+  letter-spacing: .08em;
+}
+
+.一句话 {
+  margin: clamp(8px, 1.6vh, 18px) 24px 0;
+  font-size: clamp(10.5px, 1.4vh, 12.5px);
+  line-height: 1.9;
+  color: var(--字很浅);
+  letter-spacing: .3px;
+  flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------- 导航 */
+/* 关键：这一块要能在剩余空间里自己收放，永远不溢出 */
+.导航 {
+  margin-top: clamp(10px, 2.4vh, 30px);
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0px, .3vh, 3px);
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.导航项 {
+  display: flex;
+  align-items: center;
+  gap: clamp(9px, 1.5vh, 13px);
+  padding: clamp(5px, 1.15vh, 11px) 14px;
+  border-radius: 10px;
+  color: var(--字浅);
+  font-size: clamp(12px, 1.6vh, 14.5px);
+  transition: background .16s, color .16s, transform .16s;
+  flex: 0 0 auto;
+}
+
+.导航项:hover {
+  background: #fff;
+  color: var(--主色深);
+  transform: translateX(2px);
+}
+
+.导航项.选中 {
+  background: #fff;
+  color: var(--主色深);
+  font-weight: 650;
+  box-shadow: var(--阴影);
+}
+
+/* 圆点图标 */
+.导航图标 {
+  width: clamp(21px, 2.9vh, 26px);
+  height: clamp(21px, 2.9vh, 26px);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: inline-block;
+  position: relative;
+  background: var(--主色);
+}
+
+.导航图标::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 52% 52%;
+  opacity: .95;
+}
+
+.图标-用户 { background: #3d9be9; }
+.图标-主页 { background: #6bb8f0; }
+.图标-动态 { background: #f5b942; }
+.图标-emo  { background: #e2574c; }
+.图标-视频 { background: #f2cf3d; }
+.图标-商店 { background: #45c07a; }
+.图标-关于 { background: #3d9be9; }
+
+.图标-用户::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z'/%3E%3C/svg%3E");
+}
+.图标-主页::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M12 7v5l3.5 2.2' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.图标-动态::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M13 2L4 14h6l-1 8 9-12h-6z'/%3E%3C/svg%3E");
+}
+.图标-emo::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='white' stroke-width='2.2'/%3E%3Cpath d='M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='9' cy='9.6' r='1.3' fill='white'/%3E%3Ccircle cx='15' cy='9.6' r='1.3' fill='white'/%3E%3C/svg%3E");
+}
+.图标-视频::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M9 6l9 6-9 6z'/%3E%3C/svg%3E");
+}
+.图标-商店::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M4 8h16l-1.4 12H5.4z'/%3E%3Cpath d='M9 8V6a3 3 0 0 1 6 0v2' fill='none' stroke='white' stroke-width='2.2'/%3E%3C/svg%3E");
+}
+.图标-关于::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='white' stroke-width='2.2'/%3E%3Cpath d='M8.5 9.5a3.5 3.5 0 1 1 5.4 3c-.9.6-1.4 1.1-1.4 2.1' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='18' r='1.4' fill='white'/%3E%3C/svg%3E");
+}
+
+.导航字 { white-space: nowrap; }
+
+/* ---------------------------------------------------------- 侧栏底部 */
+.侧栏底 {
+  margin-top: auto;
+  padding: clamp(6px, 1.6vh, 20px) 24px clamp(6px, 1.4vh, 16px);
+  flex: 0 0 auto;
+}
+
+.侧栏小字 {
+  font-size: clamp(10px, 1.3vh, 12px);
+  color: var(--字很浅);
+  border-bottom: 1px dashed var(--线深);
+  padding-bottom: 2px;
+}
+
+.侧栏小字:hover { color: var(--主色); }
+
+.侧栏分类 {
+  margin-top: clamp(4px, 1.2vh, 14px);
+}
+
+.侧栏小标题 {
+  font-size: clamp(9.5px, 1.2vh, 11.5px);
+  letter-spacing: 1.2px;
+  color: var(--字很浅);
+  text-transform: uppercase;
+  margin-bottom: clamp(2px, .6vh, 6px);
+}
+
+.分类行 {
+  display: flex;
+  justify-content: space-between;
+  font-size: clamp(10.5px, 1.35vh, 12.5px);
+  color: var(--字浅);
+  padding: clamp(1px, .35vh, 3px) 0;
+  border-bottom: 1px solid transparent;
+}
+
+.分类行:hover {
+  color: var(--主色深);
+  border-bottom-color: var(--线);
+}
+
+.数目 { color: var(--字很浅); font-size: 12px; }
+
+/* 极矮的屏（< 620px 高）分类先藏起来，保证导航和底部署名不滚 */
+@media (max-height: 620px) {
+  .侧栏分类 { display: none; }
+  .一句话 { margin-top: clamp(6px, 1.2vh, 12px); font-size: clamp(10px, 1.3vh, 11.5px); }
+}
+
+@media (max-height: 500px) {
+  .一句话 { display: none; }
+}
+
+@media (max-height: 400px) {
+  .侧栏底 { display: none; }
+}
+
+/* ---------------------------------------------------------- 主区 */
+.主区 {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--纸);
+  scrollbar-width: thin;
+  scrollbar-color: var(--线深) transparent;
+}
+
+.主区::-webkit-scrollbar { width: 8px; }
+.主区::-webkit-scrollbar-track { background: transparent; }
+.主区::-webkit-scrollbar-thumb {
+  background: var(--线深);
+  border-radius: 4px;
+}
+
+/* 首屏页：主区不滚 */
+body.首屏页 .主区 { overflow: hidden; }
+
+/* ---------------------------------------------------------- 窄屏：侧栏收窄 */
+@media (max-width: 1100px) {
+  .侧栏 { width: 248px; flex: 0 0 248px; }
+  .导航 { padding: 0 12px; }
+  .导航项 { padding-left: 11px; padding-right: 11px; }
+  .一句话 { margin-left: 18px; margin-right: 18px; }
+  .侧栏底 { padding-left: 18px; padding-right: 18px; }
+}
+
+/* 手机竖屏：侧栏横过来放到顶部 */
+@media (max-width: 760px) and (orientation: portrait) {
+  .整页 { flex-direction: column; }
+
+  .侧栏 {
+    width: 100%;
+    flex: 0 0 auto;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--线);
+  }
+
+  .侧栏顶部 { padding-bottom: 6px; }
+
+  .天空带 { height: 56px; }
+
+  .头像框 { margin-top: 26px; }
+
+  .头像 { width: 48px; height: 48px; border-radius: 12px; }
+
+  .头像下字 { display: none; }
+
+  .一句话 { display: none; }
+
+  .导航 {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 2px;
+    padding: 6px 10px 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .导航::-webkit-scrollbar { display: none; }
+
+  .导航项 { flex: 0 0 auto; padding: 6px 10px; font-size: 12px; }
+
+  .导航图标 { width: 20px; height: 20px; }
+
+  .侧栏底 { display: none; }
+
+  .主区 { flex: 1 1 auto; height: auto; min-height: 0; }
+}

@@ -1,0 +1,142 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}后台首页{% endblock %}
+
+{% block 主区 %}
+<div class="区块">
+  <span class="区块圆">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>
+    </svg>
+  </span>
+  博客数据
+</div>
+
+<div class="数据行">
+  <!-- 文章 -->
+  <a class="数据卡 卡粉" href="/写/文章/">
+    <div class="数据头">
+      <span>文章总计</span>
+      <span class="数据图">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>
+        </svg>
+      </span>
+    </div>
+    <div class="数据值">{{ 统计.文章总数 }} 篇文章</div>
+    <div class="数据脚">
+      <span>✎ 撰写新文章</span>
+      <span>◈ 已发布 {{ 统计.已发布 }}</span>
+    </div>
+  </a>
+
+  <!-- 评论 -->
+  <a class="数据卡 卡蓝" href="/写/评论/">
+    <div class="数据头">
+      <span>评论总计</span>
+      <span class="数据图">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/>
+        </svg>
+      </span>
+    </div>
+    <div class="数据值">{{ 统计.评论总数 }} 条评论</div>
+    <div class="数据脚">
+      <span>◍ 全部评论</span>
+      <span>◔ 待审 {{ 统计.待审核 }}</span>
+    </div>
+  </a>
+
+  <!-- 分类 -->
+  <a class="数据卡 卡青" href="/写/分类/">
+    <div class="数据头">
+      <span>分类总计</span>
+      <span class="数据图">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5"/>
+        </svg>
+      </span>
+    </div>
+    <div class="数据值">{{ 统计.分类总数 }} 个分类</div>
+    <div class="数据脚">
+      <span>◈ 标签 {{ 统计.标签总数 }} 个</span>
+      <span>✎ 管理分类</span>
+    </div>
+  </a>
+
+  <!-- 本月 -->
+  <a class="数据卡 卡黄" href="/写/文章/?状态=已发布">
+    <div class="数据头">
+      <span>本月新增</span>
+      <span class="数据图">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3 11h18"/>
+        </svg>
+      </span>
+    </div>
+    <div class="数据值">{{ 统计.本月新文 }} 篇新文</div>
+    <div class="数据脚">
+      <span>✎ 草稿 {{ 统计.草稿 }}</span>
+      <span>◔ 管理内容</span>
+    </div>
+  </a>
+</div>
+
+<div class="区块">
+  <span class="区块圆 青">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/>
+    </svg>
+  </span>
+  相关信息
+</div>
+
+<div class="双栏">
+  <!-- 最近文章 -->
+  <div class="白卡">
+    <h3 class="白卡题">
+      最近发布的文章
+      <a href="/写/文章/">看全部 →</a>
+    </h3>
+    {% if 最近文章 %}
+    <table class="表格">
+      <thead><tr><th>日期</th><th>文章标题</th></tr></thead>
+      <tbody>
+        {% for 一 in 最近文章 %}
+        <tr>
+          <td class="日期列">{{ 一.创建时间|date:"m.d" }}</td>
+          <td class="题列">
+            <a href="/写/文章/{{ 一.pk }}/">{{ 一.标题 }}</a>
+            {% if not 一.已发布 %}<span style="color:#a86a00;font-size:12px">［草稿］</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="空行">还没写过东西，<a href="/写/文章/新/" style="color:#8b7cf6">写第一篇</a>吧</div>
+    {% endif %}
+  </div>
+
+  <!-- 最近留言 -->
+  <div class="白卡">
+    <h3 class="白卡题">
+      最近收到的留言
+      <a href="/写/评论/">看全部 →</a>
+    </h3>
+    {% if 最近留言 %}
+      {% for 一 in 最近留言 %}
+      <div class="留言条">
+        <span class="留言头">{{ 一.昵称|slice:":1" }}</span>
+        <div class="留言体">
+          <div class="留言名">{{ 一.昵称 }}{% if not 一.已通过 %} <span style="color:#a86a00;font-size:11px">待审</span>{% endif %}</div>
+          <div class="留言原文">{{ 一.内容 }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="空行">还没有留言</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

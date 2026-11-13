@@ -1,0 +1,103 @@
+# -*- coding: utf-8 -*-
+"""后台管理界面。写文章、发草稿、管分类标签都在这儿。
+
+Django 的 admin 是白送的：模型注册一下就有列表、搜索、筛选、批量操作。
+自己用 FastAPI 从零画这些东西才是真的费时间。
+"""
+from django.contrib import admin
+from django.utils.html import format_html
+
+from .models import 分类, 友链, 留言, 文章, 标签
+
+
+class 标签内联(admin.TabularInline):
+    model = 文章.标签.through
+    extra = 0
+    verbose_name = "标签"
+    verbose_name_plural = "标签"
+
+
+@admin.register(文章)
+class 文章后台(admin.ModelAdmin):
+    list_display = ("标题", "分类", "状态标记", "置顶", "发布时间", "浏览量", "读时标记")
+    list_filter = ("已发布", "置顶", "分类", "标签", "发布时间")
+    list_editable = ("置顶",)
+    search_fields = ("标题", "正文", "摘要")
+    prepopulated_fields = {}
+    date_hierarchy = "发布时间"
+    filter_horizontal = ("标签",)
+    readonly_fields = ("浏览量", "创建时间", "修改时间")
+    ordering = ("-置顶", "-发布时间")
+
+    fieldsets = (
+        ("正文", {"fields": ("标题", "别名", "摘要", "正文", "封面")}),
+        ("归类", {"fields": ("分类", "标签", "作者")}),
+        ("发布", {"fields": ("已发布", "置顶", "发布时间")}),
+        ("统计", {"fields": ("浏览量", "创建时间", "修改时间"), "classes": ("collapse",)}),
+    )
+
+    def 状态标记(self, 对象):
+        if 对象.已发布:
+            return format_html('<span style="color:#1a7f37;font-weight:600">已发布</span>')
+        return format_html('<span style="color:#9a6700">草稿</span>')
+
+    状态标记.short_description = "状态"
+
+    def 读时标记(self, 对象):
+        return "%d 分钟" % 对象.读时()
+
+    读时标记.short_description = "读时"
+
+    def save_model(self, 请求, 对象, 表单, 变更):
+        if not 对象.作者:
+            对象.作者 = 请求.user
+        super().save_model(请求, 对象, 表单, 变更)
+
+
+@admin.register(分类)
+class 分类后台(admin.ModelAdmin):
+    list_display = ("名字", "别名", "文章数显示", "排序")
+    prepopulated_fields = {"别名": ("名字",)}
+    search_fields = ("名字",)
+
+    def 文章数显示(self, 对象):
+        return 对象.文章数()
+
+    文章数显示.short_description = "文章数"
+
+
+@admin.register(标签)
+class 标签后台(admin.ModelAdmin):
+    list_display = ("名字", "别名", "文章数显示")
+    prepopulated_fields = {"别名": ("名字",)}
+    search_fields = ("名字",)
+
+    def 文章数显示(self, 对象):
+        return 对象.文章数()
+
+    文章数显示.short_description = "文章数"
+
+
+@admin.register(友链)
+class 友链后台(admin.ModelAdmin):
+    list_display = ("名字", "地址", "描述", "排序")
+    list_editable = ("排序",)
+
+
+@admin.register(留言)
+class 留言后台(admin.ModelAdmin):
+    list_display = ("昵称", "文章", "内容摘要", "已通过", "创建时间")
+    list_filter = ("已通过", "创建时间")
+    list_editable = ("已通过",)
+    search_fields = ("昵称", "内容")
+    readonly_fields = ("创建时间", "来源IP")
+
+    def 内容摘要(self, 对象):
+        return 对象.内容[:40] + ("…" if len(对象.内容) > 40 else "")
+
+    内容摘要.short_description = "内容"
+
+
+admin.site.site_header = "子书梦夏 · 写作后台"
+admin.site.site_title = "写作后台"
+admin.site.index_title = "内容管理"

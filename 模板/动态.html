@@ -1,0 +1,31 @@
+{% extends "基页.html" %}
+
+{% block 标题 %}动态 · {{ 站点名 }}{% endblock %}
+
+{% block 主区 %}
+<section class="列表区">
+  <div class="区块头">
+    <h2>我的动态</h2>
+    <a class="更多" href="{% url '文章列表' %}">看文章 →</a>
+  </div>
+
+  {% if 页.object_list %}
+  <div class="动态列">
+    {% for 一 in 页.object_list %}
+    <div class="动态条">
+      <div class="动态时间">{{ 一.发布时间|date:"n月j日 H:i" }}</div>
+      <div class="动态体">
+        <h3 class="动态题"><a href="{{ 一.网址 }}">{{ 一.标题 }}</a></h3>
+        <p class="动态原文">{{ 一.摘要 }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="空状态">
+    <p class="空字">还没有动态。</p>
+    <p class="空小字">在后台建一个分类，别名写 <code>动态</code>，往里的文章就会出现在这。</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
