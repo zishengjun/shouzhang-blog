@@ -1,0 +1,13 @@
+# 依赖清单
+#
+# 装法（这台机器用的是 Python 3.15）：
+#     C:\Users\zisheng\AppData\Local\Programs\Python\Python315\python.exe -m pip install -r requirements.txt
+#
+# 为什么钉死版本：这台机器连不上 github / pypi 直连，靠镜像装包本来就不稳，
+# 版本漂移之后再装一次可能就装到不兼容的新版了。钉住＝换台机器也能复现。
+
+Django==5.2.19
+Markdown==3.11.3
+mysqlclient==2.3.1
+pillow==13.0.0
+Pygments==2.21.0
