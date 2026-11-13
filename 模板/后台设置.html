@@ -64,8 +64,8 @@
     <div class="白卡">
       <h3 class="白卡题">其它入口</h3>
       <div style="display:flex;flex-direction:column;gap:8px">
-        <a class="按钮 次" href="/后台/" target="_blank">Django 高级后台</a>
-        <a class="按钮 次" href="/" target="_blank">看前台</a>
+        <a class="按钮 次" href="{% url 'admin:index' %}" target="_blank">Django 高级后台</a>
+        <a class="按钮 次" href="{% url '首页' %}" target="_blank">看前台</a>
       </div>
       <p class="说明" style="margin-top:10px">
         高级后台能改数据库里的一切，但样子没这里好看。

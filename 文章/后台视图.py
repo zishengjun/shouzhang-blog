@@ -17,6 +17,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -25,11 +26,17 @@ from .models import 分类, 友链, 留言, 文章, 标签
 
 
 def 要登录(视图):
-    """没登录就跳我们自己的登录页（不是 admin 的）。"""
+    """没登录就跳我们自己的登录页（不是 admin 的）。
+
+    跳转用 reverse() 而不是拼 "/写/登录/"，这样部署在 /zisheng/ 前缀下
+    也能跳到正确地址（reverse 会自动带上脚本前缀）。
+    """
 
     def 包装(请求, *参数, **关键字):
         if not 请求.user.is_authenticated:
-            return redirect("/写/登录/?下一步=" + 请求.get_full_path())
+            # get_full_path() 返回的已经是百分号编码好的路径，不能再 quote 一次，
+            # 否则 /写/ 会变成 %25E5%2586%2599（双重编码），跳回来就是 404。（踩过）
+            return redirect(reverse("后台登录") + "?下一步=" + 请求.get_full_path())
         return 视图(请求, *参数, **关键字)
 
     包装.__name__ = 视图.__name__
@@ -37,11 +44,22 @@ def 要登录(视图):
 
 
 # ================================================================ 登录
+def _安全的下一步(值):
+    """只允许站内路径，避免 ?下一步=https://坏站点 把人带走（开放重定向）。
+
+    //evil.com 和 /\evil.com 都会被浏览器当成另一个站，所以也要挡。
+    """
+    值 = (值 or "").strip()
+    if 值.startswith("/") and not 值.startswith("//") and not 值.startswith("/\\"):
+        return 值
+    return ""
+
+
 def 后台登录(请求):
     if 请求.user.is_authenticated:
         return redirect("后台首页")
 
-    下一步 = 请求.GET.get("下一步") or 请求.POST.get("下一步") or "后台首页"
+    下一步 = _安全的下一步(请求.GET.get("下一步") or 请求.POST.get("下一步"))
     错误 = ""
     if 请求.method == "POST":
         用户名 = (请求.POST.get("username") or "").strip()
@@ -49,7 +67,7 @@ def 后台登录(请求):
         用户 = authenticate(请求, username=用户名, password=密码)
         if 用户 is not None and 用户.is_staff:
             登录(请求, 用户)
-            return redirect(下一步)
+            return redirect(下一步 or "后台首页")
         错误 = "用户名或密码不对" if 用户 is None else "这个账号没有后台权限"
 
     return render(请求, "后台登录.html", {"错误": 错误, "下一步": 下一步})
@@ -57,7 +75,7 @@ def 后台登录(请求):
 
 def 后台退出(请求):
     退出(请求)
-    return redirect("/写/登录/")
+    return redirect("后台登录")
 
 
 # ================================================================ 首页
@@ -129,6 +147,12 @@ def 写文章(请求, 编号=None):
             对象.正文 = 数据.get("正文") or ""
             对象.已发布 = 数据.get("已发布") == "1"
             对象.置顶 = 数据.get("置顶") == "1"
+
+            # 封面：勾了「去掉封面」就清空，传了新图就换，什么都没动就保持原样
+            if 数据.get("去封面") == "1":
+                对象.封面 = None
+            elif 请求.FILES.get("封面"):
+                对象.封面 = 请求.FILES["封面"]
 
             分类编号 = 数据.get("分类") or ""
             对象.分类 = 分类.objects.filter(pk=分类编号).first() if 分类编号 else None

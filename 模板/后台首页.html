@@ -13,7 +13,7 @@
 
 <div class="数据行">
   <!-- 文章 -->
-  <a class="数据卡 卡粉" href="/写/文章/">
+  <a class="数据卡 卡粉" href="{% url '后台文章' %}">
     <div class="数据头">
       <span>文章总计</span>
       <span class="数据图">
@@ -31,7 +31,7 @@
   </a>
 
   <!-- 评论 -->
-  <a class="数据卡 卡蓝" href="/写/评论/">
+  <a class="数据卡 卡蓝" href="{% url '后台评论' %}">
     <div class="数据头">
       <span>评论总计</span>
       <span class="数据图">
@@ -48,7 +48,7 @@
   </a>
 
   <!-- 分类 -->
-  <a class="数据卡 卡青" href="/写/分类/">
+  <a class="数据卡 卡青" href="{% url '后台分类' %}">
     <div class="数据头">
       <span>分类总计</span>
       <span class="数据图">
@@ -65,7 +65,7 @@
   </a>
 
   <!-- 本月 -->
-  <a class="数据卡 卡黄" href="/写/文章/?状态=已发布">
+  <a class="数据卡 卡黄" href="{% url '后台文章' %}?状态=已发布">
     <div class="数据头">
       <span>本月新增</span>
       <span class="数据图">
@@ -96,7 +96,7 @@
   <div class="白卡">
     <h3 class="白卡题">
       最近发布的文章
-      <a href="/写/文章/">看全部 →</a>
+      <a href="{% url '后台文章' %}">看全部 →</a>
     </h3>
     {% if 最近文章 %}
     <table class="表格">
@@ -106,7 +106,7 @@
         <tr>
           <td class="日期列">{{ 一.创建时间|date:"m.d" }}</td>
           <td class="题列">
-            <a href="/写/文章/{{ 一.pk }}/">{{ 一.标题 }}</a>
+            <a href="{% url '写文章改' 一.pk %}">{{ 一.标题 }}</a>
             {% if not 一.已发布 %}<span style="color:#a86a00;font-size:12px">［草稿］</span>{% endif %}
           </td>
         </tr>
@@ -114,7 +114,7 @@
       </tbody>
     </table>
     {% else %}
-    <div class="空行">还没写过东西，<a href="/写/文章/新/" style="color:#8b7cf6">写第一篇</a>吧</div>
+    <div class="空行">还没写过东西，<a href="{% url '写文章' %}" style="color:#8b7cf6">写第一篇</a>吧</div>
     {% endif %}
   </div>
 
@@ -122,7 +122,7 @@
   <div class="白卡">
     <h3 class="白卡题">
       最近收到的留言
-      <a href="/写/评论/">看全部 →</a>
+      <a href="{% url '后台评论' %}">看全部 →</a>
     </h3>
     {% if 最近留言 %}
       {% for 一 in 最近留言 %}

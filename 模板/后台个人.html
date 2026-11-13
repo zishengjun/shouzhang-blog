@@ -1,4 +1,5 @@
 {% extends "后台基页.html" %}
+{% load static %}
 {% block 标题 %}个人中心{% endblock %}
 
 {% block 主区 %}
@@ -13,7 +14,7 @@
 
 <div class="双栏" style="grid-template-columns:320px minmax(0,1fr);align-items:start">
   <div class="白卡" style="text-align:center">
-    <img src="/static/图/头像.png" alt=""
+    <img src="{% static '图/头像.png' %}" alt=""
          style="width:88px;height:88px;border-radius:50%;object-fit:cover;margin:6px auto 14px;
                 box-shadow:0 8px 24px rgba(139,124,246,.28)">
     <div style="font-size:17px;font-weight:700">{{ 请求.user.username }}</div>

@@ -67,6 +67,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "站点.上下文.站点信息",
+                "站点.上下文.后台角标",
             ],
         },
     },
@@ -109,14 +110,15 @@ STATICFILES_DIRS = [基础目录 / "静态"]
 
 MEDIA_URL = "上传/"
 MEDIA_ROOT = 基础目录 / "上传"
-
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# 登录相关：后台在 /后台/，登录页在 /登录/
+# 登录相关：写作后台在 /写/，admin 在 /后台/，两者并存
 # 注意：admin 自己会在 /后台/login/ 处理未登录，
 # 这里配的 LOGIN_URL 是给「要登录的普通视图」用的。
+# 为什么重定向到 /写/ 而不是 /后台/：前台那个登录页写明是「进后台写文章」，
+# 用户真正要进的是自写的写作后台，不是 Django admin。
 LOGIN_URL = "/登录/"
-LOGIN_REDIRECT_URL = "/后台/"
+LOGIN_REDIRECT_URL = "/写/"
 LOGOUT_REDIRECT_URL = "/"
 
 # 上传限制：省得一张 40MB 的原图把磁盘塞满
@@ -130,3 +132,20 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 15
 SESSION_SAVE_EVERY_REQUEST = True
 
 # 站内搜索用 LIKE，不需要全文索引
+
+# 部署在子路径下时（/zisheng/），必须让 Django 自己知道前缀。
+# 为什么：nginx 把 /zisheng 剥掉再转给我们，Django 默认以为自己在根上，
+# 于是 {% url %}、static()、302 的 Location 全生成 /写/ 这种绝对路径，
+# 浏览器一跟就跳出前缀，样式和后台直接 404。（实测踩过）
+# 有两种来源，哪个有就用哪个：
+#   1. site-run.py 会设环境变量 SCRIPT_NAME（--prefix /zisheng）
+#   2. 万一是别的反向代理，用 SITE_PREFIX 显式指定
+_脚本前缀 = (os.environ.get("SITE_PREFIX") or os.environ.get("SCRIPT_NAME") or "").rstrip("/")
+if _脚本前缀 and _脚本前缀.startswith("/"):
+    FORCE_SCRIPT_NAME = _脚本前缀
+    STATIC_URL = _脚本前缀 + "/静态/"
+    MEDIA_URL = _脚本前缀 + "/上传/"
+
+# 被反代时的可信来源：CSRF 校验要认得出外部域名
+USE_X_FORWARDED_HOST = True
+

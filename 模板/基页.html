@@ -45,9 +45,10 @@
       <p class="一句话">{{ 一句话 }}</p>
 
       <nav class="导航">
+        {# 地址走路由名，不拼字符串：首页的地址是 /，拼成 /首页/ 会 404 #}
         {% for 项 in 导航 %}
         <a class="导航项{% if 栏目 and 栏目 == 项.键 %} 选中{% endif %}"
-           href="{% if 项.键 == '登录' %}{% url '登录' %}{% else %}/{{ 项.地址 }}/{% endif %}">
+           href="{% url 项.地址 %}">
           <span class="导航图标 图标-{{ 项.图标 }}"></span>
           <span class="导航字">{{ 项.名 }}</span>
         </a>
@@ -55,7 +56,7 @@
       </nav>
 
       <div class="侧栏底">
-        <a class="侧栏小字" href="/后台/">写作后台</a>
+        <a class="侧栏小字" href="{% url '后台首页' %}">写作后台</a>
         {% block 侧栏分类 %}
         {% if 侧栏分类 %}
         <div class="侧栏分类">

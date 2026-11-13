@@ -43,3 +43,20 @@ def 站点信息(请求):
         except Exception:
             pass
     return 返回
+
+
+def 后台角标(请求):
+    """后台侧栏「评论管理」右上角的红点数字。
+
+    只对 /写/ 下的页面查库：前台用不到，没必要每个请求都 count 一次。
+    模板里写的是 {% if 待审数 %}，之前没人传，所以角标从没出现过。
+    """
+    if 请求 is None or not 请求.path.startswith("/写/"):
+        return {}
+    try:
+        from 文章.models import 留言
+
+        return {"待审数": 留言.objects.filter(已通过=False).count()}
+    except Exception:
+        # 数据库没起来时别让整页 500，角标不显示就行
+        return {}

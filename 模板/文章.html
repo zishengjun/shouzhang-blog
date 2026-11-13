@@ -46,5 +46,42 @@
     <a class="空" style="text-align:right"><span class="方向">下一篇 →</span><span class="篇题">没有了</span></a>
     {% endif %}
   </nav>
+
+  {# 留言区：视图和模型本来就有，这里之前只写了文章主体，等于没有入口 #}
+  <section class="留言区">
+    <h2 class="留言区题">
+      留言
+      {% if 留言集 %}<span class="留言数">{{ 留言集|length }}</span>{% endif %}
+    </h2>
+
+    {% for 条 in 留言集 %}
+    <div class="留言条">
+      <span class="留言头像">{{ 条.昵称|slice:":1" }}</span>
+      <div class="留言主体">
+        <div class="留言抬头">
+          <b>{{ 条.昵称 }}</b>
+          <time>{{ 条.创建时间|date:"Y-m-d H:i" }}</time>
+        </div>
+        <p class="留言文字">{{ 条.内容|linebreaksbr }}</p>
+      </div>
+    </div>
+    {% empty %}
+    <p class="留言空">还没有人留言，来做第一个吧。</p>
+    {% endfor %}
+
+    <form class="留言表单" method="post" action="{% url '提交留言' 文章.别名 %}">
+      {% csrf_token %}
+      <div class="留言两列">
+        <input class="留言输入" type="text" name="昵称" maxlength="40" placeholder="你的昵称" required>
+        <input class="留言输入" type="email" name="邮箱" maxlength="200" placeholder="邮箱（可留空，不会公开）">
+      </div>
+      <textarea class="留言文本" name="内容" rows="4" maxlength="2000"
+                placeholder="说点什么…" required></textarea>
+      <div class="留言提交行">
+        <span class="留言说明">留言会先给我看，通过后才会显示。</span>
+        <button class="留言按钮" type="submit">送出</button>
+      </div>
+    </form>
+  </section>
 </article>
 {% endblock %}

@@ -17,7 +17,7 @@
   {% if 文章 %}编辑文章{% else %}撰写新文章{% endif %}
 </div>
 
-<form method="post" class="写布局">
+<form method="post" class="写布局" enctype="multipart/form-data">
   {% csrf_token %}
   <div class="写主">
     <input class="题输入" type="text" name="标题" value="{{ 文章.标题|default:'' }}"
@@ -64,8 +64,25 @@
         <span>{{ 一.名字 }}</span>
       </label>
       {% empty %}
-      <p class="说明">还没有分类，<a href="/写/分类/" style="color:#8b7cf6">去建一个</a></p>
+      <p class="说明">还没有分类，<a href="{% url '后台分类' %}" style="color:#8b7cf6">去建一个</a></p>
       {% endfor %}
+    </div>
+
+    <div class="侧卡">
+      <h4 class="侧卡题">封面图</h4>
+      {% if 文章.封面 %}
+      <div class="封面预览">
+        <img src="{{ 文章.封面.url }}" alt="当前封面">
+      </div>
+      <label class="分类勾" style="margin-top:8px">
+        <input type="checkbox" name="去封面" value="1">
+        <span>去掉这张封面</span>
+      </label>
+      <p class="说明">不勾就保持原图；选了新图会直接替换</p>
+      {% else %}
+      <p class="说明" style="margin-top:0">还没有封面，列表页的卡片会没有配图</p>
+      {% endif %}
+      <input class="输入" type="file" name="封面" accept="image/*" style="margin-top:8px;padding:7px 10px">
     </div>
 
     <div class="侧卡">
@@ -94,7 +111,7 @@
         {% if 文章 %}保存修改{% else %}发布文章{% endif %}
       </button>
       <button class="按钮 次" type="submit" name="继续写" value="1">保存并继续写</button>
-      <a class="按钮 次" href="/写/文章/">返回列表</a>
+      <a class="按钮 次" href="{% url '后台文章' %}">返回列表</a>
     </div>
   </aside>
 </form>

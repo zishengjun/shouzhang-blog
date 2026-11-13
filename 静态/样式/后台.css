@@ -749,6 +749,37 @@ input, select, textarea { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
+/* 封面上传：预览框按 16:9 裁，和列表页卡片一致 */
+.封面预览 {
+  border-radius: var(--圆小);
+  overflow: hidden;
+  border: 1px solid var(--线);
+  background: #f4f3f8;
+  aspect-ratio: 16 / 9;
+}
+
+.封面预览 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+input[type="file"].输入 {
+  font-size: 12.5px;
+  color: var(--字浅);
+}
+
+input[type="file"].输入::file-selector-button {
+  border: 1px solid var(--线);
+  background: #fff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  margin-right: 9px;
+  color: var(--字浅);
+  cursor: pointer;
+}
+
 /* ============================================================ 登录页 */
 .登录页 {
   min-height: 100vh;

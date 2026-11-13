@@ -12,9 +12,9 @@
 </div>
 
 <div class="工具条">
-  <a class="小签钮{% if not 状态 %} 选中{% endif %}" href="/写/评论/">全部</a>
-  <a class="小签钮{% if 状态 == '待审' %} 选中{% endif %}" href="/写/评论/?状态=待审">待审核</a>
-  <a class="小签钮{% if 状态 == '已通过' %} 选中{% endif %}" href="/写/评论/?状态=已通过">已通过</a>
+  <a class="小签钮{% if not 状态 %} 选中{% endif %}" href="{% url '后台评论' %}">全部</a>
+  <a class="小签钮{% if 状态 == '待审' %} 选中{% endif %}" href="{% url '后台评论' %}?状态=待审">待审核</a>
+  <a class="小签钮{% if 状态 == '已通过' %} 选中{% endif %}" href="{% url '后台评论' %}?状态=已通过">已通过</a>
 </div>
 
 <div class="白卡">
