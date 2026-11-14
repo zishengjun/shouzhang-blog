@@ -2,187 +2,126 @@
 {% load static %}
 
 {% block 标题 %}{% if 关键词 %}找「{{ 关键词 }}」· {% endif %}{{ 站点名 }}{% endblock %}
-{% block 页面类型 %}深海页{% endblock %}
+{% block 页面类型 %}拼图页{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/深海.css' %}">
+<!-- ?v=6 是缓存版本号：改过样式不换号，浏览器会一直用旧 CSS，
+     调试时反复看到旧效果，白排查半天（踩过）。改样式就把它加一。 -->
+<link rel="stylesheet" href="{% static '样式/拼图.css' %}?v=6">
 {% endblock %}
 
 {% block 主区 %}
-{% comment %}
-我的主页 —— 「深海档案馆」
+<!--
+我的主页 —— 「色块拼图」
 
-整页深潜 + 悬浮玻璃卡 + 缓慢漂移的极光。
-版式上刻意做了三件别处没有的事：
-  1. 竖排大标题（中文从上往下读），右边配竖排英文
-  2. 数字用等宽字体，像仪表盘读数
-  3. 卡片无边框，靠内外阴影分层
+参考 blog.zhheo.com 的做法，和普通博客的区别在这三件事上：
+  1. 头部不是 hero（大标题 + 一句话 + 搜索框），而是一条压扁的
+     胶囊标签栏，可横向滚动
+  2. 主区是无缝拼图：大块占 2/3 宽、小块占 1/3、中间是两半、
+     下面是三块并排，块与块只隔 12px，看起来是一整张拼贴画
+  3. 每块内部没有描边没有重投影，靠色块本身分块
 
-结构：
-  刊头   竖排题 + 右侧数据 + 刊语
-  头条   通栏大图，标题压在图上
-  卡片流 两列网格，每张都带编号
-  尾条   四项统计
-{% endcomment %}
+没有封面的文章做成纯色渐变块（大首字 + 排版），这是拼图里的正常构成，
+不是妥协。
+-->
 
-<div class="深海底"></div>
-<div class="深海光"></div>
-<div class="深海纹"></div>
+<div class="拼图底"></div>
 
-<div class="深主">
+<div class="拼图主">
 
-  <!-- ============================================================ 刊头 -->
-  <header class="深头">
-    <div>
-      <div class="深竖题">
-        <div class="深竖字" aria-label="{{ 站点名 }}">
-          {% for 字 in "我的主页" %}<span>{{ 字 }}</span>{% endfor %}
-        </div>
-        <div class="深侧注">
-          <span class="深竖英">PERSONAL&nbsp;ARCHIVE</span>
-          <span class="深侧线"></span>
-        </div>
-      </div>
-      <p class="深语">{{ 一句话 }}</p>
+  <!-- ============================================================ 顶栏 -->
+  <div class="拼图顶">
+    <div class="拼图牌">
+      <div class="拼图牌图">子</div>
+      <span class="拼图牌字">{% if 关键词 %}{{ 关键词 }}{% else %}我的主页{% endif %}</span>
     </div>
 
-    <div class="深数据">
-      <div class="深数">
-        <b>{{ 全站文章数 }}</b>
-        <span>ARTICLES</span>
-      </div>
-      <div class="深数">
-        <b>{{ 全站字数 }}</b>
-        <span>WORDS</span>
-      </div>
-      <div class="深数">
-        <b>{{ 建站天数 }}</b>
-        <span>DAYS</span>
-      </div>
-    </div>
-  </header>
+    <nav class="拼图签们">
+      <a class="拼图签 主签" href="{% url '文章列表' %}">
+        <span>★</span> 全部
+      </a>
+      {% for 类 in 分类们 %}
+      {% if 类.数 %}
+      <a class="拼图签" href="{{ 类.网址 }}">{{ 类.名字 }} <i>{{ 类.数 }}</i></a>
+      {% endif %}
+      {% endfor %}
+    </nav>
 
-  <!-- ============================================================ 工具行 -->
-  <div class="深工具">
-    <h2 class="深栏题">
-      <span class="深栏题中">{% if 关键词 %}搜索结果{% else %}档案{% endif %}</span>
-      <span class="深栏题英">RECORDS</span>
-    </h2>
-    <form class="深搜" method="get" action="{% url '文章列表' %}">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+    <form class="拼图搜" method="get" action="{% url '文章列表' %}">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
         <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
       </svg>
-      <input class="深搜框" type="search" name="找" value="{{ 关键词 }}" placeholder="检索档案…">
+      <input class="拼图搜框" type="search" name="找" value="{{ 关键词 }}" placeholder="搜索…">
     </form>
   </div>
 
-  {% if 页.object_list %}
-
-  <!-- ============================================================ 头条 -->
-  {% if 头条 %}
-    {% with 一=头条 %}
-    <!-- 同样不用外层 a：头条里以后可能要加分类链接、作者链接， 一旦嵌套就散架。用 article + 内部链接更稳。 -->
-    <article class="深头条">
-      <a class="深头条图" href="{{ 一.网址 }}">
-        {% if 一.封面 %}<img src="{{ 一.封面.url }}" alt="">{% endif %}
+  <!-- ============================================================ 拼图 -->
+  {% if 拼图 %}
+  <div class="拼图">
+    {% for 块 in 拼图 %}
+    <article class="拼图块 {{ 块.尺寸类 }}{% if 块.色块 %} 色块{% endif %}"
+             {% if 块.色块 %}style="--色1:{{ 块.色1 }};--色2:{{ 块.色2 }}"{% endif %}>
+      {% if not 块.色块 %}
+      <a class="拼图图" href="{{ 块.篇.网址 }}">
+        <img src="{{ 块.篇.封面.url }}" alt="" loading="lazy">
       </a>
-      <span class="深头条罩"></span>
-      <div class="深头条体">
-        <div class="深标行">
-          {% if 一.置顶 %}<span class="深标 置顶">置顶</span>{% endif %}
-          {% if 一.分类 %}<a class="深标 类" href="{{ 一.分类.网址 }}">{{ 一.分类.名字 }}</a>{% endif %}
-          <span class="深标 期">{{ 一.发布时间|date:"Y.m.d" }}</span>
-        </div>
-        <h3 class="深头条题"><a href="{{ 一.网址 }}">{{ 一.标题 }}</a></h3>
-        <p class="深头条摘">{{ 一.摘要 }}</p>
-        <div class="深脚">
-          <span>{{ 一.浏览量 }} 阅读</span>
-          <span class="点">/</span>
-          <span>{{ 一.评论数 }} 评论</span>
-          <span class="点">/</span>
-          <span>{{ 一.读时 }} 分钟</span>
-          <a class="深去" href="{{ 一.网址 }}">进入档案 →</a>
+      <span class="拼图罩"></span>
+      {% endif %}
+
+      <div class="拼图文">
+        {% if 块.色块 %}
+        <p class="色块首" aria-hidden="true">{{ 块.首字 }}</p>
+        {% endif %}
+
+        <div>
+          <div class="拼图标">
+            {% if 块.篇.置顶 %}<span class="拼图置">置顶</span>{% endif %}
+            {% if 块.篇.分类 %}
+            <a class="拼图类" href="{{ 块.篇.分类.网址 }}">{{ 块.篇.分类.名字 }}</a>
+            {% endif %}
+            <span class="拼图期">{{ 块.篇.发布时间|date:"Y.m.d" }}</span>
+          </div>
+
+          <h3 class="拼图题">
+            <a href="{{ 块.篇.网址 }}" style="color:inherit">{{ 块.篇.标题 }}</a>
+          </h3>
+
+          {% if 块.尺寸类 == "块-大" or 块.尺寸类 == "块-半" %}
+          <p class="拼图摘">{{ 块.篇.摘要 }}</p>
+          {% endif %}
+
+          <div class="拼图脚">
+            <span>{{ 块.篇.浏览量 }} 阅读</span>
+            <span>·</span>
+            <span>{{ 块.篇.评论数 }} 评论</span>
+            <span>·</span>
+            <span>{{ 块.篇.读时 }} 分钟</span>
+          </div>
         </div>
       </div>
     </article>
-    {% endwith %}
-  {% endif %}
-
-  <!-- ============================================================ 卡片流 -->
-  {% comment %}
-  头条用的是第一篇，网格里从第二篇开始。
-  这里的 skip 由视图算好传进来（去掉头条那篇之后的列表），
-  不在模板里用 forloop.first 跳过 —— 那样会留下空网格单元。
-  {% endcomment %}
-  <div class="深流">
-    {% for 一 in 卡片列表 %}
-      <!-- 外层用 article 不用 a：卡片里还有标签链接 <a>， HTML 不允许 a 套 a，浏览器会把外层 a 提前闭合， 结果 .深卡体 跑到 .深卡 外面，整张卡散架（实测踩过）。 -->
-      <article class="深卡">
-        <a class="深卡图" href="{{ 一.网址 }}">
-          {% if 一.封面 %}<img src="{{ 一.封面.url }}" alt="" loading="lazy">{% endif %}
-          <span class="深卡号">NO.{{ forloop.counter|stringformat:"02d" }}</span>
-        </a>
-        <div class="深卡体">
-          <div class="深卡头">
-            {% if 一.分类 %}<a class="深卡类" href="{{ 一.分类.网址 }}">{{ 一.分类.名字 }}</a>{% endif %}
-            <span class="深卡期">{{ 一.发布时间|date:"Y.m.d" }}</span>
-          </div>
-          <h3 class="深卡题"><a href="{{ 一.网址 }}">{{ 一.标题 }}</a></h3>
-          <p class="深卡摘">{{ 一.摘要 }}</p>
-          {% if 一.标签.all %}
-          <div class="深卡签">
-            {% for 签 in 一.标签.all %}<a href="{{ 签.网址 }}">#{{ 签.名字 }}</a>{% endfor %}
-          </div>
-          {% endif %}
-          <div class="深卡脚">
-            <span class="深卡数">{{ 一.浏览量 }} 阅读</span>
-            <span class="深卡数">{{ 一.评论数 }} 评论</span>
-            <a class="深卡去" href="{{ 一.网址 }}" aria-label="阅读">→</a>
-          </div>
-        </div>
-      </article>
     {% endfor %}
   </div>
 
   <!-- ============================================================ 分页 -->
   {% if 页.paginator.num_pages > 1 %}
-  <nav class="深页">
+  <nav class="翻页">
     {% if 页.has_previous %}
-    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.previous_page_number }}">← 上一卷</a>
-    {% else %}<span class="深页灰">← 上一卷</span>{% endif %}
-    <span class="深页今">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
+    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.previous_page_number }}">← 上一页</a>
+    {% else %}<span class="翻页灰">← 上一页</span>{% endif %}
+    <span class="翻页今">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
     {% if 页.has_next %}
-    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.next_page_number }}">下一卷 →</a>
-    {% else %}<span class="深页灰">下一卷 →</span>{% endif %}
+    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.next_page_number }}">下一页 →</a>
+    {% else %}<span class="翻页灰">下一页 →</span>{% endif %}
   </nav>
   {% endif %}
 
   {% else %}
-  <div class="深空">
-    <p>{% if 关键词 %}没有找到「{{ 关键词 }}」相关的档案{% else %}档案柜还是空的{% endif %}</p>
-    <a href="{% url '首页' %}">回到海面</a>
+  <div class="拼图空">
+    <p>{% if 关键词 %}没有找到「{{ 关键词 }}」{% else %}还没有文章{% endif %}</p>
+    <a href="{% url '首页' %}">回首页</a>
   </div>
   {% endif %}
-
-  <!-- ============================================================ 尾统计 -->
-  <footer class="深尾">
-    <div class="深尾块">
-      <b>{{ 全站文章数 }}</b>
-      <span>篇档案</span>
-    </div>
-    <div class="深尾块">
-      <b>{{ 全站字数 }}</b>
-      <span>总字数</span>
-    </div>
-    <div class="深尾块">
-      <b>{{ 建站天数 }}</b>
-      <span>天</span>
-    </div>
-    <div class="深尾块">
-      <b>{{ 最后更新|date:"Y.m.d" }}</b>
-      <span>最后归档</span>
-    </div>
-  </footer>
 
 </div>
 {% endblock %}
