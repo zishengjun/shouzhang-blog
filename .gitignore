@@ -23,3 +23,6 @@ _*.jpg
 .idea/
 Thumbs.db
 desktop.ini
+
+# 设计过程中的截图
+_设计稿/
