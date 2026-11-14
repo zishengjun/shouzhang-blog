@@ -540,17 +540,81 @@ body.后台 {
 }
 
 /* ============================================================ 写文章页：分类树 */
-/* 侧栏那个分类单选框要能看出层级，不然「考研单词」不知道属于哪一科 */
+/* 侧栏那个分类单选框要能看出层级，并且能折叠 ——
+   分类一多会挤成长长一列，名字还被路径提示挤成两行。 */
 .分类树 { display: flex; flex-direction: column; gap: 1px; }
 
+/* 被折叠藏起来的行：不占位置，也不响应点击 */
+.折着 { display: none !important; }
+
 .分类勾层 {
-  padding-left: calc(var(--层, 0) * 16px);
+  padding-left: calc(var(--层, 0) * 14px);
   position: relative;
   border-radius: 8px;
   color: var(--字浅);
+  align-items: center;
+  gap: 4px;
 }
 
 .分类勾层:hover { background: var(--主淡); }
+
+/* 折叠三角：用 CSS 画实心三角，比字符 ▾ 更清晰可控。
+   之前用小字号字符，渲染出来像个淡点，根本看不出是折叠按钮。 */
+.分类折钮,
+.筛折钮 {
+  position: relative;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: #e8f3fa;
+  cursor: pointer;
+  transition: background .14s, transform .14s;
+  font-size: 0;           /* 藏掉字符本身，三角用伪元素画 */
+  color: transparent;
+}
+
+/* 三角本体：收起时朝右（▸），展开时朝下（▾） */
+.分类折钮::before,
+.筛折钮::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-left: 5px solid #4a7f9c;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transform: translate(-30%, -50%);
+  transition: transform .16s;
+}
+
+/* 展开状态（aria-expanded=true）：三角朝下 */
+.分类折钮[aria-expanded="true"]::before,
+.筛折钮[aria-expanded="true"]::before {
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #4a7f9c;
+  border-bottom: none;
+  transform: translate(-50%, -30%);
+}
+
+.分类折钮:hover, .筛折钮:hover { background: #c5e5f8; }
+.分类折钮:active, .筛折钮:active { transform: scale(.9); }
+
+/* 没有子分类的占位：宽度对齐，但完全不显示 */
+.分类折钮.空,
+.筛折钮.空 {
+  cursor: default;
+  background: none;
+  visibility: hidden;
+}
+
+.分类折钮.空::before,
+.筛折钮.空::before { content: none; }
 
 .分类勾枝 {
   color: #b6ccda;
@@ -559,21 +623,24 @@ body.后台 {
   margin-right: -2px;
 }
 
-.分类勾名 { color: var(--字); }
-
-/* 二级的名字后面跟一个浅色的全路径，鼠标悬停能看到完整归属 */
-.分类勾小 {
-  margin-left: auto;
-  font-size: 10.5px;
-  color: var(--字很浅);
+.分类勾名 {
+  color: var(--字);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 120px;
 }
 
-/* 有子分类的那一级加粗一点，像文件夹 */
-.分类勾层:has(+ .分类勾层) .分类勾名 { font-weight: 600; }
+/* 有序号说明「有子分类」的那一级稍微加粗 */
+.分类勾层:has(.分类折钮:not(.空)) .分类勾名 { font-weight: 600; }
+
+/* 全部展开 / 收起 */
+.分类树钮 {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.分类树钮 .小签钮 { height: 26px; padding: 0 10px; font-size: 11.5px; }
 
 /* ============================================================ 写文章页：自动保存条 */
 .暂存条 {
@@ -676,6 +743,15 @@ body.后台 {
 .分类侧栏头 a:hover { color: var(--主深); }
 
 .分类筛树 { display: flex; flex-direction: column; gap: 1px; }
+
+/* 一行 = 折叠三角 + 分类链接。三角在左，链接占满剩下的宽度 */
+.分类筛行 {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.分类筛行 .分类筛项 { flex: 1 1 auto; }
 
 /* 每一行：名字 + 篇数，选中时蓝底 */
 .分类筛项 {

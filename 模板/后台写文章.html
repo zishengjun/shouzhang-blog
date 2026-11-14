@@ -65,21 +65,35 @@
         <a href="{% url '后台分类' %}" style="font-size:12px;font-weight:500;color:#1f86c7">管理</a>
       </h4>
       {% comment %}
-      分类按层级缩进显示：二级前面加「└」和缩进，和分类管理页一个逻辑。
-      全平铺的话「考研单词」看不出属于哪一科（用户提过这个问题）。
+      分类按层级缩进，并且能折叠：
+        · 有子分类的那一级前面有 ▾，点它收起/展开下级
+        · 默认展开（选分类时一般想看到全部），收起状态记在浏览器里
+        · 二级不再重复显示全路径 —— 缩进已经说明归属，
+          再挤一截「学习 / 考研英语学习 / …」会把名字挤成两行
       {% endcomment %}
-      <div class="分类树">
+      <div class="分类树" id="分类树">
         {% for 一 in 分类们 %}
-        <label class="分类勾 分类勾层" style="--层:{{ 一.层 }}">
+        <label class="分类勾 分类勾层" style="--层:{{ 一.层 }}"
+               data-编号="{{ 一.pk }}" data-父="{{ 一.上级_id|default:'' }}">
           {% if 一.层 %}<span class="分类勾枝">└</span>{% endif %}
+          {% if 一.有子 %}
+          <button type="button" class="分类折钮" data-折="{{ 一.pk }}"
+                  aria-expanded="true" title="收起 / 展开子分类">▾</button>
+          {% else %}
+          <span class="分类折钮 空"></span>
+          {% endif %}
           <input type="radio" name="分类" value="{{ 一.pk }}"
                  {% if 文章.分类_id == 一.pk %}checked{% endif %}>
           <span class="分类勾名">{{ 一.名字 }}</span>
-          {% if 一.层 %}<span class="分类勾小">{{ 一.全名 }}</span>{% endif %}
         </label>
         {% empty %}
         <p class="说明">还没有分类，<a href="{% url '后台分类' %}" style="color:#1f86c7">去建一个</a></p>
         {% endfor %}
+      </div>
+
+      <div class="分类树钮">
+        <button type="button" class="小签钮" data-全开>全部展开</button>
+        <button type="button" class="小签钮" data-全收>全部收起</button>
       </div>
     </div>
 
@@ -141,6 +155,8 @@
 <script src="{% static '编辑器/addon/active-line.js' %}"></script>
 <script src="{% static '编辑器/addon/closebrackets.js' %}"></script>
 <script src="{% static '编辑器/addon/matchbrackets.js' %}"></script>
-<script src="{% static '脚本/编辑器启动.js' %}"></script>
-<script src="{% static '脚本/写作工具.js' %}"></script>
+<script src="{% static '脚本/编辑器启动.js' %}?v=3"></script>
+<script src="{% static '脚本/写作工具.js' %}?v=3"></script>
+<script src="{% static '脚本/分类折叠.js' %}?v=3"></script>
+<script src="{% static '脚本/自动保存.js' %}?v=2"></script>
 {% endblock %}
