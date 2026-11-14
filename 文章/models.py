@@ -178,3 +178,102 @@ class 留言(models.Model):
 
     def __str__(self):
         return "%s 在《%s》" % (self.昵称, self.文章.标题)
+
+
+# ================================================================ 音乐台 / 放映室
+# 只允许这些后缀：别让 .svg/.html 之类能执行脚本的东西混进来（和正文媒体内嵌同一套白名单）
+音频后缀 = {".mp3", ".ogg", ".wav", ".m4a", ".flac", ".aac"}
+视频后缀 = {".mp4", ".webm", ".ogv", ".mov", ".m4v"}
+
+
+def _后缀(文件):
+    import os
+
+    return os.path.splitext(getattr(文件, "name", "") or "")[1].lower()
+
+
+class 歌曲(models.Model):
+    """「emo时间」音乐台里的一首歌。网易云 ID 和本地音频二选一（都填时优先放本地的）。"""
+
+    歌名 = models.CharField("歌名", max_length=120)
+    歌手 = models.CharField("歌手", max_length=120, blank=True, default="")
+    网易云编号 = models.CharField(
+        "网易云歌曲 ID", max_length=20, blank=True, default="",
+        help_text="网易云网页版歌曲地址里 id= 后面那串数字，比如 2136278792",
+    )
+    音频 = models.FileField(
+        "本地音频", upload_to="音乐/", blank=True, null=True,
+        help_text="mp3 / ogg / m4a / flac / wav / aac",
+    )
+    封面 = models.ImageField("唱片封面", upload_to="音乐封面/", blank=True, null=True)
+    心情 = models.CharField("心情", max_length=20, blank=True, default="", help_text="比如：深夜、下雨天、想哭、开心")
+    想说的话 = models.TextField("那天想说的话", blank=True, default="")
+    已上架 = models.BooleanField("放在歌单里", default=True)
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    添加时间 = models.DateTimeField("添加时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "歌曲（emo时间）"
+        ordering = ["排序", "-添加时间"]
+
+    def __str__(self):
+        return "%s - %s" % (self.歌名, self.歌手) if self.歌手 else self.歌名
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.网易云编号 and not self.网易云编号.isdigit():
+            raise ValidationError({"网易云编号": "只填数字 ID。"})
+        if self.音频 and _后缀(self.音频) not in 音频后缀:
+            raise ValidationError({"音频": "只支持 " + " / ".join(sorted(音频后缀))})
+        if not self.网易云编号 and not self.音频:
+            raise ValidationError("网易云 ID 和本地音频至少填一个，不然唱片机没东西放。")
+
+    def 来源(self):
+        return "本地" if self.音频 else "网易云"
+
+
+class 推荐视频(models.Model):
+    """「视频推荐」放映室里的一部片子。B站 BV 号和本地视频二选一（都填时优先放本地的）。"""
+
+    推荐指数选项 = [(数, "★" * 数) for 数 in range(1, 6)]
+
+    标题 = models.CharField("标题", max_length=150)
+    B站号 = models.CharField(
+        "B站 BV 号", max_length=12, blank=True, default="",
+        help_text="视频地址里 BV 开头那 12 位，比如 BV1GJ411x7h7",
+    )
+    视频文件 = models.FileField(
+        "本地视频", upload_to="视频/", blank=True, null=True,
+        help_text="mp4 / webm / ogv / mov / m4v",
+    )
+    封面 = models.ImageField("封面", upload_to="视频封面/", blank=True, null=True)
+    片单 = models.CharField("片单", max_length=20, blank=True, default="", help_text="比如：番剧、电影、MV、学习")
+    推荐语 = models.TextField("推荐语", blank=True, default="")
+    推荐指数 = models.PositiveSmallIntegerField("推荐指数", choices=推荐指数选项, default=4)
+    片长 = models.CharField("片长", max_length=20, blank=True, default="", help_text="随便写，比如 1 小时 32 分")
+    已上架 = models.BooleanField("放在片单里", default=True)
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    添加时间 = models.DateTimeField("添加时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "推荐视频"
+        ordering = ["排序", "-添加时间"]
+
+    def __str__(self):
+        return self.标题
+
+    def clean(self):
+        import re
+
+        from django.core.exceptions import ValidationError
+
+        if self.B站号 and not re.fullmatch(r"BV[0-9A-Za-z]{10}", self.B站号):
+            raise ValidationError({"B站号": "BV 号是 BV 开头的 12 位，比如 BV1GJ411x7h7。"})
+        if self.视频文件 and _后缀(self.视频文件) not in 视频后缀:
+            raise ValidationError({"视频文件": "只支持 " + " / ".join(sorted(视频后缀))})
+        if not self.B站号 and not self.视频文件:
+            raise ValidationError("B站 BV 号和本地视频至少填一个，不然放映机没东西放。")
+
+    def 来源(self):
+        return "本地" if self.视频文件 else "B站"

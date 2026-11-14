@@ -1,33 +1,34 @@
 /* ============================================================
-   写作后台样式
-   参考 Typecho + Purple：淡紫底、白卡片、彩色数据块
+   写作后台样式（夏日汽水版）
+   结构参考 Typecho + Purple：白卡片、彩色数据块；配色换成和前台一致的多巴胺汽水色：
+   浅蓝 + 薄荷绿为主，柠檬黄、蜜桃粉点缀。所有颜色都走变量，改主色只动 :root
    ============================================================ */
 
 :root {
-  --底: #f4f3f8;
+  --底: #eef8fc;
   --卡: #ffffff;
-  --主: #8b7cf6;
-  --主深: #6f5ce0;
-  --主淡: #f1eefe;
+  --主: #38a8e8;
+  --主深: #1f86c7;
+  --主淡: #e3f4fd;
 
-  --字: #2c2a38;
-  --字浅: #6b6880;
-  --字很浅: #a5a2b8;
-  --线: #e8e6f0;
+  --字: #1f3a4d;
+  --字浅: #557085;
+  --字很浅: #93a9b8;
+  --线: #e1eef5;
 
-  --粉: #ff8a9b;
-  --粉2: #ffb0a3;
-  --蓝: #5aa9f0;
-  --蓝2: #6fc3f7;
-  --青: #4dd0b1;
-  --青2: #6fe0c4;
-  --黄: #ffc93c;
-  --黄2: #ffd96b;
+  --粉: #ffa3b5;
+  --粉2: #ffc6b8;
+  --蓝: #6cc4f5;
+  --蓝2: #9fdcfb;
+  --青: #5fd3a6;
+  --青2: #9be8c6;
+  --黄: #ffcf3f;
+  --黄2: #ffe58a;
 
-  --圆: 14px;
-  --圆小: 8px;
-  --阴影: 0 1px 2px rgba(70, 60, 110, .04), 0 4px 14px rgba(70, 60, 110, .05);
-  --阴影大: 0 2px 6px rgba(70, 60, 110, .06), 0 12px 34px rgba(70, 60, 110, .09);
+  --圆: 20px;
+  --圆小: 12px;
+  --阴影: 0 1px 2px rgba(31, 134, 199, .05), 0 10px 26px -12px rgba(31, 134, 199, .22);
+  --阴影大: 0 2px 6px rgba(31, 134, 199, .07), 0 20px 40px -16px rgba(31, 134, 199, .32);
 
   color-scheme: light;
 }
@@ -81,15 +82,15 @@ input, select, textarea { font: inherit; color: inherit; }
   display: grid;
   place-items: center;
   color: #fff;
-  background: linear-gradient(140deg, #9b8cff, #7b6ae8);
-  box-shadow: 0 4px 12px rgba(123, 106, 232, .35);
+  background: linear-gradient(140deg, #7fd0f7, #38a8e8);
+  box-shadow: 0 6px 14px -4px rgba(56, 168, 232, .6);
 }
 
 .牌字 {
   font-size: 19px;
   font-weight: 750;
   letter-spacing: -.01em;
-  background: linear-gradient(100deg, #8b7cf6, #b06cf0);
+  background: linear-gradient(100deg, #1f86c7, #22a575);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -104,7 +105,7 @@ input, select, textarea { font: inherit; color: inherit; }
   padding: 0 14px;
   border-radius: 10px;
   border: 1px solid var(--线);
-  background: #faf9fd;
+  background: #f3fafd;
   color: var(--字很浅);
   transition: border-color .16s, background .16s;
 }
@@ -189,7 +190,7 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 
 .后侧栏::-webkit-scrollbar { width: 5px; }
-.后侧栏::-webkit-scrollbar-thumb { background: #d9d5ea; border-radius: 3px; }
+.后侧栏::-webkit-scrollbar-thumb { background: #cfe5f1; border-radius: 3px; }
 
 .站长 {
   display: flex;
@@ -243,7 +244,7 @@ input, select, textarea { font: inherit; color: inherit; }
   background: var(--主);
   color: #fff;
   font-weight: 650;
-  box-shadow: 0 4px 14px rgba(139, 124, 246, .32);
+  box-shadow: 0 8px 18px -6px rgba(56, 168, 232, .55);
 }
 
 .后导航项.选中:hover { background: var(--主深); color: #fff; }
@@ -275,17 +276,17 @@ input, select, textarea { font: inherit; color: inherit; }
   text-align: center;
   padding: 10px 12px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #a394ff, #8b7cf6);
+  background: linear-gradient(180deg, #5cc0f2, #38a8e8);
   color: #fff;
   font-size: 13.5px;
   font-weight: 650;
-  box-shadow: 0 6px 18px rgba(139, 124, 246, .34);
+  box-shadow: 0 8px 18px -6px rgba(56, 168, 232, .6);
   transition: transform .16s, box-shadow .16s;
 }
 
 .侧大按钮:hover {
   transform: translateY(-1px);
-  box-shadow: 0 9px 24px rgba(139, 124, 246, .42);
+  box-shadow: 0 12px 24px -8px rgba(56, 168, 232, .7);
 }
 
 .侧大按钮.淡 {
@@ -336,12 +337,12 @@ input, select, textarea { font: inherit; color: inherit; }
   display: grid;
   place-items: center;
   color: #fff;
-  background: linear-gradient(140deg, #a394ff, #8b7cf6);
-  box-shadow: 0 4px 12px rgba(139, 124, 246, .32);
+  background: linear-gradient(140deg, #7fd0f7, #38a8e8);
+  box-shadow: 0 6px 14px -4px rgba(56, 168, 232, .55);
   flex: 0 0 30px;
 }
 
-.区块圆.青 { background: linear-gradient(140deg, #6fe0c4, #4dd0b1); box-shadow: 0 4px 12px rgba(77, 208, 177, .32); }
+.区块圆.青 { background: linear-gradient(140deg, #9be8c6, #3fc28e); box-shadow: 0 6px 14px -4px rgba(63, 194, 142, .55); }
 
 /* ============================================================ 数据卡 */
 .数据行 {
@@ -490,7 +491,7 @@ input, select, textarea { font: inherit; color: inherit; }
   white-space: nowrap;
 }
 
-.表格 .题列 a { color: #5a8fd6; }
+.表格 .题列 a { color: var(--主深); }
 .表格 .题列 a:hover { color: var(--主深); text-decoration: underline; }
 
 .空行 {
@@ -514,7 +515,7 @@ input, select, textarea { font: inherit; color: inherit; }
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(140deg, #b8adff, #8b7cf6);
+  background: linear-gradient(140deg, #9be8c6, #3fc28e);
   color: #fff;
   font-size: 13px;
   font-weight: 700;
@@ -524,7 +525,7 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 
 .留言体 { min-width: 0; }
-.留言名 { font-size: 13px; color: #5a8fd6; font-weight: 600; }
+.留言名 { font-size: 13px; color: var(--主深); font-weight: 600; }
 .留言原文 {
   font-size: 13px;
   color: var(--字浅);
@@ -580,12 +581,12 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 
 .按钮.主 {
-  background: linear-gradient(180deg, #a394ff, #8b7cf6);
+  background: linear-gradient(180deg, #5cc0f2, #38a8e8);
   color: #fff;
-  box-shadow: 0 5px 16px rgba(139, 124, 246, .32);
+  box-shadow: 0 8px 18px -6px rgba(56, 168, 232, .6);
 }
 
-.按钮.主:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(139, 124, 246, .4); }
+.按钮.主:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -8px rgba(56, 168, 232, .7); }
 
 .按钮.次 { background: #fff; border-color: var(--线); color: var(--字浅); }
 .按钮.次:hover { border-color: var(--主); color: var(--主深); }
@@ -709,7 +710,7 @@ input, select, textarea { font: inherit; color: inherit; }
   width: 40px;
   height: 22px;
   border-radius: 999px;
-  background: #ddd9e8;
+  background: #d6e6ee;
   border: none;
   padding: 0;
   transition: background .18s;
@@ -754,7 +755,7 @@ input, select, textarea { font: inherit; color: inherit; }
   border-radius: var(--圆小);
   overflow: hidden;
   border: 1px solid var(--线);
-  background: #f4f3f8;
+  background: #eef8fc;
   aspect-ratio: 16 / 9;
 }
 
@@ -839,7 +840,7 @@ input[type="file"].输入::file-selector-button {
 .工具钮:hover {
   background: var(--主淡);
   color: var(--主深);
-  border-color: #ddd6fb;
+  border-color: #bfe4f8;
 }
 
 /* 用文字的按钮（H1 H2 H3 B I S {}）小一号、加粗，看起来才像按钮 */
@@ -1018,8 +1019,9 @@ body.写作全屏 .区块 {
   place-items: center;
   padding: 30px 20px;
   background:
-    radial-gradient(900px 520px at 20% -10%, rgba(155, 140, 255, .18), transparent 62%),
-    radial-gradient(760px 480px at 100% 10%, rgba(176, 108, 240, .14), transparent 60%),
+    radial-gradient(900px 520px at 20% -10%, rgba(143, 211, 255, .45), transparent 62%),
+    radial-gradient(760px 480px at 100% 10%, rgba(255, 224, 102, .35), transparent 60%),
+    radial-gradient(800px 520px at 60% 110%, rgba(158, 230, 196, .55), transparent 62%),
     var(--底);
 }
 
@@ -1028,7 +1030,7 @@ body.写作全屏 .区块 {
   background: #fff;
   border-radius: 20px;
   padding: 38px 34px 30px;
-  box-shadow: 0 4px 12px rgba(70, 60, 110, .06), 0 24px 60px rgba(70, 60, 110, .12);
+  box-shadow: 0 4px 12px rgba(31, 134, 199, .08), 0 30px 60px -20px rgba(31, 134, 199, .35);
 }
 
 .登录牌 {

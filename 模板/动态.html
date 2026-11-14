@@ -1,31 +1,192 @@
 {% extends "基页.html" %}
+{% load static %}
 
-{% block 标题 %}动态 · {{ 站点名 }}{% endblock %}
+{% block 标题 %}我的动态 · {{ 站点名 }}{% endblock %}
+{% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
+
+{% block 头部 %}
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=8">
+{% endblock %}
 
 {% block 主区 %}
-<section class="列表区">
-  <div class="区块头">
-    <h2>我的动态</h2>
-    <a class="更多" href="{% url '文章列表' %}">看文章 →</a>
-  </div>
+{% comment %}
+我的动态 = 「梦夏手帐」的日记页。
+  · 写作足迹：年 × 月的格子，哪个月写得多一眼看出来
+  · 时间线：一根红色缝线串起每一天；每天是一张撕页日历
+      碎碎念 → 横线信纸，整段展开
+      长文   → 剪报（小照片 + 标题摘要）
+      留言   → 对话气泡
+  · 每到新的月份，横贴一条写着年月的胶带
+{% endcomment %}
+<div class="帐纸">
 
-  {% if 页.object_list %}
-  <div class="动态列">
-    {% for 一 in 页.object_list %}
-    <div class="动态条">
-      <div class="动态时间">{{ 一.发布时间|date:"n月j日 H:i" }}</div>
-      <div class="动态体">
-        <h3 class="动态题"><a href="{{ 一.网址 }}">{{ 一.标题 }}</a></h3>
-        <p class="动态原文">{{ 一.摘要 }}</p>
+  <header class="帐页眉">
+    <div>
+      <p class="帐日期行">
+        <span class="帐页码">DIARY</span>
+        <span>{{ 今日|date:"Y.m.d" }} · {{ 今日星期 }}</span>
+      </p>
+      <h1 class="帐大题"><span class="帐荧光">我的动态</span></h1>
+      <p class="帐副题">
+        {% if 最早足迹 %}从 {{ 最早足迹|date:"Y 年 n 月" }} 到今天，留下 <b>{{ 动态总数 }}</b> 个脚印：
+        <b>{{ 长文数 }}</b> 篇长文 · <b>{{ 碎碎念数 }}</b> 段碎碎念{% if 留言条数 %} · <b>{{ 留言条数 }}</b> 条留言{% endif %}
+        {% else %}手帐还是空的，等第一个脚印。{% endif %}
+      </p>
+    </div>
+
+    <svg class="帐邮戳" viewBox="0 0 120 120" aria-label="已经走了 {{ 建站天数 }} 天">
+      <defs>
+        <path id="帐戳弧" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/>
+        <filter id="帐粗糙"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+      </defs>
+      <g filter="url(#帐粗糙)">
+        <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
+        <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">GROWING UP ✦ 记录我的成长 ✦ DIARY ✦</textPath></text>
+        <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">{{ 建站天数 }}</text>
+        <text class="帐戳字" x="60" y="80" text-anchor="middle" font-size="10" letter-spacing="2">天 · DAYS</text>
+      </g>
+    </svg>
+  </header>
+
+  <!-- ============================================================ 写作足迹 -->
+  {% if 足迹 %}
+  <section class="帐足迹">
+    <span class="帐胶带 柠檬"></span>
+    <div class="帐足迹头">
+      <h2>写作足迹</h2>
+      <span class="帐图例">少
+        <span class="帐格" style="width:14px;height:14px"></span>
+        <span class="帐格 档1" style="width:14px;height:14px"></span>
+        <span class="帐格 档2" style="width:14px;height:14px"></span>
+        <span class="帐格 档3" style="width:14px;height:14px"></span>
+        <span class="帐格 档4" style="width:14px;height:14px"></span>
+      多</span>
+    </div>
+    <div class="帐足迹表">
+      <span></span>
+      {% for 月 in "123456789ABC" %}<span class="月名">{{ forloop.counter }}月</span>{% endfor %}
+      <span></span>
+      {% for 行 in 足迹 %}
+      <span class="年名">{{ 行.年 }}</span>
+      {% for 格 in 行.格们 %}
+      <span class="帐格 档{{ 格.档 }}"{% if 格.数 %} data-数="{{ 格.数 }}" data-提示="{{ 行.年 }} 年 {{ 格.月 }} 月 · {{ 格.数 }} 篇"{% endif %}></span>
+      {% endfor %}
+      <span class="合计">{{ 行.合计 }}<span> 篇</span></span>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ============================================================ 时间线 -->
+  <div class="帐双栏">
+  <div class="帐主栏">
+  {% if 动态们 %}
+  <div class="帐时间线">
+    {% for 项 in 动态们 %}
+    {% if 项.新月份 %}
+    <div class="帐月胶带"><b>{{ 项.时间|date:"n" }} 月</b><span>{{ 项.时间|date:"Y" }}</span></div>
+    {% endif %}
+
+    <div class="帐日记 种类-{{ 项.种类 }}">
+      <div class="帐撕页">
+        <span class="帐撕页头">{{ 项.时间|date:"Y · n月" }}</span>
+        <b class="帐撕页日">{{ 项.时间|date:"j" }}</b>
+        <span class="帐撕页周">{{ 项.星期 }}</span>
+        <span class="帐撕页时">{{ 项.时间|date:"H:i" }}</span>
+      </div>
+
+      <div class="帐日记体">
+        {% if 项.种类 == "碎碎念" %}
+        <p class="帐动作"><span class="帐图标">✎</span>随手记了一段{% if 项.篇.分类 %} · <a class="帐分类签" href="{% url '文章列表' %}?类={{ 项.篇.分类.别名|urlencode }}">{{ 项.篇.分类.名字 }}</a>{% endif %}</p>
+        <div class="帐信纸" style="--倾角:{{ 项.倾角 }}">
+          <span class="帐胶带 {{ 项.胶带色 }}"></span>
+          <p class="帐念">{{ 项.全文 }}</p>
+          <p class="帐念出处">—— 《<a href="{{ 项.篇.网址 }}">{{ 项.篇.标题 }}</a>》</p>
+        </div>
+
+        {% elif 项.种类 == "文章" %}
+        <p class="帐动作"><span class="帐图标">❏</span>写了一篇长文{% if 项.篇.分类 %} · <a class="帐分类签" href="{% url '文章列表' %}?类={{ 项.篇.分类.别名|urlencode }}">{{ 项.篇.分类.名字 }}</a>{% endif %}</p>
+        <article class="帐剪报">
+          <a class="帐剪报图" href="{{ 项.篇.网址 }}" tabindex="-1" aria-hidden="true">
+            {% if 项.篇.封面 %}<img src="{{ 项.篇.封面.url }}" alt="" loading="lazy">{% endif %}
+          </a>
+          <div class="帐剪报文">
+            <h3 class="帐剪报题"><a href="{{ 项.篇.网址 }}">{{ 项.篇.标题 }}</a></h3>
+            <p class="帐剪报摘">{{ 项.篇.摘要 }}</p>
+            <p class="帐剪报脚">
+              <span>{{ 项.篇.读时 }} 分钟读完</span>
+              <span>{{ 项.篇.浏览量 }} 人翻过</span>
+              <a href="{{ 项.篇.网址 }}">去读 →</a>
+            </p>
+          </div>
+        </article>
+
+        {% else %}
+        <p class="帐动作"><span class="帐图标">✉</span><b>{{ 项.留言.昵称 }}</b> 在《<a href="{{ 项.篇.网址 }}">{{ 项.篇.标题 }}</a>》留下一句</p>
+        <div class="帐对话">
+          <span class="帐对话头">{{ 项.留言.昵称|slice:":1" }}</span>
+          <p class="帐气泡">{{ 项.留言.内容|truncatechars:220|linebreaksbr }}</p>
+        </div>
+        {% endif %}
       </div>
     </div>
     {% endfor %}
   </div>
+
+  {% if 页.paginator.num_pages > 1 %}
+  <nav class="帐翻页" aria-label="翻页">
+    {% if 页.has_previous %}<a class="帐翻" href="?页={{ 页.previous_page_number }}">‹ 更近的</a>
+    {% else %}<span class="帐翻 灰">‹ 更近的</span>{% endif %}
+    <span class="帐页数">第<b>{{ 页.number }}</b>页 / 共 {{ 页.paginator.num_pages }} 页</span>
+    {% if 页.has_next %}<a class="帐翻" href="?页={{ 页.next_page_number }}">更早的 ›</a>
+    {% else %}<span class="帐翻 灰">更早的 ›</span>{% endif %}
+  </nav>
   {% else %}
-  <div class="空状态">
-    <p class="空字">还没有动态。</p>
-    <p class="空小字">在后台建一个分类，别名写 <code>动态</code>，往里的文章就会出现在这。</p>
+  <p class="帐页尾" style="margin-top:40px">— 最早的一页就到这里 —</p>
+  {% endif %}
+
+  {% else %}
+  <div class="帐空">
+    <span class="帐胶带 柠檬"></span>
+    <p>手帐还是空白的</p>
+    <small>写下第一篇，这里就会长出第一个脚印。<a href="{% url '文章列表' %}">去主页看看</a></small>
   </div>
   {% endif %}
-</section>
+  </div>
+
+  <!-- ============================================================ 右侧：本月月历 -->
+  <aside class="帐档案 帐粘住">
+    <section class="帐卡 帐月历">
+      <span class="帐胶带 天蓝"></span>
+      <h2 class="帐卡题">{{ 月历.月 }} 月 <small>{{ 月历.年 }} · calendar</small></h2>
+      <div class="帐月历表">
+        {% for 名 in "一二三四五六日" %}<span class="帐周名{% if forloop.counter > 5 %} 周末{% endif %}">{{ 名 }}</span>{% endfor %}
+        {% for 一周 in 月历.周们 %}{% for 天 in 一周 %}
+        <span class="帐日格{% if not 天.日 %} 空{% endif %}{% if 天.今天 %} 今天{% endif %}{% if 天.写过 %} 写过{% endif %}{% if 天.周末 %} 周末{% endif %}">{% if 天.日 %}{{ 天.日 }}{% endif %}</span>
+        {% endfor %}{% endfor %}
+      </div>
+      <p class="帐月历注">
+        <span><i class="帐圈示"></i>今天</span>
+        <span><i class="帐点示"></i>写过</span>
+        <span>本月 <b>{{ 月历.本月篇数 }}</b> 篇</span>
+      </p>
+    </section>
+
+    <section class="帐卡 帐借书卡">
+      <h2 class="帐卡题">脚印统计 <small>footprints</small></h2>
+      <dl>
+        <div class="帐借书行"><dt>长文</dt><dd><b>{{ 长文数 }}</b>篇</dd></div>
+        <div class="帐借书行"><dt>碎碎念</dt><dd><b>{{ 碎碎念数 }}</b>段</dd></div>
+        <div class="帐借书行"><dt>留言</dt><dd><b>{{ 留言条数 }}</b>条</dd></div>
+        <div class="帐借书行"><dt>第一步</dt><dd>{% if 最早足迹 %}{{ 最早足迹|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
+        <div class="帐借书行"><dt>最近</dt><dd>{% if 最近更新 %}{{ 最近更新|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
+      </dl>
+      <span class="帐方章">成长记录</span>
+    </section>
+
+    <p class="帐页尾">— 每天都算数 —</p>
+  </aside>
+  </div>
+</div>
 {% endblock %}

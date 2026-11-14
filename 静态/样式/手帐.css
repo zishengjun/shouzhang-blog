@@ -1,0 +1,2114 @@
+/* ============================================================
+   梦夏手帐 —— 「我的主页」「我的动态」两页的整套视觉
+   ------------------------------------------------------------
+   概念：一本摊开的夏日手帐。
+     · 左边是封面内页：夏夜星空、月亮、萤火虫（侧栏，永远在，永不滚）
+     · 中间一排金属线圈，把封面和纸页「装订」在一起
+     · 右边是点阵手帐纸：文章是贴上去的拍立得，和纸胶带固定，
+       红色邮戳、荧光笔、索引贴、借书卡……都是手帐里的老物件
+     · 选中的侧栏导航变成一张「书签页」，从封面一直插进纸页里
+
+   约束：
+     · 侧栏和线圈挂在 body.夜空侧栏 下（首页也用它，只换侧栏、不动封面大图）；
+       纸页、拍立得等其余规则只挂在 body.手帐页 下
+     · 侧栏沿用 布局.css 的 clamp(vh) 体系，矮屏也塞得下，不出滚动条
+     · 自己的类名一律以「帐」开头，避免撞上 文章.css 里的 .卡片/.分页 等通用名
+   ============================================================ */
+
+body.手帐页,
+body.夜空侧栏 {
+  --帐纸: #f6f0e3;
+  --帐纸深: #ece3cf;
+  --帐卡纸: #fffdf7;
+  --帐牛皮: #e8d9b8;
+  --帐墨: #2f2a25;
+  --帐墨浅: #6c6257;
+  --帐墨淡: #a2977f;
+  --帐线: rgba(110, 90, 60, .16);
+  --帐红: #cf4f39;
+  --帐夜: #19213f;
+  --帐夜2: #2a2f5c;
+  --帐金: #f1c96b;
+  --帐楷: "KaiTi", "STKaiti", "楷体", "Kaiti SC", "AR PL UKai CN", serif;
+  --帐衬线: Georgia, "Times New Roman", "Songti SC", serif;
+  --帐影: 0 1px 1px rgba(70, 50, 20, .07), 0 12px 24px -14px rgba(70, 50, 20, .42);
+  --帐影大: 0 2px 3px rgba(70, 50, 20, .08), 0 26px 40px -18px rgba(70, 50, 20, .5);
+  --帐缓: cubic-bezier(.2, .8, .25, 1);
+  --帐侧宽: 300px;
+  background: var(--帐夜);
+}
+
+/* 手机统一强制横屏：竖屏时沿用全站的「请横屏」提示（转屏.css），这里不做竖屏版式 */
+
+/* ============================================================ 侧栏：夏夜封面 */
+body.夜空侧栏 .侧栏 {
+  position: relative;
+  background:
+    radial-gradient(120% 50% at 50% 108%, rgba(241, 201, 107, .16) 0%, transparent 60%),
+    linear-gradient(180deg, #151c38 0%, #1d2547 46%, #2a2d58 100%);
+  border-right: none;
+  color: #e8e6f2;
+}
+
+/* 星星：几十个小圆点，一层贴图，零请求 */
+body.夜空侧栏 .侧栏::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 8%, #fff 60%, transparent 100%),
+    radial-gradient(1px 1px at 28% 16%, rgba(255, 255, 255, .8) 60%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 46% 5%, #fff 60%, transparent 100%),
+    radial-gradient(1px 1px at 62% 22%, rgba(255, 255, 255, .7) 60%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 84% 30%, #fff 60%, transparent 100%),
+    radial-gradient(1px 1px at 8% 38%, rgba(255, 255, 255, .6) 60%, transparent 100%),
+    radial-gradient(1.1px 1.1px at 92% 52%, rgba(255, 255, 255, .7) 60%, transparent 100%),
+    radial-gradient(1px 1px at 6% 66%, rgba(255, 255, 255, .5) 60%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 90% 74%, rgba(255, 255, 255, .8) 60%, transparent 100%),
+    radial-gradient(1px 1px at 18% 86%, rgba(255, 255, 255, .5) 60%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 74% 92%, rgba(255, 255, 255, .6) 60%, transparent 100%),
+    radial-gradient(1px 1px at 38% 30%, rgba(255, 255, 255, .55) 60%, transparent 100%);
+  animation: 帐星闪 6s ease-in-out infinite alternate;
+}
+
+/* 萤火虫：三只，慢慢飘 */
+body.夜空侧栏 .侧栏::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  left: 22%;
+  bottom: 18%;
+  pointer-events: none;
+  background: #ffe9a3;
+  box-shadow:
+    0 0 8px 3px rgba(255, 220, 120, .55),
+    150px -90px 0 -1px #ffe9a3, 150px -90px 9px 2px rgba(255, 220, 120, .45),
+    70px -210px 0 -1.5px #ffe9a3, 70px -210px 8px 2px rgba(255, 220, 120, .35);
+  animation: 帐萤飘 9s ease-in-out infinite;
+}
+
+@keyframes 帐星闪 { from { opacity: .55; } to { opacity: 1; } }
+
+@keyframes 帐萤飘 {
+  0%, 100% { transform: translate(0, 0); opacity: .9; }
+  30% { transform: translate(14px, -18px); opacity: .4; }
+  60% { transform: translate(-10px, -34px); opacity: 1; }
+}
+
+body.夜空侧栏 .侧栏顶部,
+body.夜空侧栏 .一句话,
+body.夜空侧栏 .导航,
+body.夜空侧栏 .侧栏底 {
+  position: relative;
+  z-index: 1;
+}
+
+/* 天空带 → 一弯月亮。云在夜里看不见，藏起来 */
+body.夜空侧栏 .天空带 { background: none; overflow: visible; }
+body.夜空侧栏 .云 { display: none; }
+
+body.夜空侧栏 .天空带::before {
+  content: "";
+  position: absolute;
+  right: 34px;
+  top: clamp(16px, 3vh, 30px);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: 8px -4px 0 0 #fbe7b0;
+  filter: drop-shadow(0 0 10px rgba(251, 231, 176, .55));
+  transform: rotate(-18deg);
+}
+
+/* 头像 → 一张拍立得，歪着贴，上面压一条胶带 */
+body.夜空侧栏 .头像框 {
+  border-radius: 2px;
+  background: #fffdf7;
+  padding: 6px 6px clamp(14px, 2.6vh, 24px);
+  transform: rotate(-3.5deg);
+  box-shadow: 0 14px 26px -10px rgba(0, 0, 0, .6);
+  margin-top: clamp(26px, 5vh, 48px);
+}
+
+body.夜空侧栏 .头像框::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 64px;
+  height: 18px;
+  transform: translateX(-50%) rotate(4deg);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 4px, transparent 4px 8px),
+    rgba(245, 175, 190, .85);
+  clip-path: polygon(0 10%, 4% 0, 8% 12%, 12% 0, 100% 0, 96% 12%, 100% 26%, 96% 40%, 100% 56%, 96% 72%, 100% 88%, 96% 100%, 0 100%, 4% 86%, 0 70%, 4% 54%, 0 38%, 4% 24%);
+}
+
+body.夜空侧栏 .头像 { border-radius: 1px; margin: 0; }
+
+body.夜空侧栏 .头像下字 {
+  font-family: var(--帐楷);
+  color: var(--帐金);
+  letter-spacing: .2em;
+  font-size: clamp(11px, 1.5vh, 13.5px);
+  margin-top: clamp(8px, 1.6vh, 16px);
+}
+
+body.夜空侧栏 .一句话 {
+  margin-left: 12px;
+  margin-right: 12px;
+  font-family: var(--帐楷);
+  color: rgba(232, 230, 242, .62);
+  text-align: center;
+  font-size: clamp(11px, 1.45vh, 13px);
+  letter-spacing: 0;
+  line-height: 1.8;
+}
+
+body.夜空侧栏 .一句话::before { content: "「"; color: var(--帐金); }
+body.夜空侧栏 .一句话::after { content: "」"; color: var(--帐金); }
+
+/* 导航：白字，图标像一枚枚圆贴纸 */
+body.夜空侧栏 .导航项 {
+  color: rgba(232, 230, 242, .78);
+  border-radius: 12px;
+  position: relative;
+}
+
+body.夜空侧栏 .导航项:hover {
+  background: rgba(255, 255, 255, .07);
+  color: #fff;
+  transform: translateX(3px);
+}
+
+body.夜空侧栏 .导航图标 {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 3px 8px rgba(0, 0, 0, .35);
+}
+
+/* 选中：一张插进纸页的书签 —— 颜色和右边纸页一样，右边一直贴到侧栏边缘 */
+body.夜空侧栏 .导航项.选中 {
+  background: var(--帐纸);
+  color: var(--帐墨);
+  font-weight: 700;
+  margin-right: -16px;
+  border-radius: 12px 0 0 12px;
+  box-shadow: -6px 6px 16px -8px rgba(0, 0, 0, .55);
+  transform: none;
+}
+
+body.夜空侧栏 .导航项.选中 .导航字 { font-family: var(--帐楷); font-size: 1.08em; letter-spacing: .06em; }
+
+/* 书签上的红色小三角，像手帐里夹着的缎带 */
+body.夜空侧栏 .导航项.选中::after {
+  content: "";
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--帐红);
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 3px rgba(207, 79, 57, .18);
+}
+
+body.夜空侧栏 .侧栏小字 {
+  color: rgba(241, 201, 107, .8);
+  border-bottom-color: rgba(241, 201, 107, .4);
+  font-family: var(--帐楷);
+  letter-spacing: .1em;
+}
+
+body.夜空侧栏 .侧栏小字:hover { color: var(--帐金); }
+
+/* ============================================================ 线圈装订 */
+body.夜空侧栏 .整页 { position: relative; }
+
+body.夜空侧栏 .整页::after {
+  content: "";
+  position: absolute;
+  z-index: 20;
+  top: 10px;
+  bottom: 10px;
+  left: calc(var(--帐侧宽) - 13px);
+  width: 26px;
+  pointer-events: none;
+  /* 每 30px 一个单元：两侧是打孔，中间是一截金属环 */
+  background:
+    radial-gradient(circle at 3px 15px, #0e1328 0 2.6px, transparent 3.2px),
+    radial-gradient(circle at 23px 15px, rgba(80, 60, 30, .45) 0 2.6px, transparent 3.2px),
+    linear-gradient(180deg, transparent 0 11px, #6f7385 11px 12px, #e9ebf2 12px 14px, #b5b9c7 14px 17px, #6f7385 17px 18px, transparent 18px);
+  background-size: 26px 30px, 26px 30px, 26px 30px;
+  background-repeat: repeat-y;
+  -webkit-mask: linear-gradient(90deg, #000 0 100%);
+  border-radius: 6px;
+  filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, .35));
+}
+
+/* ============================================================ 纸页 */
+body.手帐页 .主区 {
+  background-color: var(--帐纸);
+  background-image:
+    radial-gradient(rgba(110, 90, 60, .17) 1px, transparent 1.3px),
+    linear-gradient(90deg, rgba(60, 40, 10, .13), transparent 26px);
+  background-size: 22px 22px, 100% 100%;
+  background-attachment: local, scroll;
+  background-position: 11px 11px, 0 0;
+  color: var(--帐墨);
+  scrollbar-color: rgba(110, 90, 60, .3) transparent;
+}
+
+body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, .28); }
+
+.帐纸 {
+  container: 帐纸 / inline-size;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: clamp(22px, 3.6vh, 40px) clamp(22px, 3.4vw, 52px) 70px clamp(34px, 4vw, 64px);
+}
+
+/* ---------------------------------------------------------- 通用小物件 */
+/* 和纸胶带：半透明 + 斜纹 + 锯齿撕口 */
+.帐胶带 {
+  --胶: rgba(246, 220, 120, .85);
+  position: absolute;
+  z-index: 3;
+  width: 92px;
+  height: 24px;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .28) 0 5px, transparent 5px 10px),
+    var(--胶);
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 0, 91% 0, 94% 10%, 97% 0, 100% 8%, 97% 24%, 100% 40%, 97% 56%, 100% 72%, 97% 88%, 100% 100%, 3% 100%, 0 90%, 3% 74%, 0 58%, 3% 42%, 0 26%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.帐胶带.薄荷 { --胶: rgba(150, 214, 192, .85); }
+.帐胶带.樱粉 { --胶: rgba(244, 172, 188, .85); }
+.帐胶带.柠檬 { --胶: rgba(246, 218, 110, .88); }
+.帐胶带.天蓝 { --胶: rgba(150, 194, 240, .85); }
+.帐胶带.薰衣草 { --胶: rgba(194, 176, 236, .88); }
+.帐胶带.杏橙 { --胶: rgba(250, 186, 132, .88); }
+
+.胶带左 > .帐胶带 { left: 18%; transform: translateX(-50%) rotate(-9deg); }
+.胶带右 > .帐胶带 { left: 82%; transform: translateX(-50%) rotate(8deg); }
+
+/* 荧光笔：只涂文字下半截，像手划的 */
+.帐荧光 {
+  background: linear-gradient(176deg, transparent 0 56%, rgba(255, 210, 90, .78) 56% 86%, transparent 86%);
+  padding: 0 .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* 分类小签：像一枚手写的小标签 */
+.帐分类签 {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: #3c5a7a;
+  background: #e3eef8;
+  border-radius: 3px;
+  border-left: 3px solid #6f9fd8;
+  white-space: nowrap;
+  transition: background .2s;
+}
+
+.帐分类签:hover { background: #d3e4f5; }
+
+/* ============================================================ 页眉 */
+.帐页眉 {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(18px, 3vw, 40px);
+  padding-bottom: clamp(16px, 2.4vh, 26px);
+}
+
+.帐日期行 {
+  margin: 0 0 6px;
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: var(--帐墨淡);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.帐页码 {
+  font-style: normal;
+  font-weight: 700;
+  color: #fff;
+  background: var(--帐墨);
+  padding: 1px 8px;
+  border-radius: 2px;
+  letter-spacing: .12em;
+  font-size: 11px;
+}
+
+.帐大题 {
+  margin: 0;
+  font-family: var(--帐楷);
+  font-weight: 700;
+  font-size: clamp(34px, 4.4vw, 54px);
+  line-height: 1.15;
+  letter-spacing: .04em;
+  color: var(--帐墨);
+}
+
+.帐副题 {
+  margin: 10px 0 0;
+  font-family: var(--帐楷);
+  font-size: 15.5px;
+  color: var(--帐墨浅);
+  letter-spacing: .04em;
+}
+
+.帐副题 b {
+  font-family: var(--帐衬线);
+  font-size: 1.15em;
+  color: var(--帐红);
+  padding: 0 2px;
+}
+
+/* 邮戳：圆形环字 + 中间的建站天数，压一点粗糙滤镜像真的盖上去的 */
+.帐邮戳 {
+  width: 118px;
+  height: 118px;
+  color: var(--帐红);
+  transform: rotate(-12deg);
+  opacity: .86;
+  mix-blend-mode: multiply;
+  flex: 0 0 auto;
+}
+
+.帐邮戳 text { fill: currentColor; font-family: var(--帐衬线); }
+.帐邮戳 .帐戳字 { font-family: var(--帐楷); }
+
+/* 便利贴搜索 */
+.帐便签搜 {
+  position: relative;
+  width: 210px;
+  padding: 20px 16px 14px;
+  background: linear-gradient(180deg, #fff3a8 0%, #fde98a 100%);
+  box-shadow: 0 1px 1px rgba(80, 60, 0, .1), 6px 14px 18px -12px rgba(80, 60, 0, .5);
+  transform: rotate(2.4deg);
+  transition: transform .4s var(--帐缓);
+}
+
+.帐便签搜:focus-within { transform: rotate(0) translateY(-2px); }
+
+.帐便签搜 label {
+  display: block;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: #7a6420;
+  margin-bottom: 6px;
+}
+
+.帐便签搜行 {
+  display: flex;
+  align-items: center;
+  border-bottom: 1.5px dashed rgba(122, 100, 32, .5);
+}
+
+.帐便签搜 input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: none;
+  padding: 4px 0;
+  font-size: 14px;
+  color: var(--帐墨);
+}
+
+.帐便签搜 input::placeholder { color: rgba(122, 100, 32, .45); }
+
+.帐便签搜 button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: #7a6420;
+  font-size: 16px;
+  padding: 0 2px;
+}
+
+/* ============================================================ 索引贴（分类） */
+.帐索引 {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: clamp(22px, 3.4vh, 36px);
+  padding: 0 6px;
+  border-bottom: 2px solid var(--帐墨);
+}
+
+.帐索引贴 {
+  --贴: #f4d9a6;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  margin-bottom: -2px;
+  background: var(--贴);
+  border: 2px solid var(--帐墨);
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  font-family: var(--帐楷);
+  font-size: 15px;
+  color: var(--帐墨);
+  transform: translateY(6px);
+  transition: transform .25s var(--帐缓);
+}
+
+.帐索引贴:hover { transform: translateY(2px); }
+
+.帐索引贴 i {
+  font-style: normal;
+  font-family: var(--帐衬线);
+  font-size: 11px;
+  opacity: .6;
+}
+
+.帐索引贴:nth-child(6n + 2) { --贴: #bfe3d6; }
+.帐索引贴:nth-child(6n + 3) { --贴: #f7c7d0; }
+.帐索引贴:nth-child(6n + 4) { --贴: #c9dcf4; }
+.帐索引贴:nth-child(6n + 5) { --贴: #d9cdf2; }
+.帐索引贴:nth-child(6n + 6) { --贴: #fbd5b3; }
+.帐索引贴:nth-child(6n + 1) { --贴: #f5e3a3; }
+
+/* 当前这一页：纸色，和下面的纸连成一片，往上站高 */
+.帐索引贴.当前 {
+  background: var(--帐纸);
+  height: 40px;
+  transform: none;
+  font-weight: 700;
+  z-index: 1;
+}
+
+.帐索引贴.当前::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 3px;
+  background: var(--帐纸);
+}
+
+/* ============================================================ 两栏 */
+.帐双栏 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: clamp(28px, 3vw, 46px);
+  align-items: start;
+}
+
+.帐主栏 { container: 帐主栏 / inline-size; min-width: 0; }
+
+/* ---------------------------------------------------------- 筛选提示 */
+.帐筛选条 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+  padding: 12px 18px;
+  background: var(--帐卡纸);
+  border: 1.5px dashed rgba(110, 90, 60, .35);
+  border-radius: 4px;
+  font-family: var(--帐楷);
+  font-size: 15px;
+}
+
+.帐筛选条 b { color: var(--帐红); font-family: var(--帐衬线); }
+
+.帐清除 {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--帐墨浅);
+  border-bottom: 1px solid currentColor;
+}
+
+.帐清除:hover { color: var(--帐红); }
+
+/* ============================================================ 头条：一整页手帐摊开 */
+.帐头条 {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: clamp(26px, 3.2vw, 46px);
+  align-items: center;
+  margin-bottom: clamp(40px, 6vh, 64px);
+  padding: 6px 0 0;
+}
+
+.帐头条图 {
+  position: relative;
+  display: block;
+  background: var(--帐卡纸);
+  padding: 12px 12px 46px;
+  box-shadow: var(--帐影大);
+  transform: rotate(-2.2deg);
+  transition: transform .5s var(--帐缓);
+}
+
+.帐头条:hover .帐头条图 { transform: rotate(-.6deg) translateY(-4px); }
+
+.帐头条图 .帐胶带 { width: 108px; }
+.帐头条图 .帐胶带.左角 { left: 6%; top: -6px; transform: rotate(-38deg); }
+.帐头条图 .帐胶带.右角 { left: auto; right: -34px; top: auto; bottom: 12px; transform: rotate(-36deg); }
+
+.帐头条相 {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--帐纸深);
+}
+
+.帐头条相 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1s var(--帐缓);
+}
+
+.帐头条:hover .帐头条相 img { transform: scale(1.035); }
+
+/* 拍立得下沿的手写小字 */
+.帐头条手写 {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  font-family: var(--帐楷);
+  font-size: 15px;
+  color: var(--帐墨浅);
+  display: flex;
+  justify-content: space-between;
+}
+
+.帐头条手写 span:last-child { font-family: var(--帐衬线); font-style: italic; font-size: 13px; }
+
+.帐头条签 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* 方框红戳：置顶 / 最新 */
+.帐红戳 {
+  display: inline-block;
+  padding: 2px 10px;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .3em;
+  color: var(--帐红);
+  border: 2px solid var(--帐红);
+  border-radius: 3px;
+  transform: rotate(-6deg);
+  opacity: .9;
+  mix-blend-mode: multiply;
+}
+
+.帐头条题 {
+  margin: 0 0 14px;
+  font-family: var(--帐楷);
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: .02em;
+}
+
+.帐头条题 a { background-size: 0 100%; transition: background-size .5s var(--帐缓); }
+
+.帐头条题 a:hover {
+  background: linear-gradient(176deg, transparent 0 58%, rgba(255, 210, 90, .7) 58% 88%, transparent 88%) no-repeat;
+  background-size: 100% 100%;
+}
+
+.帐头条摘 {
+  margin: 0 0 18px;
+  font-size: 14.5px;
+  line-height: 1.95;
+  color: var(--帐墨浅);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.帐手写元 {
+  margin: 0 0 22px;
+  font-family: var(--帐楷);
+  font-size: 14.5px;
+  color: var(--帐墨淡);
+}
+
+.帐手写元 b { font-family: var(--帐衬线); color: var(--帐墨浅); font-weight: 600; }
+
+.帐翻开 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--帐楷);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--帐墨);
+  padding: 8px 2px;
+}
+
+.帐翻开 svg { transition: transform .35s var(--帐缓); }
+.帐翻开:hover svg { transform: translateX(6px); }
+.帐翻开:hover { color: var(--帐红); }
+
+/* ============================================================ 拍立得墙 */
+.帐墙题 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 30px;
+  font-family: var(--帐楷);
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--帐墨浅);
+}
+
+.帐墙题::before,
+.帐墙题::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 0;
+  border-top: 1.5px dashed rgba(110, 90, 60, .35);
+}
+
+.帐墙题 b {
+  font-family: var(--帐衬线);
+  font-size: 22px;
+  color: var(--帐红);
+  margin: 0 -6px;
+}
+
+.帐墙 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 28px;
+  padding-top: 6px;
+}
+
+.帐拍立得 {
+  --倾角: 0deg;
+  position: relative;
+  background: var(--帐卡纸);
+  padding: 10px 10px 0;
+  box-shadow: var(--帐影);
+  transform: rotate(var(--倾角));
+  transition: transform .45s var(--帐缓), box-shadow .45s var(--帐缓);
+}
+
+.帐拍立得:hover {
+  transform: rotate(0deg) translateY(-8px);
+  box-shadow: var(--帐影大);
+  z-index: 4;
+}
+
+.帐相片 {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--帐纸深);
+}
+
+.帐相片 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(.9) sepia(.06);
+  transition: transform .9s var(--帐缓), filter .5s;
+}
+
+.帐拍立得:hover .帐相片 img { transform: scale(1.05); filter: none; }
+
+/* 右上角的编号，像手帐里贴的小数字贴 */
+.帐编号 {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  padding: 1px 7px;
+  background: rgba(255, 253, 247, .92);
+  border-radius: 2px;
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 11.5px;
+  color: var(--帐墨浅);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+}
+
+.帐相注 { padding: 12px 4px 16px; }
+
+.帐相签 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.帐相签 time {
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--帐墨淡);
+  white-space: nowrap;
+}
+
+.帐相题 {
+  margin: 0 0 8px;
+  font-family: var(--帐楷);
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--帐墨);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.9em;
+}
+
+.帐相题 a:hover { color: var(--帐红); }
+
+.帐相脚 {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--帐墨淡);
+  display: flex;
+  gap: 10px;
+}
+
+.帐置顶角 {
+  position: absolute;
+  left: -8px;
+  top: 30px;
+  z-index: 3;
+  padding: 2px 10px 2px 12px;
+  background: var(--帐红);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, .2);
+}
+
+/* ============================================================ 翻页 */
+.帐翻页 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin-top: 54px;
+  font-family: var(--帐楷);
+  font-size: 15.5px;
+}
+
+.帐翻 {
+  position: relative;
+  padding: 9px 22px;
+  background: var(--帐卡纸);
+  box-shadow: var(--帐影);
+  color: var(--帐墨);
+  transition: transform .3s var(--帐缓), color .2s;
+}
+
+/* 折角 */
+.帐翻::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(315deg, var(--帐纸) 0 50%, var(--帐纸深) 50% 100%);
+}
+
+.帐翻:hover { transform: translateY(-2px); color: var(--帐红); }
+.帐翻.灰 { opacity: .38; pointer-events: none; }
+
+.帐页数 { color: var(--帐墨浅); }
+.帐页数 b { font-family: var(--帐衬线); font-size: 20px; color: var(--帐红); padding: 0 3px; }
+
+/* ============================================================ 空白页 */
+.帐空 {
+  position: relative;
+  max-width: 460px;
+  margin: 30px auto;
+  padding: 46px 30px 36px;
+  text-align: center;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(110, 140, 190, .22) 31px 32px),
+    var(--帐卡纸);
+  box-shadow: var(--帐影);
+  transform: rotate(-1deg);
+  font-family: var(--帐楷);
+}
+
+.帐空 p { margin: 0 0 10px; font-size: 20px; line-height: 32px; }
+.帐空 small { display: block; font-size: 14px; color: var(--帐墨浅); line-height: 32px; }
+.帐空 a { color: var(--帐红); border-bottom: 1px solid currentColor; }
+
+/* ============================================================ 右侧档案栏 */
+.帐档案 {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  padding-top: 8px;
+}
+
+.帐卡 {
+  position: relative;
+  background: var(--帐卡纸);
+  padding: 22px 20px 18px;
+  box-shadow: var(--帐影);
+}
+
+.帐卡题 {
+  margin: 0 0 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--帐楷);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.帐卡题 small {
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--帐墨淡);
+}
+
+/* 借书卡：牛皮纸 + 横线 + 一枚方章 */
+.帐借书卡 {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 33px, rgba(120, 90, 40, .22) 33px 34px),
+    var(--帐牛皮);
+  background-position: 0 50px;
+  transform: rotate(1.2deg);
+}
+
+.帐借书卡 .帐卡题 { border-bottom: 2px solid rgba(80, 60, 30, .55); padding-bottom: 8px; margin-bottom: 4px; }
+
+.帐借书卡 dl { margin: 0; }
+
+.帐借书行 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 34px;
+  line-height: 34px;
+}
+
+.帐借书行 dt { font-size: 12.5px; color: #7a6646; letter-spacing: .1em; }
+
+.帐借书行 dd {
+  margin: 0;
+  font-family: var(--帐楷);
+  font-size: 17px;
+  color: #2c3e66;   /* 蓝色钢笔水 */
+}
+
+.帐借书行 dd b { font-family: var(--帐衬线); font-size: 19px; font-weight: 700; padding-right: 3px; }
+
+/* 方章盖在卡片右下角外沿，一半压在卡上一半落在纸上，不挡数字 */
+.帐方章 {
+  position: absolute;
+  right: -12px;
+  bottom: -18px;
+  background: rgba(255, 253, 247, .2);
+  padding: 4px 6px;
+  border: 2px solid var(--帐红);
+  color: var(--帐红);
+  font-family: var(--帐楷);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.15;
+  writing-mode: vertical-rl;
+  letter-spacing: .18em;
+  transform: rotate(14deg);
+  opacity: .72;
+  mix-blend-mode: multiply;
+}
+
+/* 目录：点线引导 + 页码 */
+.帐目录 { transform: rotate(-.8deg); }
+
+.帐目录行 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 14px;
+  color: var(--帐墨);
+  transition: color .2s, padding .25s var(--帐缓);
+}
+
+.帐目录行 span { white-space: nowrap; font-family: var(--帐楷); font-size: 15px; }
+
+.帐目录行::after {
+  content: "";
+  order: 2;
+  flex: 1 1 auto;
+  border-bottom: 1.5px dotted rgba(110, 90, 60, .45);
+  transform: translateY(-4px);
+}
+
+.帐目录行 i {
+  order: 3;
+  font-style: normal;
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--帐墨淡);
+}
+
+.帐目录行:hover { color: var(--帐红); padding-left: 4px; }
+.帐目录行.当前 span { color: var(--帐红); font-weight: 700; }
+.帐目录行.当前 span::before { content: "✎ "; }
+
+/* 标签：一枚枚贴纸 */
+.帐贴纸们 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 8px;
+}
+
+.帐贴纸 {
+  --贴: #fbe3a8;
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--贴);
+  border: 1.5px solid rgba(255, 255, 255, .95);
+  box-shadow: 0 2px 4px rgba(70, 50, 20, .18);
+  font-size: 12.5px;
+  color: var(--帐墨);
+  transform: rotate(-2deg);
+  transition: transform .25s var(--帐缓);
+}
+
+.帐贴纸:nth-child(5n + 2) { --贴: #c9ead9; transform: rotate(2deg); }
+.帐贴纸:nth-child(5n + 3) { --贴: #f8cdd6; transform: rotate(-1deg); }
+.帐贴纸:nth-child(5n + 4) { --贴: #cfe0f6; transform: rotate(3deg); }
+.帐贴纸:nth-child(5n + 5) { --贴: #ddd2f4; transform: rotate(-3deg); }
+.帐贴纸:hover { transform: rotate(0) scale(1.08); }
+.帐贴纸.当前 { outline: 2px solid var(--帐红); outline-offset: 1px; }
+.帐贴纸 i { font-style: normal; font-size: 10.5px; opacity: .55; margin-left: 3px; }
+
+/* 归档：年份 + 一根手画的小柱 */
+.帐归档行 {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+
+.帐归档行 b { font-family: var(--帐衬线); font-size: 15px; color: var(--帐墨); }
+
+.帐归档柱 {
+  height: 9px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .35) 0 3px, transparent 3px 6px),
+    #9cc6b6;
+  min-width: 8px;
+}
+
+.帐归档行:nth-child(2n) .帐归档柱 { background-color: #f1b3a4; }
+.帐归档行 i { font-style: normal; font-family: var(--帐楷); color: var(--帐墨淡); text-align: right; }
+.帐归档行:hover b { color: var(--帐红); }
+.帐归档行.当前 b { color: var(--帐红); text-decoration: underline wavy; text-underline-offset: 4px; }
+
+.帐页尾 {
+  text-align: center;
+  font-family: var(--帐楷);
+  color: var(--帐墨淡);
+  font-size: 14px;
+  letter-spacing: .3em;
+}
+
+/* 右栏短的时候（动态页）跟着滚动吸在顶上，月历一直看得见 */
+.帐粘住 { position: sticky; top: 26px; }
+
+/* ============================================================ 我的动态 */
+/* ---------------------------------------------------------- 写作足迹 */
+.帐足迹 {
+  position: relative;
+  margin-bottom: clamp(34px, 5vh, 54px);
+  padding: 24px 26px 20px;
+  background: var(--帐卡纸);
+  box-shadow: var(--帐影);
+}
+
+.帐足迹 > .帐胶带 { left: 40px; transform: rotate(-6deg); }
+
+.帐足迹头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.帐足迹头 h2 { margin: 0; font-family: var(--帐楷); font-size: 20px; }
+
+.帐图例 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--帐墨淡);
+}
+
+.帐足迹表 {
+  display: grid;
+  grid-template-columns: 54px repeat(12, minmax(0, 1fr)) 52px;
+  gap: 6px;
+  align-items: center;
+}
+
+.帐足迹表 .月名 {
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 11px;
+  color: var(--帐墨淡);
+  text-align: center;
+}
+
+.帐足迹表 .年名 { font-family: var(--帐衬线); font-weight: 700; font-size: 14px; }
+.帐足迹表 .合计 { font-family: var(--帐楷); font-size: 13px; color: var(--帐墨浅); text-align: right; }
+
+.帐格 {
+  height: 24px;
+  border-radius: 4px;
+  background: rgba(110, 90, 60, .08);
+  border: 1px dashed rgba(110, 90, 60, .18);
+  position: relative;
+}
+
+.帐格.档1 { background: #cfe8dc; border: none; }
+.帐格.档2 { background: #96cfb6; border: none; }
+.帐格.档3 { background: #f0b27a; border: none; }
+.帐格.档4 { background: var(--帐红); border: none; }
+
+.帐格[data-数]:hover::after {
+  content: attr(data-提示);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 8px;
+  background: var(--帐墨);
+  color: #fff;
+  font-size: 11px;
+  border-radius: 3px;
+  z-index: 5;
+}
+
+/* ---------------------------------------------------------- 时间线 */
+.帐时间线 {
+  position: relative;
+  max-width: 900px;
+  padding-left: 4px;
+}
+
+/* 一根缝纫线，把每一天缝起来 */
+.帐时间线::before {
+  content: "";
+  position: absolute;
+  left: 41px;
+  top: 10px;
+  bottom: 10px;
+  border-left: 2px dashed rgba(207, 79, 57, .45);
+}
+
+/* 月份胶带：一长条胶带横贴，上面手写年月 */
+.帐月胶带 {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 18px 0 26px -6px;
+  padding: 6px 26px 6px 22px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px),
+    rgba(194, 176, 236, .9);
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 2% 75%, 0 50%, 2% 25%);
+  transform: rotate(-1.5deg);
+  font-family: var(--帐楷);
+}
+
+.帐月胶带 b { font-size: 22px; color: var(--帐墨); }
+.帐月胶带 span { font-family: var(--帐衬线); font-style: italic; color: var(--帐墨浅); font-size: 14px; }
+.帐月胶带:nth-of-type(3n + 2) { background-color: rgba(150, 214, 192, .9); }
+.帐月胶带:nth-of-type(3n + 3) { background-color: rgba(250, 186, 132, .9); }
+
+.帐日记 {
+  position: relative;
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 26px;
+  margin-bottom: 30px;
+}
+
+/* 撕页日历 */
+.帐撕页 {
+  position: relative;
+  z-index: 1;
+  align-self: start;
+  width: 76px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .08), 0 8px 14px -8px rgba(70, 50, 20, .5);
+  transform: rotate(-2deg);
+}
+
+.帐日记:nth-child(2n) .帐撕页 { transform: rotate(1.6deg); }
+
+.帐撕页头 {
+  display: block;
+  padding: 5px 0 4px;
+  background: var(--帐红);
+  color: #fff;
+  font-family: var(--帐衬线);
+  font-size: 11px;
+  letter-spacing: .08em;
+  position: relative;
+}
+
+/* 两个装订孔 */
+.帐撕页头::before,
+.帐撕页头::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--帐纸);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4);
+}
+
+.帐撕页头::before { left: 16px; }
+.帐撕页头::after { right: 16px; }
+
+.帐撕页日 {
+  display: block;
+  padding-top: 4px;
+  font-family: var(--帐衬线);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--帐墨);
+}
+
+.帐撕页周 {
+  display: block;
+  padding-bottom: 7px;
+  font-family: var(--帐楷);
+  font-size: 12px;
+  color: var(--帐墨淡);
+  /* 撕口：底边锯齿 */
+  background:
+    linear-gradient(135deg, transparent 75%, var(--帐纸) 75%) 0 100% / 8px 5px repeat-x,
+    linear-gradient(225deg, transparent 75%, var(--帐纸) 75%) 0 100% / 8px 5px repeat-x;
+}
+
+.帐撕页时 {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 11px;
+  color: var(--帐墨淡);
+}
+
+.帐日记体 { min-width: 0; padding-top: 2px; }
+
+.帐动作 {
+  margin: 0 0 10px;
+  font-family: var(--帐楷);
+  font-size: 14.5px;
+  color: var(--帐墨浅);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.帐动作 .帐图标 {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  color: #fff;
+  background: #6f9fd8;
+  font-family: system-ui, sans-serif;
+}
+
+.种类-碎碎念 .帐动作 .帐图标 { background: #e58aa0; }
+.种类-留言 .帐动作 .帐图标 { background: #6cb59a; }
+
+/* 碎碎念：横线信纸，整段展开 */
+.帐信纸 {
+  --倾角: 0deg;
+  position: relative;
+  max-width: 640px;
+  padding: 26px 28px 18px 46px;
+  background:
+    linear-gradient(90deg, transparent 0 32px, rgba(207, 79, 57, .35) 32px 33.5px, transparent 33.5px),
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(110, 140, 190, .25) 31px 32px),
+    var(--帐卡纸);
+  background-position: 0 0, 0 18px, 0 0;
+  box-shadow: var(--帐影);
+  transform: rotate(calc(var(--倾角) * .5));
+  transition: transform .4s var(--帐缓);
+}
+
+.帐信纸:hover { transform: rotate(0); }
+
+.帐念 {
+  margin: 0;
+  font-family: var(--帐楷);
+  font-size: 18px;
+  line-height: 32px;
+  color: #283a5e;   /* 蓝黑墨水 */
+  white-space: pre-line;
+}
+
+.帐念出处 {
+  margin: 10px 0 0;
+  text-align: right;
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  line-height: 32px;
+  color: var(--帐墨淡);
+}
+
+.帐念出处 a { color: var(--帐墨浅); border-bottom: 1px dashed currentColor; }
+.帐念出处 a:hover { color: var(--帐红); }
+
+/* 长文：一张剪报 —— 左边一小张照片，右边标题摘要 */
+.帐剪报 {
+  position: relative;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 20px;
+  max-width: 720px;
+  padding: 14px;
+  background: var(--帐卡纸);
+  box-shadow: var(--帐影);
+  transition: transform .4s var(--帐缓), box-shadow .4s;
+}
+
+.帐剪报:hover { transform: translateY(-3px); box-shadow: var(--帐影大); }
+
+.帐剪报图 {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--帐纸深);
+  transform: rotate(-2deg);
+  box-shadow: 0 0 0 5px #fff, 0 6px 12px -4px rgba(0, 0, 0, .3);
+  margin: 4px;
+}
+
+.帐剪报图 img { width: 100%; height: 100%; object-fit: cover; }
+
+.帐剪报文 { min-width: 0; padding: 2px 4px 2px 0; }
+
+.帐剪报题 {
+  margin: 0 0 6px;
+  font-family: var(--帐楷);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.帐剪报题 a:hover { color: var(--帐红); }
+
+.帐剪报摘 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--帐墨浅);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.帐剪报脚 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--帐墨淡);
+}
+
+.帐剪报脚 a:last-child { margin-left: auto; font-family: var(--帐楷); font-size: 14px; color: var(--帐墨); }
+.帐剪报脚 a:last-child:hover { color: var(--帐红); }
+
+/* 留言：对话气泡 */
+.帐对话 {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 640px;
+}
+
+.帐对话头 {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #cfe8dc;
+  border: 2px solid #fff;
+  box-shadow: var(--帐影);
+  font-family: var(--帐楷);
+  font-weight: 700;
+}
+
+.帐气泡 {
+  position: relative;
+  margin: 0;
+  padding: 12px 16px;
+  background: #fff;
+  border-radius: 4px 14px 14px 14px;
+  box-shadow: var(--帐影);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* ---------------------------------------------------------- 本月月历 */
+.帐月历 { transform: rotate(-1deg); }
+
+.帐月历表 {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px 2px;
+  text-align: center;
+}
+
+.帐周名 {
+  font-family: var(--帐楷);
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+  padding-bottom: 4px;
+  border-bottom: 1.5px solid rgba(110, 90, 60, .3);
+  margin-bottom: 4px;
+}
+
+.帐日格 {
+  position: relative;
+  height: 30px;
+  line-height: 30px;
+  font-family: var(--帐衬线);
+  font-size: 13.5px;
+  color: var(--帐墨);
+}
+
+.帐周名.周末,
+.帐日格.周末 { color: var(--帐红); }
+.帐日格.空 { visibility: hidden; }
+
+/* 写过文章的日子：数字下面一个墨点 */
+.帐日格.写过::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #283a5e;
+  transform: translateX(-50%);
+}
+
+/* 今天：红笔随手一圈，故意不圆 */
+.帐日格.今天 { font-weight: 700; color: var(--帐红); }
+
+.帐日格.今天::before {
+  content: "";
+  position: absolute;
+  inset: -1px 1px;
+  border: 2px solid var(--帐红);
+  border-radius: 52% 46% 55% 44% / 48% 56% 44% 52%;
+  transform: rotate(-8deg);
+  opacity: .85;
+}
+
+.帐月历注 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1.5px dashed rgba(110, 90, 60, .25);
+  font-family: var(--帐楷);
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+}
+
+.帐月历注 span { display: inline-flex; align-items: center; gap: 4px; }
+.帐月历注 span:last-child { margin-left: auto; }
+.帐月历注 b { font-family: var(--帐衬线); color: var(--帐红); }
+.帐圈示 { width: 12px; height: 12px; border: 1.5px solid var(--帐红); border-radius: 50%; }
+.帐点示 { width: 5px; height: 5px; border-radius: 50%; background: #283a5e; }
+
+/* ============================================================ 文章页：翻开的一页稿纸 */
+/* 自己成为层叠上下文：稿纸背后垫的那张纸（z-index:-1）才不会掉到纸页底色下面去 */
+.帐读纸 { position: relative; z-index: 0; }
+
+.帐读双栏 { grid-template-columns: minmax(0, 1fr) 250px; }
+
+.帐面包屑 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 22px;
+  font-family: var(--帐楷);
+  font-size: 15px;
+  color: var(--帐墨淡);
+}
+
+.帐面包屑 a { color: var(--帐墨浅); transition: color .2s; }
+.帐面包屑 a:hover { color: var(--帐红); }
+
+.帐稿纸 {
+  position: relative;
+  padding: clamp(34px, 5vh, 50px) clamp(26px, 4vw, 56px) 36px 78px;
+  background:
+    linear-gradient(90deg, transparent 0 44px, rgba(207, 79, 57, .36) 44px 45.5px, transparent 45.5px 49px, rgba(207, 79, 57, .36) 49px 50.5px, transparent 50.5px),
+    var(--帐卡纸);
+  box-shadow: var(--帐影大);
+}
+
+/* 垫在下面、错开一点的第二张纸 */
+.帐稿纸::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #f9f2e2;
+  box-shadow: var(--帐影);
+  transform: rotate(1.3deg) translate(8px, 10px);
+}
+
+.帐稿纸 > .帐胶带 { width: 110px; }
+.帐稿角左 { left: -26px !important; top: 16px !important; transform: rotate(-40deg) !important; }
+.帐稿角右 { left: auto !important; right: -26px; top: 16px !important; transform: rotate(40deg) !important; }
+
+.帐稿头 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: start;
+  padding-bottom: 22px;
+  margin-bottom: 30px;
+  border-bottom: 2px dashed rgba(110, 90, 60, .28);
+}
+
+.帐稿签 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+
+.帐稿题 {
+  margin: 0 0 14px;
+  font-family: var(--帐楷);
+  font-size: clamp(28px, 3.3vw, 42px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .02em;
+  color: var(--帐墨);
+}
+
+.帐稿头 .帐手写元 { margin: 0; }
+
+.帐日期戳 { width: 104px; height: 104px; transform: rotate(9deg); margin-top: -6px; }
+
+.帐稿封面 {
+  position: relative;
+  margin: 0 0 36px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: var(--帐影);
+  transform: rotate(-.7deg);
+}
+
+.帐稿封面 img {
+  width: 100%;
+  aspect-ratio: 21 / 9;
+  object-fit: cover;
+  margin: 0;
+}
+
+/* ---------------------------------------------------------- 正文排版 */
+.帐正文 {
+  counter-reset: 帐节;
+  font-size: 16px;
+  line-height: 2;
+  color: #36312b;
+  overflow-wrap: anywhere;
+}
+
+.帐正文 p { margin: 0 0 1.15em; }
+
+/* 二级标题：红色中文序号「一、二、三」+ 荧光笔 */
+.帐正文 h2 {
+  counter-increment: 帐节;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2.2em 0 .9em;
+  font-family: var(--帐楷);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: .03em;
+  background: linear-gradient(176deg, transparent 0 60%, rgba(150, 214, 192, .6) 60% 90%, transparent 90%);
+  scroll-margin-top: 24px;
+}
+
+.帐正文 h2::before {
+  content: counter(帐节, simp-chinese-informal) "、";
+  color: var(--帐红);
+  margin-right: 4px;
+}
+
+.帐正文 h3 {
+  margin: 1.8em 0 .7em;
+  font-family: var(--帐楷);
+  font-size: 19.5px;
+  font-weight: 700;
+  scroll-margin-top: 24px;
+}
+
+.帐正文 h3::before { content: "✦ "; color: var(--帐红); font-size: .8em; }
+
+.帐正文 h4 { margin: 1.5em 0 .6em; font-size: 16.5px; font-family: var(--帐楷); }
+
+.帐正文 ul,
+.帐正文 ol { margin: 0 0 1.2em; padding-left: 1.6em; }
+
+.帐正文 li { margin: .3em 0; }
+.帐正文 li::marker { color: var(--帐红); font-family: var(--帐衬线); }
+
+.帐正文 a {
+  color: #2b5c8c;
+  border-bottom: none;
+  background: linear-gradient(transparent 68%, rgba(150, 194, 240, .55) 68%);
+  transition: background .25s;
+}
+
+.帐正文 a:hover { color: #1d4670; background: linear-gradient(transparent 20%, rgba(150, 194, 240, .55) 20%); }
+
+/* 引用：一张黄色便利贴，上面压一截胶带 */
+.帐正文 blockquote {
+  position: relative;
+  margin: 1.8em 6px;
+  padding: 22px 24px 14px;
+  border: none;
+  border-radius: 0;
+  background: linear-gradient(180deg, #fff4b0 0%, #fdea8e 100%);
+  box-shadow: 0 1px 1px rgba(80, 60, 0, .1), 4px 12px 16px -12px rgba(80, 60, 0, .5);
+  transform: rotate(-.5deg);
+  font-family: var(--帐楷);
+  font-size: 17px;
+  color: #5b4a12;
+}
+
+.帐正文 blockquote::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 84px;
+  height: 20px;
+  transform: translateX(-50%) rotate(-2deg);
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px), rgba(194, 176, 236, .85);
+}
+
+.帐正文 blockquote p:last-child { margin-bottom: .4em; }
+
+.帐正文 code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: .88em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(246, 218, 110, .34);
+  color: #8a3b12;
+}
+
+/* 代码块：深色卡片 + 一截写着「代码」的胶带 */
+.帐正文 .代码块,
+.帐正文 > pre {
+  position: relative;
+  margin: 2em 0 1.6em;
+  border-radius: 6px;
+  background: #272822;
+  box-shadow: var(--帐影);
+}
+
+.帐正文 .代码块::before {
+  content: "代码";
+  position: absolute;
+  left: 18px;
+  top: -11px;
+  z-index: 1;
+  padding: 0 14px;
+  height: 22px;
+  line-height: 22px;
+  font-family: var(--帐楷);
+  font-size: 12.5px;
+  color: #3b3020;
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px), rgba(246, 218, 110, .92);
+  transform: rotate(-2deg);
+}
+
+.帐正文 pre {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border-radius: 6px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  overflow: hidden;
+}
+
+.帐正文 pre code {
+  display: block;
+  padding: 22px 22px 18px;
+  overflow-x: auto;
+  background: none;
+  color: #f8f8f2;
+  font-size: inherit;
+  border-radius: 0;
+}
+
+/* 正文插图：拍立得 */
+.帐正文 img {
+  display: block;
+  margin: 1.8em auto;
+  padding: 8px 8px 26px;
+  background: #fff;
+  border-radius: 0;
+  box-shadow: var(--帐影);
+  transform: rotate(-.8deg);
+  height: auto;
+}
+
+/* 表格：账本式横线，宽表格自己横向滑，不撑破稿纸 */
+.帐正文 table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1.8em 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.帐正文 th,
+.帐正文 td {
+  border: none;
+  border-bottom: 1px solid rgba(110, 90, 60, .2);
+  padding: 8px 14px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.帐正文 th {
+  background: var(--帐牛皮);
+  font-family: var(--帐楷);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  border-bottom: 2px solid rgba(80, 60, 30, .5);
+}
+
+.帐正文 tr:nth-child(2n) td { background: rgba(110, 90, 60, .04); }
+
+/* 分割线：手画的一道波浪 */
+.帐正文 hr {
+  width: 50%;
+  height: 12px;
+  margin: 2.6em auto;
+  border: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cpath d='M0 6 Q6 0 12 6 T24 6' fill='none' stroke='%23cf4f39' stroke-opacity='.5' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x center;
+}
+
+.帐正文 .媒体框 { margin: 1.8em 0; box-shadow: var(--帐影); }
+
+.帐稿完 {
+  margin: 44px 0 0;
+  text-align: center;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  letter-spacing: .4em;
+  color: var(--帐墨淡);
+}
+
+.帐稿标签 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1.5px dashed rgba(110, 90, 60, .25);
+}
+
+.帐稿标签名 { font-family: var(--帐楷); font-size: 14px; color: var(--帐墨淡); white-space: nowrap; }
+
+/* ---------------------------------------------------------- 上下篇：两张折角便签 */
+.帐上下篇 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+  margin: 50px 0 54px;
+}
+
+.帐折角签 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 22px 18px;
+  background: var(--帐卡纸);
+  box-shadow: var(--帐影);
+  transform: rotate(-.8deg);
+  transition: transform .35s var(--帐缓), box-shadow .35s;
+}
+
+.帐折角签.往后 { transform: rotate(.8deg); text-align: right; }
+.帐折角签:hover { transform: translateY(-4px); box-shadow: var(--帐影大); }
+.帐折角签.灰 { opacity: .45; }
+
+.帐折角签::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(315deg, var(--帐纸) 0 50%, var(--帐纸深) 50% 100%);
+}
+
+.帐折角签.往后::after { right: auto; left: 0; background: linear-gradient(45deg, var(--帐纸) 0 50%, var(--帐纸深) 50% 100%); }
+
+.帐折角向 { font-family: var(--帐楷); font-size: 14px; color: var(--帐红); }
+
+.帐折角题 {
+  font-family: var(--帐楷);
+  font-size: 17.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--帐墨);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.帐折角签 time { font-family: var(--帐衬线); font-style: italic; font-size: 12px; color: var(--帐墨淡); }
+
+/* ---------------------------------------------------------- 留言簿 */
+.帐留言簿 { scroll-margin-top: 20px; }
+
+.帐提示 {
+  margin: 0 0 22px;
+  padding: 10px 16px;
+  background: #e3f2ea;
+  border-left: 3px solid #6cb59a;
+  font-family: var(--帐楷);
+  font-size: 15px;
+}
+
+.帐提示.error { background: #fbe4df; border-left-color: var(--帐红); }
+
+.帐留言墙 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 24px 20px;
+  margin-bottom: 36px;
+}
+
+.帐留言签 {
+  --签: #fff4b0;
+  padding: 16px 18px 14px;
+  background: var(--签);
+  box-shadow: 0 1px 1px rgba(80, 60, 0, .08), 4px 12px 16px -12px rgba(80, 60, 0, .45);
+  transform: rotate(-1.2deg);
+}
+
+.帐留言签:nth-child(4n + 2) { --签: #d9efe5; transform: rotate(1deg); }
+.帐留言签:nth-child(4n + 3) { --签: #fadde3; transform: rotate(-.5deg); }
+.帐留言签:nth-child(4n + 4) { --签: #dde8f8; transform: rotate(1.4deg); }
+
+.帐留言抬头 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.帐留言抬头 .帐对话头 { width: 30px; height: 30px; font-size: 14px; }
+.帐留言抬头 b { font-family: var(--帐楷); font-size: 15px; }
+.帐留言抬头 time { margin-left: auto; font-family: var(--帐衬线); font-style: italic; font-size: 11px; color: var(--帐墨淡); }
+
+.帐留言字 { margin: 0; font-family: var(--帐楷); font-size: 15.5px; line-height: 1.8; color: #283a5e; }
+
+.帐留言空 {
+  margin: 0 0 26px;
+  text-align: center;
+  font-family: var(--帐楷);
+  font-size: 15px;
+  color: var(--帐墨淡);
+}
+
+/* 留言表单：一张横线信纸 */
+.帐留言纸 {
+  position: relative;
+  padding: 34px 28px 22px 58px;
+  background:
+    linear-gradient(90deg, transparent 0 36px, rgba(207, 79, 57, .35) 36px 37.5px, transparent 37.5px),
+    var(--帐卡纸);
+  box-shadow: var(--帐影);
+}
+
+.帐留言纸 label {
+  display: block;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: var(--帐墨浅);
+}
+
+.帐留言纸 input,
+.帐留言纸 textarea {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 6px 2px;
+  border: none;
+  border-bottom: 1.5px dashed rgba(110, 90, 60, .38);
+  background: transparent;
+  outline: none;
+  font-size: 15px;
+  color: #283a5e;
+  transition: border-color .2s;
+}
+
+.帐留言纸 input:focus,
+.帐留言纸 textarea:focus { border-bottom-color: var(--帐红); }
+.帐留言纸 ::placeholder { color: var(--帐墨淡); opacity: .7; }
+
+.帐留言两列 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; margin-bottom: 18px; }
+
+.帐留言纸 textarea {
+  resize: vertical;
+  min-height: 136px;
+  line-height: 34px;
+  padding: 0 2px;
+  border-bottom: none;
+  background: repeating-linear-gradient(180deg, transparent 0 33px, rgba(110, 140, 190, .3) 33px 34px);
+  font-family: var(--帐楷);
+  font-size: 16.5px;
+}
+
+.帐留言提交行 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  color: var(--帐墨淡);
+}
+
+/* 送出按钮：一枚方形红印章 */
+.帐印章钮 {
+  flex: 0 0 auto;
+  width: 66px;
+  height: 66px;
+  border: 2.5px solid var(--帐红);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--帐红);
+  font-family: var(--帐楷);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: .12em;
+  cursor: pointer;
+  transform: rotate(-8deg);
+  transition: transform .25s var(--帐缓), background .2s, color .2s;
+}
+
+.帐印章钮:hover { background: var(--帐红); color: #fff; transform: rotate(0) scale(1.05); }
+.帐印章钮:active { transform: scale(.94); }
+
+/* ---------------------------------------------------------- 右侧：本篇目录 */
+.帐本篇目录 nav {
+  max-height: calc(100vh - 380px);
+  min-height: 80px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin-right: -8px;
+  padding-right: 8px;
+}
+
+.帐本篇目录 .帐目录行::after { display: none; }
+.帐本篇目录 .帐目录行 span { white-space: normal; line-height: 1.5; font-size: 14.5px; }
+.帐本篇目录 .帐目录行.级3 { padding-left: 16px; }
+.帐本篇目录 .帐目录行.级3 span { font-size: 13.5px; color: var(--帐墨浅); }
+.帐本篇目录 .帐目录行.级3:hover { padding-left: 20px; }
+
+.帐回顶 {
+  display: block;
+  text-align: center;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  letter-spacing: .2em;
+  color: var(--帐墨淡);
+}
+
+.帐回顶:hover { color: var(--帐红); }
+
+/* ============================================================ 响应式 */
+/* 纸页宽度不够放右侧档案栏：档案栏挪到下面，横着排 */
+@container 帐纸 (max-width: 1000px) {
+  .帐双栏 { grid-template-columns: minmax(0, 1fr); }
+
+  .帐档案 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 30px 24px;
+    margin-top: 30px;
+  }
+
+  .帐页尾 { grid-column: 1 / -1; }
+  .帐粘住 { position: static; }
+
+  /* 文章页：目录挪到文末就没用了，直接收起；档案卡留着 */
+  .帐本篇目录, .帐回顶 { display: none; }
+}
+
+@container 帐纸 (max-width: 600px) {
+  .帐稿纸 {
+    padding: 30px 20px 28px 42px;
+    background:
+      linear-gradient(90deg, transparent 0 22px, rgba(207, 79, 57, .36) 22px 23.5px, transparent 23.5px 26px, rgba(207, 79, 57, .36) 26px 27.5px, transparent 27.5px),
+      var(--帐卡纸);
+  }
+  .帐稿头 { grid-template-columns: minmax(0, 1fr); }
+  .帐日期戳 { position: absolute; right: 14px; top: 14px; width: 72px; height: 72px; opacity: .6; }
+  .帐稿题 { padding-right: 60px; font-size: 26px; }
+  .帐正文 { font-size: 15px; }
+  .帐正文 h2 { font-size: 21px; }
+  .帐上下篇, .帐留言两列 { grid-template-columns: minmax(0, 1fr); }
+  .帐留言纸 { padding-left: 46px; }
+}
+
+@container 帐纸 (max-width: 720px) {
+  .帐页眉 { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 18px; }
+  .帐邮戳 { width: 86px; height: 86px; }
+
+  /* 便利贴压成一行：标签和输入框并排，矮的横屏手机上不占半屏 */
+  .帐便签搜 {
+    grid-column: 1 / -1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px;
+    transform: rotate(-.6deg);
+  }
+  .帐便签搜 label { margin: 0; white-space: nowrap; }
+  .帐便签搜行 { flex: 1 1 auto; }
+
+  .帐索引贴 { padding: 0 11px; font-size: 14px; }
+
+  /* 合计列不能 display:none —— 网格是按顺序填格子的，少一格整张表就串位（踩过） */
+  .帐足迹 { padding: 20px 16px 16px; }
+  .帐足迹表 { grid-template-columns: 38px repeat(12, minmax(0, 1fr)) 26px; gap: 3px; }
+  .帐足迹表 .合计 { font-size: 11px; }
+  .帐足迹表 .合计 span { display: none; }
+  .帐足迹表 .月名 { font-size: 9.5px; }
+  .帐格 { height: 18px; }
+}
+
+@container 帐主栏 (max-width: 620px) {
+  .帐墙 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container 帐主栏 (max-width: 460px) {
+  .帐头条 { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container 帐主栏 (max-width: 640px) {
+  .帐头条 { gap: 22px; }
+  .帐头条题 { font-size: 24px; }
+  .帐头条摘 { -webkit-line-clamp: 3; font-size: 13.5px; }
+}
+
+@container 帐主栏 (max-width: 440px) {
+  .帐墙 { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+}
+
+@container 帐纸 (max-width: 560px) {
+  .帐剪报 { grid-template-columns: minmax(0, 1fr); }
+  .帐日记 { grid-template-columns: 62px minmax(0, 1fr); gap: 16px; }
+  .帐撕页 { width: 60px; }
+  .帐撕页日 { font-size: 26px; }
+  .帐时间线::before { left: 33px; }
+  .帐信纸 { padding-left: 40px; }
+}
+
+/* 侧栏收窄时线圈跟着走 */
+@media (max-width: 1100px) {
+  body.夜空侧栏 { --帐侧宽: 248px; }
+  body.夜空侧栏 .导航项.选中 { margin-right: -12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.夜空侧栏 .侧栏::before,
+  body.夜空侧栏 .侧栏::after { animation: none; }
+  .帐拍立得, .帐头条图, .帐信纸, .帐剪报 { transition: none; }
+}

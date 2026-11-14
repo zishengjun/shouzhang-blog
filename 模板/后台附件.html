@@ -15,7 +15,7 @@
 <div class="白卡" style="margin-bottom:18px">
   <h3 class="白卡题">
     上传目录
-    <span style="font-size:12.5px;font-weight:500;color:#a5a2b8">
+    <span style="font-size:12.5px;font-weight:500;color:#93a9b8">
       共 {{ 文件们|length }} 个文件 · 合计 {{ 总大小|filesizeformat }}
     </span>
   </h3>
@@ -47,14 +47,14 @@
         <td>
           {% if 一.是不是图 %}
           <img src="{{ 一.网址 }}" alt=""
-               style="width:52px;height:38px;object-fit:cover;border-radius:6px;border:1px solid #e8e6f0">
+               style="width:52px;height:38px;object-fit:cover;border-radius:6px;border:1px solid #e1eef5">
           {% else %}
           <span style="font-size:20px">📄</span>
           {% endif %}
         </td>
         <td class="题列" style="word-break:break-all">{{ 一.路径 }}</td>
-        <td style="font-size:12.5px;color:#a5a2b8">{{ 一.大小|filesizeformat }}</td>
-        <td style="font-size:12.5px;color:#a5a2b8">{{ 一.时间|date:"Y-m-d H:i" }}</td>
+        <td style="font-size:12.5px;color:#93a9b8">{{ 一.大小|filesizeformat }}</td>
+        <td style="font-size:12.5px;color:#93a9b8">{{ 一.时间|date:"Y-m-d H:i" }}</td>
         <td style="text-align:right">
           <button class="小签钮 复制钮" type="button" data-地址="{{ 一.网址 }}" data-路径="{{ 一.路径 }}"
                   data-是图="{% if 一.是不是图 %}1{% else %}0{% endif %}"

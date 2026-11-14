@@ -49,12 +49,12 @@
         {% for 一 in 分类们 %}
         <tr>
           <td>
-            <a href="{{ 一.网址 }}" target="_blank" style="color:#5a8fd6">{{ 一.名字 }}</a>
-            {% if 一.描述 %}<div style="font-size:12px;color:#a5a2b8">{{ 一.描述 }}</div>{% endif %}
+            <a href="{{ 一.网址 }}" target="_blank" style="color:#1f86c7">{{ 一.名字 }}</a>
+            {% if 一.描述 %}<div style="font-size:12px;color:#93a9b8">{{ 一.描述 }}</div>{% endif %}
           </td>
-          <td style="font-size:12.5px;color:#a5a2b8">{{ 一.别名 }}</td>
+          <td style="font-size:12.5px;color:#93a9b8">{{ 一.别名 }}</td>
           <td style="font-size:13px">{{ 一.已发 }} / {{ 一.数 }}</td>
-          <td style="font-size:13px;color:#a5a2b8">{{ 一.排序 }}</td>
+          <td style="font-size:13px;color:#93a9b8">{{ 一.排序 }}</td>
           <td style="text-align:right">
             <form method="post" onsubmit="return confirm('删掉分类「{{ 一.名字|escapejs }}」？里面的文章不会删，只是变成没分类。')">
               {% csrf_token %}

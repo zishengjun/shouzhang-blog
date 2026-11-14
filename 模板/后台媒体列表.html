@@ -1,0 +1,108 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}{{ 说明书.页名 }}{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+歌单管理 / 视频管理 共用这一个列表模板，差别都在视图的「说明书」里。
+上架开关和排序数字原地改（各自一个小 POST 表单），删除要确认。
+{% endcomment %}
+<div class="区块">
+  <span class="区块圆{% if 种 == '片' %} 青{% endif %}">
+    {% if 种 == '歌' %}
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+    {% else %}
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="m17 10 5-3v10l-5-3"/></svg>
+    {% endif %}
+  </span>
+  {{ 说明书.页名 }}
+</div>
+
+<div class="媒体头">
+  <p class="说明">{{ 说明书.说明 }}</p>
+  <span class="媒体统计">
+    <span>共 <b>{{ 总数 }}</b> {{ 说明书.量词 }}</span>
+    <span>上架 <b>{{ 上架数 }}</b> {{ 说明书.量词 }}</span>
+  </span>
+  <form method="get" class="搜索" style="flex:0 1 220px;height:36px">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" name="找" value="{{ 关键词 }}" placeholder="搜{{ 说明书.叫法 }}名…">
+  </form>
+  <a class="按钮 次" href="{% url 说明书.前台路由 %}" target="_blank">看前台</a>
+  <a class="按钮 主" href="{% url 说明书.新增路由 %}">＋ 加一{{ 说明书.量词 }}{{ 说明书.叫法 }}</a>
+</div>
+
+{% if 条目们 %}
+<table class="媒体表{% if 种 == '片' %} 片{% endif %}">
+  <thead>
+    <tr>
+      <th style="width:1%">封面</th>
+      <th>{% if 种 == '歌' %}歌名 / 歌手{% else %}标题 / 片长{% endif %}</th>
+      <th class="窄藏">{% if 种 == '歌' %}心情{% else %}片单{% endif %}</th>
+      {% if 种 == '片' %}<th class="窄藏">推荐</th>{% endif %}
+      <th class="窄藏">来源</th>
+      <th>上架</th>
+      <th class="窄藏">排序</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for 条 in 条目们 %}
+    <tr class="{% if not 条.已上架 %}下架{% endif %}">
+      <td>
+        <span class="媒体缩略"{% if 条.封面 %} style="background-image:url('{{ 条.封面.url }}')"{% endif %}>{% if not 条.封面 %}{% if 种 == '歌' %}🎵{% else %}🎬{% endif %}{% endif %}</span>
+      </td>
+      <td class="媒体名">
+        {% if 种 == '歌' %}
+        <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.歌名 }}</a></b>
+        <span>{{ 条.歌手|default:"不知名的歌手" }}</span>
+        {% else %}
+        <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.标题 }}</a></b>
+        <span>{{ 条.片长|default:"—" }}</span>
+        {% endif %}
+      </td>
+      <td class="窄藏">
+        {% if 种 == '歌' %}{% if 条.心情 %}<span class="药丸 粉">{{ 条.心情 }}</span>{% else %}—{% endif %}
+        {% else %}{% if 条.片单 %}<span class="药丸 绿">{{ 条.片单 }}</span>{% else %}—{% endif %}{% endif %}
+      </td>
+      {% if 种 == '片' %}<td class="窄藏"><span class="星串">{{ 条.get_推荐指数_display }}</span></td>{% endif %}
+      <td class="窄藏"><span class="药丸{% if 条.来源 == '本地' %} 黄{% endif %}">{{ 条.来源 }}</span></td>
+      <td>
+        <form class="行表单" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="切换上架">
+          <input type="hidden" name="编号" value="{{ 条.pk }}">
+          <button class="上架钮{% if 条.已上架 %} 是{% endif %}" type="submit" title="点一下切换">{% if 条.已上架 %}● 上架中{% else %}○ 已下架{% endif %}</button>
+        </form>
+      </td>
+      <td class="窄藏">
+        <form class="行表单 排序框" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="排序">
+          <input type="hidden" name="编号" value="{{ 条.pk }}">
+          <input type="number" name="排序" value="{{ 条.排序 }}" aria-label="排序">
+          <button type="submit">改</button>
+        </form>
+      </td>
+      <td>
+        <span class="行钮们">
+          <a class="行钮" href="{% url 说明书.编辑路由 条.pk %}">编辑</a>
+          <form class="行表单" method="post" onsubmit="return confirm('删掉「{% if 种 == '歌' %}{{ 条.歌名|escapejs }}{% else %}{{ 条.标题|escapejs }}{% endif %}」？上传的文件会留在附件里。')">
+            {% csrf_token %}
+            <input type="hidden" name="动作" value="删除">
+            <input type="hidden" name="编号" value="{{ 条.pk }}">
+            <button class="行钮 险" type="submit">删</button>
+          </form>
+        </span>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="媒体空">
+  <b>{% if 种 == '歌' %}🎧{% else %}🍿{% endif %}</b>
+  <p>{% if 关键词 %}没找到「{{ 关键词 }}」{% else %}这里还空着，放第一{{ 说明书.量词 }}{{ 说明书.叫法 }}进来吧{% endif %}</p>
+  <a class="按钮 主" href="{% url 说明书.新增路由 %}">＋ 加一{{ 说明书.量词 }}{{ 说明书.叫法 }}</a>
+</div>
+{% endif %}
+{% endblock %}

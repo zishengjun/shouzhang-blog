@@ -38,9 +38,9 @@
         <td class="日期列">{{ 一.创建时间|date:"m.d" }}</td>
         <td class="题列">
           <a href="{% url '写文章改' 一.pk %}">{{ 一.标题 }}</a>
-          {% if 一.置顶 %}<span style="color:#8b7cf6;font-size:11px">置顶</span>{% endif %}
+          {% if 一.置顶 %}<span style="color:#1f86c7;font-size:11px">置顶</span>{% endif %}
         </td>
-        <td style="font-size:12.5px;color:#a5a2b8">{{ 一.分类.名字|default:"—" }}</td>
+        <td style="font-size:12.5px;color:#93a9b8">{{ 一.分类.名字|default:"—" }}</td>
         <td>
           <button class="小签钮 切换发布" data-编号="{{ 一.pk }}"
                   style="padding:3px 10px;font-size:12px{% if 一.已发布 %};background:#eafaf3;border-color:#c6efdd;color:#1a7f5a{% endif %}">
@@ -77,7 +77,7 @@
   {% else %}
   <div class="空行">
     {% if 关键词 %}没找到「{{ 关键词 }}」{% else %}还没有文章{% endif %}，
-    <a href="{% url '写文章' %}" style="color:#8b7cf6">去写一篇</a>
+    <a href="{% url '写文章' %}" style="color:#1f86c7">去写一篇</a>
   </div>
   {% endif %}
 </div>

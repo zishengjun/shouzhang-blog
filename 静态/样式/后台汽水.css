@@ -1,0 +1,355 @@
+/* ============================================================
+   写作后台 · 夏日汽水版（叠在 后台.css 后面加载）
+   ------------------------------------------------------------
+   后台.css 管结构，颜色变量已经换成浅蓝 / 薄荷绿 / 柠檬黄 / 蜜桃粉；
+   这个文件只做两件事：
+     1. 整体氛围：更圆润、半透明白卡片侧栏、彩色小圆点分组
+     2. 新增的「多媒体」页面：歌单管理、视频管理（列表 + 编辑）
+   ============================================================ */
+
+/* ============================================================ 整体氛围 */
+body.后台 {
+  background:
+    radial-gradient(900px 600px at 100% -10%, rgba(255, 224, 102, .22), transparent 60%),
+    radial-gradient(800px 600px at -10% 110%, rgba(158, 230, 196, .3), transparent 60%),
+    var(--底);
+  background-attachment: fixed;
+}
+
+.顶栏 {
+  background: rgba(255, 255, 255, .86);
+  backdrop-filter: blur(10px);
+  border-bottom-color: rgba(31, 134, 199, .1);
+}
+
+.搜索 { border-radius: 999px; }
+.顶钮 { border-radius: 50%; }
+
+/* 侧栏：一张半透明的白卡片，导航项是圆润的胶囊 */
+.后侧栏 {
+  margin: 16px 0 16px 16px;
+  padding: 18px 12px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .78);
+  box-shadow: var(--阴影);
+  top: 78px;
+  max-height: calc(100vh - 94px);
+}
+
+.站长 { border-bottom-style: dashed; }
+.站长头 { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--青2); }
+
+.后导航标 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.后导航标::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--青);
+}
+
+.导航组:nth-child(3) .后导航标::before { background: var(--粉); }
+.导航组:nth-child(4) .后导航标::before { background: var(--黄); }
+.导航组:nth-child(5) .后导航标::before { background: var(--蓝); }
+
+.后导航项 { border-radius: 999px; padding: 9px 14px; }
+.后导航项:hover { background: var(--主淡); }
+
+.后导航项 small {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--字很浅);
+}
+
+.后导航项.选中 small { color: rgba(255, 255, 255, .85); }
+
+.后主区 { padding: 24px 30px 60px; }
+
+/* 数据卡：浅色卡上白字看不清，字换成同色系的深色 */
+.数据卡 { border-radius: 24px; color: #12384f; }
+.卡粉 { color: #6e1f33; }
+.卡黄 { color: #5c4500; }
+.卡青 { color: #0c4d36; }
+.卡紫 { background: linear-gradient(135deg, #c9bdff 0%, #e6dfff 100%); color: #33246e; }
+.卡绿 { background: linear-gradient(135deg, var(--青2) 0%, #d3f6e4 100%); color: #0c4d36; }
+
+.数据行.两格 { grid-template-columns: repeat(2, 1fr); }
+
+.白卡, .侧卡 { border-radius: 22px; }
+.按钮 { border-radius: 999px; }
+.小签钮 { padding: 7px 16px; }
+.提示 { border-radius: 14px; }
+
+/* ============================================================ 多媒体：列表 */
+.媒体头 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.媒体头 .说明 { margin: 0; flex: 1 1 280px; font-size: 13px; }
+
+.媒体统计 { display: inline-flex; gap: 8px; }
+
+.媒体统计 span {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--字浅);
+  box-shadow: var(--阴影);
+}
+
+.媒体统计 b { color: var(--主深); }
+
+.媒体表 { width: 100%; border-collapse: separate; border-spacing: 0 10px; font-size: 13.5px; }
+
+.媒体表 th {
+  padding: 0 12px 2px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--字很浅);
+}
+
+.媒体表 td {
+  padding: 10px 12px;
+  background: #fff;
+  vertical-align: middle;
+}
+
+.媒体表 td:first-child { border-radius: 18px 0 0 18px; }
+.媒体表 td:last-child { border-radius: 0 18px 18px 0; text-align: right; white-space: nowrap; }
+.媒体表 tr.下架 td { background: #f6fafc; color: var(--字很浅); }
+.媒体表 tr.下架 .媒体缩略 { filter: grayscale(.7); opacity: .7; }
+
+.媒体缩略 {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: var(--主淡) center / cover no-repeat;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+}
+
+.媒体表.片 .媒体缩略 { width: 84px; }
+
+.媒体名 b { display: block; font-size: 14.5px; color: var(--字); }
+.媒体名 b a:hover { color: var(--主深); }
+.媒体名 span { font-size: 12px; color: var(--字很浅); }
+
+.药丸 {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--主淡);
+  color: var(--主深);
+  white-space: nowrap;
+}
+
+.药丸.绿 { background: #ddf6ea; color: #13774f; }
+.药丸.黄 { background: #fff4c4; color: #866400; }
+.药丸.粉 { background: #ffe4ea; color: #c23d5c; }
+
+.星串 { color: #f5b800; letter-spacing: 1px; white-space: nowrap; }
+
+.行表单 { display: inline; margin: 0; }
+
+/* 原地改的上架开关 */
+.上架钮 {
+  min-width: 64px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  background: #e6eef2;
+  color: var(--字浅);
+  transition: filter .16s;
+}
+
+.上架钮.是 { background: #ddf6ea; color: #13774f; }
+.上架钮:hover { filter: brightness(.95); }
+
+.排序框 { display: inline-flex; align-items: center; gap: 4px; }
+
+.排序框 input {
+  width: 54px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--线);
+  border-radius: 999px;
+  text-align: center;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.排序框 input:focus { border-color: var(--主); }
+
+.排序框 button {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--主淡);
+  color: var(--主深);
+  font-size: 12px;
+}
+
+.行钮们 { display: inline-flex; gap: 6px; }
+
+.行钮 {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--线);
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--字浅);
+}
+
+.行钮:hover { border-color: var(--主); color: var(--主深); }
+.行钮.险 { border-color: #f8ccd3; color: #d3405c; }
+.行钮.险:hover { background: #fdecee; }
+
+.媒体空 {
+  padding: 46px 20px;
+  text-align: center;
+  border-radius: 22px;
+  border: 2px dashed #cfe5f1;
+  background: rgba(255, 255, 255, .6);
+  color: var(--字浅);
+}
+
+.媒体空 b { display: block; font-size: 38px; margin-bottom: 8px; }
+.媒体空 p { margin: 0 0 16px; }
+
+/* ============================================================ 多媒体：编辑 */
+.媒体编辑布局 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.表单组 + .表单组 { margin-top: 8px; }
+
+.表单组题 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--线);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.表单组题 small { font-size: 12px; font-weight: 500; color: var(--字很浅); }
+
+.表单格 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+.表单格 .表单行.宽 { grid-column: 1 / -1; }
+
+/* Django 渲染出来的控件统一套上后台的输入框样式 */
+.表单行 input[type="text"],
+.表单行 input[type="number"],
+.表单行 input[type="url"],
+.表单行 input[type="datetime-local"],
+.表单行 select,
+.表单行 textarea {
+  width: 100%;
+  border: 1px solid var(--线);
+  border-radius: var(--圆小);
+  background: #fff;
+  padding: 0 13px;
+  height: 40px;
+  outline: none;
+  font-size: 14px;
+  transition: border-color .16s, box-shadow .16s;
+}
+
+.表单行 textarea { height: auto; padding: 10px 13px; resize: vertical; line-height: 1.8; }
+
+.表单行 input:focus,
+.表单行 select:focus,
+.表单行 textarea:focus { border-color: var(--主); box-shadow: 0 0 0 3px var(--主淡); }
+
+.表单行 input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--主); vertical-align: middle; margin-right: 6px; }
+
+.表单行 input[type="file"] { font-size: 12.5px; color: var(--字浅); max-width: 100%; }
+
+.表单行 input[type="file"]::file-selector-button {
+  border: none;
+  background: var(--主淡);
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-right: 10px;
+  color: var(--主深);
+  cursor: pointer;
+}
+
+/* ClearableFileInput 自带的「目前：xxx  清除  修改：」那几行 */
+.表单行 .文件控件 { font-size: 12.5px; color: var(--字浅); line-height: 2; word-break: break-all; }
+.表单行 .文件控件 a { color: var(--主深); }
+.表单行 .文件控件 input[type="checkbox"] { width: 15px; height: 15px; }
+
+.表单错 { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: #d3405c; }
+
+.表单总错 {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #fdecee;
+  color: #b52b45;
+  font-size: 13px;
+}
+
+.表单总错 ul { margin: 0; padding-left: 18px; }
+
+.表单行.有错 input,
+.表单行.有错 select,
+.表单行.有错 textarea { border-color: #f3a5b4; }
+
+.封面预览.方 { aspect-ratio: 1; }
+
+.媒体预览空 {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: 42px;
+  color: var(--字很浅);
+}
+
+.侧卡 .按钮 { width: 100%; }
+.侧卡 .按钮 + .按钮 { margin-top: 8px; }
+
+/* ============================================================ 窄屏 */
+@media (max-width: 1180px) {
+  .媒体编辑布局 { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 860px) {
+  .后侧栏 { margin: 0; border-radius: 0; top: 0; max-height: none; background: #fff; }
+  .后导航项 small { display: none; }
+  .表单格 { grid-template-columns: 1fr; }
+  .媒体表 .窄藏 { display: none; }
+}

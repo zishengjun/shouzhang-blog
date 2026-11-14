@@ -1,127 +1,224 @@
 {% extends "基页.html" %}
 {% load static %}
 
-{% block 标题 %}{% if 关键词 %}找「{{ 关键词 }}」· {% endif %}{{ 站点名 }}{% endblock %}
-{% block 页面类型 %}拼图页{% endblock %}
+{% block 标题 %}{% if 关键词 %}找「{{ 关键词 }}」· {% elif 当前分类 %}{{ 当前分类.名字 }} · {% elif 当前标签 %}#{{ 当前标签.名字 }} · {% endif %}我的主页 · {{ 站点名 }}{% endblock %}
+{% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<!-- ?v=6 是缓存版本号：改过样式不换号，浏览器会一直用旧 CSS，
-     调试时反复看到旧效果，白排查半天（踩过）。改样式就把它加一。 -->
-<link rel="stylesheet" href="{% static '样式/拼图.css' %}?v=6">
+<!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=8">
 {% endblock %}
 
 {% block 主区 %}
-<!--
-我的主页 —— 「色块拼图」
+{% comment %}
+我的主页 = 「梦夏手帐」的文章页。
+  · 页眉：日期行 + 楷体大标题（荧光笔）+ 红色邮戳（建站天数）+ 便利贴搜索
+  · 索引贴：分类筛选，就地过滤（?类=），不跳出这一页
+  · 头条：第一页的第一篇摊开成一整张大拍立得
+  · 拍立得墙：其余文章，胶带贴着，微微歪
+  · 右侧档案：借书卡（统计）/ 目录（分类）/ 贴纸（标签）/ 归档（年份）
+{% endcomment %}
+<div class="帐纸">
 
-参考 blog.zhheo.com 的做法，和普通博客的区别在这三件事上：
-  1. 头部不是 hero（大标题 + 一句话 + 搜索框），而是一条压扁的
-     胶囊标签栏，可横向滚动
-  2. 主区是无缝拼图：大块占 2/3 宽、小块占 1/3、中间是两半、
-     下面是三块并排，块与块只隔 12px，看起来是一整张拼贴画
-  3. 每块内部没有描边没有重投影，靠色块本身分块
-
-没有封面的文章做成纯色渐变块（大首字 + 排版），这是拼图里的正常构成，
-不是妥协。
--->
-
-<div class="拼图底"></div>
-
-<div class="拼图主">
-
-  <!-- ============================================================ 顶栏 -->
-  <div class="拼图顶">
-    <div class="拼图牌">
-      <div class="拼图牌图">子</div>
-      <span class="拼图牌字">{% if 关键词 %}{{ 关键词 }}{% else %}我的主页{% endif %}</span>
+  <!-- ============================================================ 页眉 -->
+  <header class="帐页眉">
+    <div>
+      <p class="帐日期行">
+        <span class="帐页码">P.{{ 页.number|stringformat:"02d" }}</span>
+        <span>{{ 今日|date:"Y.m.d" }} · {{ 今日星期 }}</span>
+      </p>
+      <h1 class="帐大题">
+        {% if 关键词 %}<span class="帐荧光">找「{{ 关键词 }}」</span>
+        {% elif 当前分类 %}<span class="帐荧光">{{ 当前分类.名字 }}</span>
+        {% elif 当前标签 %}<span class="帐荧光">#{{ 当前标签.名字 }}</span>
+        {% elif 当前年份 %}<span class="帐荧光">{{ 当前年份 }} 年</span>
+        {% else %}<span class="帐荧光">我的主页</span>{% endif %}
+      </h1>
+      <p class="帐副题">
+        {% if 当前分类 and 当前分类.描述 %}{{ 当前分类.描述 }}
+        {% else %}这本手帐写了 <b>{{ 全站文章数 }}</b> 篇，攒下 <b>{{ 字数显示 }}</b> 字，还在继续写。{% endif %}
+      </p>
     </div>
 
-    <nav class="拼图签们">
-      <a class="拼图签 主签" href="{% url '文章列表' %}">
-        <span>★</span> 全部
-      </a>
-      {% for 类 in 分类们 %}
-      {% if 类.数 %}
-      <a class="拼图签" href="{{ 类.网址 }}">{{ 类.名字 }} <i>{{ 类.数 }}</i></a>
-      {% endif %}
-      {% endfor %}
-    </nav>
+    <svg class="帐邮戳" viewBox="0 0 120 120" aria-label="建站 {{ 建站天数 }} 天">
+      <defs>
+        <path id="帐戳弧" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/>
+        <filter id="帐粗糙"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+      </defs>
+      <g filter="url(#帐粗糙)">
+        <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
+        <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">SECRET BASE ✦ 子书梦夏 ✦ SINCE {{ 建站日期|date:"Y" }} ✦</textPath></text>
+        <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">{{ 建站天数 }}</text>
+        <text class="帐戳字" x="60" y="80" text-anchor="middle" font-size="10" letter-spacing="2">天 · DAYS</text>
+      </g>
+    </svg>
 
-    <form class="拼图搜" method="get" action="{% url '文章列表' %}">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
-        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
-      </svg>
-      <input class="拼图搜框" type="search" name="找" value="{{ 关键词 }}" placeholder="搜索…">
-    </form>
-  </div>
-
-  <!-- ============================================================ 拼图 -->
-  {% if 拼图 %}
-  <div class="拼图">
-    {% for 块 in 拼图 %}
-    <article class="拼图块 {{ 块.尺寸类 }}{% if 块.色块 %} 色块{% endif %}"
-             {% if 块.色块 %}style="--色1:{{ 块.色1 }};--色2:{{ 块.色2 }}"{% endif %}>
-      {% if not 块.色块 %}
-      <a class="拼图图" href="{{ 块.篇.网址 }}">
-        <img src="{{ 块.篇.封面.url }}" alt="" loading="lazy">
-      </a>
-      <span class="拼图罩"></span>
-      {% endif %}
-
-      <div class="拼图文">
-        {% if 块.色块 %}
-        <p class="色块首" aria-hidden="true">{{ 块.首字 }}</p>
-        {% endif %}
-
-        <div>
-          <div class="拼图标">
-            {% if 块.篇.置顶 %}<span class="拼图置">置顶</span>{% endif %}
-            {% if 块.篇.分类 %}
-            <a class="拼图类" href="{{ 块.篇.分类.网址 }}">{{ 块.篇.分类.名字 }}</a>
-            {% endif %}
-            <span class="拼图期">{{ 块.篇.发布时间|date:"Y.m.d" }}</span>
-          </div>
-
-          <h3 class="拼图题">
-            <a href="{{ 块.篇.网址 }}" style="color:inherit">{{ 块.篇.标题 }}</a>
-          </h3>
-
-          {% if 块.尺寸类 == "块-大" or 块.尺寸类 == "块-半" %}
-          <p class="拼图摘">{{ 块.篇.摘要 }}</p>
-          {% endif %}
-
-          <div class="拼图脚">
-            <span>{{ 块.篇.浏览量 }} 阅读</span>
-            <span>·</span>
-            <span>{{ 块.篇.评论数 }} 评论</span>
-            <span>·</span>
-            <span>{{ 块.篇.读时 }} 分钟</span>
-          </div>
-        </div>
+    <form class="帐便签搜" method="get" action="{% url '文章列表' %}" role="search">
+      <span class="帐胶带 天蓝"></span>
+      <label for="帐搜框">找一找 ✎</label>
+      <div class="帐便签搜行">
+        <input id="帐搜框" type="search" name="找" value="{{ 关键词 }}" placeholder="标题、正文都能搜">
+        <button type="submit" aria-label="搜索">↵</button>
       </div>
-    </article>
-    {% endfor %}
-  </div>
+    </form>
+  </header>
 
-  <!-- ============================================================ 分页 -->
-  {% if 页.paginator.num_pages > 1 %}
-  <nav class="翻页">
-    {% if 页.has_previous %}
-    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.previous_page_number }}">← 上一页</a>
-    {% else %}<span class="翻页灰">← 上一页</span>{% endif %}
-    <span class="翻页今">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
-    {% if 页.has_next %}
-    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.next_page_number }}">下一页 →</a>
-    {% else %}<span class="翻页灰">下一页 →</span>{% endif %}
+  <!-- ============================================================ 索引贴 -->
+  <nav class="帐索引" aria-label="分类">
+    <a class="帐索引贴{% if not 在筛选 %} 当前{% endif %}" href="{% url '文章列表' %}">全部 <i>{{ 全站文章数 }}</i></a>
+    {% for 类 in 分类们 %}{% if 类.数 %}
+    <a class="帐索引贴{% if 当前分类 and 当前分类.pk == 类.pk %} 当前{% endif %}" href="?类={{ 类.别名|urlencode }}">{{ 类.名字 }} <i>{{ 类.数 }}</i></a>
+    {% endif %}{% endfor %}
   </nav>
-  {% endif %}
 
-  {% else %}
-  <div class="拼图空">
-    <p>{% if 关键词 %}没有找到「{{ 关键词 }}」{% else %}还没有文章{% endif %}</p>
-    <a href="{% url '首页' %}">回首页</a>
+  <div class="帐双栏">
+    <div class="帐主栏">
+
+      {% if 在筛选 %}
+      <div class="帐筛选条">
+        <span>翻到了 <b>{{ 页.paginator.count }}</b> 篇{% if 关键词 %}和「{{ 关键词 }}」有关的{% endif %}{% if 当前分类 %}「{{ 当前分类.名字 }}」里的{% endif %}{% if 当前标签 %}贴着 #{{ 当前标签.名字 }} 的{% endif %}{% if 当前年份 %}写于 {{ 当前年份 }} 年的{% endif %}文章</span>
+        <a class="帐清除" href="{% url '文章列表' %}">✕ 合上，看全部</a>
+      </div>
+      {% endif %}
+
+      <!-- ======================================================== 头条 -->
+      {% if 头条 %}
+      <article class="帐头条">
+        <a class="帐头条图" href="{{ 头条.网址 }}">
+          <span class="帐胶带 樱粉 左角"></span>
+          <span class="帐胶带 薄荷 右角"></span>
+          <span class="帐头条相">
+            {% if 头条.封面 %}<img src="{{ 头条.封面.url }}" alt="{{ 头条.标题 }}">{% endif %}
+          </span>
+          <span class="帐头条手写">
+            <span>{% if 头条.置顶 %}贴在第一页的{% else %}最新写下的{% endif %}</span>
+            <span>{{ 头条.发布时间|date:"Y.m.d" }}</span>
+          </span>
+        </a>
+
+        <div class="帐头条文">
+          <div class="帐头条签">
+            <span class="帐红戳">{% if 头条.置顶 %}置顶{% else %}最新{% endif %}</span>
+            {% if 头条.分类 %}<a class="帐分类签" href="?类={{ 头条.分类.别名|urlencode }}">{{ 头条.分类.名字 }}</a>{% endif %}
+          </div>
+          <h2 class="帐头条题"><a href="{{ 头条.网址 }}">{{ 头条.标题 }}</a></h2>
+          <p class="帐头条摘">{{ 头条.摘要 }}</p>
+          <p class="帐手写元">
+            写于 <b>{{ 头条.发布时间|date:"Y.n.j" }}</b> ·
+            <b>{{ 头条.浏览量 }}</b> 人翻过 ·
+            约 <b>{{ 头条.读时 }}</b> 分钟读完{% if 头条.评论数 %} · <b>{{ 头条.评论数 }}</b> 条留言{% endif %}
+          </p>
+          <a class="帐翻开" href="{{ 头条.网址 }}">
+            翻开这一页
+            <svg width="46" height="16" viewBox="0 0 46 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 9c8-2.5 18-3 30-1.6 4 .4 7.5.6 12 .2"/><path d="M36 3.5c2.6 1.6 5 3.3 7.2 4.8-2.3 1.4-4.6 3.2-6.8 5"/>
+            </svg>
+          </a>
+        </div>
+      </article>
+      {% endif %}
+
+      <!-- ======================================================== 拍立得墙 -->
+      {% if 拍立得们 %}
+      {% if 头条 %}<h2 class="帐墙题"><span>墙上还贴着</span><b>{{ 拍立得们|length }}</b><span>张</span></h2>{% endif %}
+      <div class="帐墙">
+        {% for 张 in 拍立得们 %}
+        <article class="帐拍立得 {{ 张.胶带位置 }}" style="--倾角:{{ 张.倾角 }}">
+          <span class="帐胶带 {{ 张.胶带色 }}"></span>
+          {% if 张.篇.置顶 %}<span class="帐置顶角">置顶</span>{% endif %}
+          <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
+          <a class="帐相片" href="{{ 张.篇.网址 }}" tabindex="-1" aria-hidden="true">
+            {% if 张.篇.封面 %}<img src="{{ 张.篇.封面.url }}" alt="" loading="lazy">{% endif %}
+          </a>
+          <div class="帐相注">
+            <div class="帐相签">
+              {% if 张.篇.分类 %}<a class="帐分类签" href="?类={{ 张.篇.分类.别名|urlencode }}">{{ 张.篇.分类.名字 }}</a>{% else %}<span></span>{% endif %}
+              <time datetime="{{ 张.篇.发布时间|date:'c' }}">{{ 张.篇.发布时间|date:"Y.m.d" }}</time>
+            </div>
+            <h3 class="帐相题"><a href="{{ 张.篇.网址 }}">{{ 张.篇.标题 }}</a></h3>
+            <p class="帐相脚">
+              <span>{{ 张.篇.浏览量 }} 翻阅</span>
+              <span>{{ 张.篇.读时 }} 分钟</span>
+              {% if 张.篇.评论数 %}<span>{{ 张.篇.评论数 }} 留言</span>{% endif %}
+            </p>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% elif not 头条 %}
+      <div class="帐空">
+        <span class="帐胶带 柠檬"></span>
+        <p>{% if 关键词 %}没有翻到「{{ 关键词 }}」{% else %}这一页还是空白的{% endif %}</p>
+        <small>换个词试试，或者 <a href="{% url '文章列表' %}">回到第一页</a></small>
+      </div>
+      {% endif %}
+
+      <!-- ======================================================== 翻页 -->
+      {% if 页.paginator.num_pages > 1 %}
+      <nav class="帐翻页" aria-label="翻页">
+        {% if 页.has_previous %}<a class="帐翻" href="{{ 上页串 }}">‹ 往前翻</a>
+        {% else %}<span class="帐翻 灰">‹ 往前翻</span>{% endif %}
+        <span class="帐页数">第<b>{{ 页.number }}</b>页 / 共 {{ 页.paginator.num_pages }} 页</span>
+        {% if 页.has_next %}<a class="帐翻" href="{{ 下页串 }}">往后翻 ›</a>
+        {% else %}<span class="帐翻 灰">往后翻 ›</span>{% endif %}
+      </nav>
+      {% endif %}
+    </div>
+
+    <!-- ========================================================== 右侧档案 -->
+    <aside class="帐档案">
+
+      <section class="帐卡 帐借书卡">
+        <h2 class="帐卡题">阅读档案 <small>reading card</small></h2>
+        <dl>
+          <div class="帐借书行"><dt>文章</dt><dd><b>{{ 全站文章数 }}</b>篇</dd></div>
+          <div class="帐借书行"><dt>字数</dt><dd><b>{{ 字数显示 }}</b>字</dd></div>
+          <div class="帐借书行"><dt>留言</dt><dd><b>{{ 全站评论数 }}</b>条</dd></div>
+          <div class="帐借书行"><dt>开写</dt><dd>{{ 建站日期|date:"Y.n.j" }}</dd></div>
+          <div class="帐借书行"><dt>最近</dt><dd>{% if 最后更新 %}{{ 最后更新|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
+        </dl>
+        <span class="帐方章">梦夏藏书</span>
+      </section>
+
+      <section class="帐卡 帐目录">
+        <span class="帐胶带 薄荷"></span>
+        <h2 class="帐卡题">目录 <small>contents</small></h2>
+        {% for 类 in 分类们 %}{% if 类.数 %}
+        <a class="帐目录行{% if 当前分类 and 当前分类.pk == 类.pk %} 当前{% endif %}" href="?类={{ 类.别名|urlencode }}">
+          <span>{{ 类.名字 }}</span><i>p.{{ 类.数|stringformat:"02d" }}</i>
+        </a>
+        {% endif %}{% endfor %}
+      </section>
+
+      {% if 标签们 %}
+      <section class="帐卡">
+        <span class="帐胶带 樱粉"></span>
+        <h2 class="帐卡题">贴纸 <small>tags</small></h2>
+        <div class="帐贴纸们">
+          {% for 签 in 标签们 %}
+          <a class="帐贴纸{% if 当前标签 and 当前标签.pk == 签.pk %} 当前{% endif %}" href="?签={{ 签.别名|urlencode }}">#{{ 签.名字 }}<i>{{ 签.数 }}</i></a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if 年份计数 %}
+      <section class="帐卡">
+        <span class="帐胶带 杏橙"></span>
+        <h2 class="帐卡题">归档 <small>archive</small></h2>
+        {% for 年, 数 in 年份计数 %}
+        <a class="帐归档行{% if 当前年份 == 年|stringformat:'d' %} 当前{% endif %}" href="?年={{ 年 }}">
+          <b>{{ 年 }}</b>
+          <span class="帐归档柱" style="width:{% widthratio 数 年份最多 100 %}%"></span>
+          <i>{{ 数 }} 篇</i>
+        </a>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      <p class="帐页尾">— 未完待续 —</p>
+    </aside>
   </div>
-  {% endif %}
-
 </div>
 {% endblock %}

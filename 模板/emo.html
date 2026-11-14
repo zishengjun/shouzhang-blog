@@ -1,0 +1,187 @@
+{% extends "基页.html" %}
+{% load static %}
+
+{% block 标题 %}emo时间 · {{ 站点名 }}{% endblock %}
+{% block 页面类型 %}手帐页 夜空侧栏 音乐台页{% endblock %}
+
+{% block 头部 %}
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=8">
+<link rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=4">
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」一样：
+  · 页眉：日期行 + 楷体大标题 + 红色邮戳（几首歌）
+  · 索引贴：按心情筛（不刷新页面）
+  · 头条：一张大拍立得里贴着一张彩胶唱片，右边是歌名、那天想说的话、播放按钮
+  · 拍立得墙：所有歌，胶带贴着；点哪张放哪首（没 JS 时是 ?首= 链接，照样能用）
+  · 右侧档案：借书卡（歌单统计）、心情目录、便利贴小提示
+歌在 /写/ 后台的「歌单管理」里加：网易云 ID 或本地音频二选一。
+{% endcomment %}
+<div class="帐纸 台纸" data-状态="停" data-当前="{{ 当前歌.pk|default:'' }}">
+
+  <!-- ============================================================ 页眉 -->
+  <header class="帐页眉">
+    <div>
+      <p class="帐日期行">
+        <span class="帐页码">FM 520</span>
+        <span>{{ 今日|date:"Y.m.d" }} · {{ 今日星期 }}</span>
+      </p>
+      <h1 class="帐大题"><span class="帐荧光">emo时间</span></h1>
+      <p class="帐副题">{% if 歌们 %}这本手帐里夹着 <b>{{ 歌们|length }}</b> 首歌，戴上耳机，放松一下吧。{% else %}唱片还在路上，等第一首歌夹进来。{% endif %}</p>
+    </div>
+
+    <svg class="帐邮戳" viewBox="0 0 120 120" aria-label="歌单里有 {{ 歌们|length }} 首歌">
+      <defs>
+        <path id="帐戳弧" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/>
+        <filter id="帐粗糙"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+      </defs>
+      <g filter="url(#帐粗糙)">
+        <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
+        <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">MUSIC ✦ 梦夏音乐台 ✦ FM 520 ✦</textPath></text>
+        <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">{{ 歌们|length }}</text>
+        <text class="帐戳字" x="60" y="80" text-anchor="middle" font-size="10" letter-spacing="2">首 · SONGS</text>
+      </g>
+    </svg>
+  </header>
+
+  <!-- ============================================================ 索引贴：心情 -->
+  <nav class="帐索引" aria-label="按心情筛选">
+    <button class="帐索引贴 当前" type="button" data-心情="">全部 <i>{{ 歌们|length }}</i></button>
+    {% for 心情 in 心情们 %}
+    <button class="帐索引贴" type="button" data-心情="{{ 心情.名 }}">{{ 心情.名 }} <i>{{ 心情.数 }}</i></button>
+    {% endfor %}
+  </nav>
+
+  <div class="帐双栏">
+    <div class="帐主栏">
+
+      <!-- ======================================================== 头条：正在放 -->
+      <article class="帐头条 台头条">
+        <div class="帐头条图">
+          <span class="帐胶带 薄荷 左角"></span>
+          <span class="帐胶带 樱粉 右角"></span>
+          <span class="帐头条相 台唱片框">
+            <span class="台唱片区">
+              <span class="唱片">
+                <span class="唱片标{% if 当前歌.封面 %} 有封面{% endif %}" id="唱片标"
+                      {% if 当前歌.封面 %}style="background-image:url('{{ 当前歌.封面.url }}')"{% endif %}>🎧</span>
+              </span>
+              <span class="唱片孔"></span>
+            </span>
+          </span>
+          <span class="帐头条手写">
+            <span>{% if 当前歌 %}今天循环的这首{% else %}还没放唱片{% endif %}</span>
+            <span>{% if 当前歌 %}{{ 当前歌.添加时间|date:"Y.m.d" }}{% else %}— · —{% endif %}</span>
+          </span>
+        </div>
+
+        <div class="帐头条文">
+          <div class="帐头条签">
+            <span class="帐红戳 台戳"><span class="停字">待播</span><span class="放字">正在放</span></span>
+            <span class="帐分类签" id="心情">{{ 当前歌.心情 }}</span>
+          </div>
+          {% if 当前歌 %}
+          <h2 class="帐头条题" id="歌名">{{ 当前歌.歌名 }}</h2>
+          <p class="台歌手" id="歌手">{{ 当前歌.歌手 }}</p>
+          <div class="帐信纸 台信纸">
+            <p class="帐念" id="想说">{{ 当前歌.想说的话 }}</p>
+          </div>
+          {% else %}
+          <h2 class="帐头条题">唱片机还空着</h2>
+          <div class="帐信纸 台信纸"><p class="帐念">今天还没有歌。等第一首夹进手帐，这张唱片就会转起来啦。</p></div>
+          {% endif %}
+
+          <div class="台控制">
+            <button class="室钮 小" type="button" id="上一首" aria-label="上一首"{% if 歌们|length < 2 %} disabled{% endif %}>⏮</button>
+            <button class="室钮 大" type="button" id="播放钮" aria-label="播放"{% if not 歌们 %} disabled{% endif %}>▶</button>
+            <button class="室钮 小" type="button" id="下一首" aria-label="下一首"{% if 歌们|length < 2 %} disabled{% endif %}>⏭</button>
+            {% if 当前歌 %}
+            <div class="台进度" id="台进度"{% if not 当前歌.音频 %} hidden{% endif %}>
+              <span id="已放">0:00</span>
+              <input type="range" id="进度条" min="0" max="1000" value="0" aria-label="播放进度">
+              <span id="总长">0:00</span>
+            </div>
+            {% endif %}
+          </div>
+          {% if 当前歌 %}
+          <div class="台外链" id="台外链">{% if not 当前歌.音频 %}<p class="台外链说明">网易云外链 · 按 ▶ 开始放</p>{% endif %}</div>
+          <audio id="台音频" preload="none"></audio>
+          {% endif %}
+        </div>
+      </article>
+
+      <!-- ======================================================== 拍立得墙：歌单 -->
+      {% if 歌们 %}
+      <h2 class="帐墙题"><span>歌单里还夹着</span><b>{{ 歌们|length }}</b><span>首</span></h2>
+      <div class="帐墙">
+        {% for 张 in 歌拍立得 %}
+        <article class="帐拍立得 歌卡 {{ 张.胶带位置 }}{% if 当前歌 and 张.篇.pk == 当前歌.pk %} 当前{% endif %}" style="--倾角:{{ 张.倾角 }}" data-编号="{{ 张.篇.pk }}" data-心情="{{ 张.篇.心情 }}">
+          <span class="帐胶带 {{ 张.胶带色 }}"></span>
+          <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
+          <a class="帐相片 室相" href="?首={{ 张.篇.pk }}" aria-label="放《{{ 张.篇.歌名 }}》"{% if 张.篇.封面 %} style="background:url('{{ 张.篇.封面.url }}') center / cover"{% endif %}>
+            {% if not 张.篇.封面 %}🎵{% endif %}
+            <span class="室播贴">▶</span>
+          </a>
+          <div class="帐相注">
+            <div class="帐相签">
+              {% if 张.篇.心情 %}<span class="帐分类签">{{ 张.篇.心情 }}</span>{% else %}<span></span>{% endif %}
+              <time>{{ 张.篇.来源 }}</time>
+            </div>
+            <h3 class="帐相题"><a href="?首={{ 张.篇.pk }}">{{ 张.篇.歌名 }}</a></h3>
+            <p class="帐相脚"><span>{{ 张.篇.歌手|default:"不知名的歌手" }}</span></p>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="帐空">
+        <span class="帐胶带 柠檬"></span>
+        <p>歌单这一页还是空白的</p>
+        <small>{% if request.user.is_staff %}去 <a href="{% url '后台歌单' %}">写作后台 → 歌单管理</a> 夹进第一首歌{% else %}过几天再来听听吧～{% endif %}</small>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- ========================================================== 右侧档案 -->
+    <aside class="帐档案">
+      <section class="帐卡 帐借书卡">
+        <h2 class="帐卡题">歌单档案 <small>playlist</small></h2>
+        <dl>
+          <div class="帐借书行"><dt>歌曲</dt><dd><b>{{ 歌们|length }}</b>首</dd></div>
+          <div class="帐借书行"><dt>心情</dt><dd><b>{{ 心情们|length }}</b>种</dd></div>
+          <div class="帐借书行"><dt>来源</dt><dd>网易云 {{ 网易云数 }} · 本地 {{ 本地数 }}</dd></div>
+          <div class="帐借书行"><dt>开始</dt><dd>{% if 最早添歌 %}{{ 最早添歌|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
+          <div class="帐借书行"><dt>最近</dt><dd>{% if 最近添歌 %}{{ 最近添歌|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
+        </dl>
+        <span class="帐方章">梦夏唱片</span>
+      </section>
+
+      {% if 心情们 %}
+      <section class="帐卡 帐目录">
+        <span class="帐胶带 天蓝"></span>
+        <h2 class="帐卡题">心情目录 <small>moods</small></h2>
+        {% for 心情 in 心情们 %}
+        <button class="帐目录行" type="button" data-心情="{{ 心情.名 }}"><span>{{ 心情.名 }}</span><i>{{ 心情.数 }} 首</i></button>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      <div class="室便利贴">
+        <span class="帐胶带 薰衣草"></span>
+        <b>小提示 ✎</b>
+        点拍立得就换歌，不用刷新页面；<br>按空格键可以暂停 / 继续。
+      </div>
+
+      <p class="帐页尾">— 单曲循环中 —</p>
+    </aside>
+  </div>
+</div>
+{{ 播放清单|json_script:"播放清单数据" }}
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% static '脚本/音乐台.js' %}?v=3"></script>
+{% endblock %}

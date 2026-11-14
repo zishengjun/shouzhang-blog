@@ -7,7 +7,7 @@ Django 的 admin 是白送的：模型注册一下就有列表、搜索、筛选
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import 分类, 友链, 留言, 文章, 标签
+from .models import 分类, 友链, 推荐视频, 歌曲, 留言, 文章, 标签
 
 
 class 标签内联(admin.TabularInline):
@@ -96,6 +96,48 @@ class 留言后台(admin.ModelAdmin):
         return 对象.内容[:40] + ("…" if len(对象.内容) > 40 else "")
 
     内容摘要.short_description = "内容"
+
+
+@admin.register(歌曲)
+class 歌曲后台(admin.ModelAdmin):
+    """emo时间（音乐台）的歌单。"""
+
+    list_display = ("歌名", "歌手", "心情", "来源显示", "已上架", "排序", "添加时间")
+    list_filter = ("已上架", "心情")
+    list_editable = ("已上架", "排序")
+    search_fields = ("歌名", "歌手", "想说的话")
+    fieldsets = (
+        ("这首歌", {"fields": ("歌名", "歌手", "封面")}),
+        ("从哪儿放（二选一）", {"fields": ("网易云编号", "音频")}),
+        ("心情", {"fields": ("心情", "想说的话")}),
+        ("上架", {"fields": ("已上架", "排序", "添加时间")}),
+    )
+
+    def 来源显示(self, 对象):
+        return 对象.来源()
+
+    来源显示.short_description = "来源"
+
+
+@admin.register(推荐视频)
+class 推荐视频后台(admin.ModelAdmin):
+    """视频推荐（放映室）的片单。"""
+
+    list_display = ("标题", "片单", "推荐指数", "来源显示", "已上架", "排序", "添加时间")
+    list_filter = ("已上架", "片单", "推荐指数")
+    list_editable = ("已上架", "排序")
+    search_fields = ("标题", "推荐语")
+    fieldsets = (
+        ("这部片子", {"fields": ("标题", "封面", "片单", "片长")}),
+        ("从哪儿放（二选一）", {"fields": ("B站号", "视频文件")}),
+        ("推荐", {"fields": ("推荐指数", "推荐语")}),
+        ("上架", {"fields": ("已上架", "排序", "添加时间")}),
+    )
+
+    def 来源显示(self, 对象):
+        return 对象.来源()
+
+    来源显示.short_description = "来源"
 
 
 admin.site.site_header = "子书梦夏 · 写作后台"
