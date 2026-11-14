@@ -47,7 +47,8 @@ def 做图(宽=60, 高=40, 色=(90, 120, 220)):
 
 
 客 = Client()
-客.login(username="zisheng", password="已从历史移除")
+import 配置 as 本机配置
+客.login(username=本机配置.管理员["用户名"], password=本机配置.管理员["密码"])
 
 print("=" * 62)
 

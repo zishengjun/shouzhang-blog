@@ -57,7 +57,7 @@ print("=" * 66)
 
 状态 = 客人.post(
     "/写/登录/",
-    {"username": "zisheng", "password": "已从历史移除", "下一步": "/写/"},
+    {"username": 用户名, "password": 密码, "下一步": "/写/"},
 ).status_code
 断言("密码对就登录成功", 状态 == 302, 状态)
 

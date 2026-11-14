@@ -24,8 +24,16 @@ from http.cookiejar import CookieJar
     ("前缀", "https://47.107.31.94/zisheng", "/zisheng"),
 ]
 
-用户名 = "zisheng"
-密码 = "已从历史移除"
+# 后台登录用的账号密码：从 配置.py 读，不写死在这里。
+# 写死过一个真实密码在这个文件里，随代码进过 git 历史 —— 那等于把密码公开。
+try:
+    import 配置 as 本机配置
+
+    用户名 = 本机配置.管理员["用户名"]
+    密码 = 本机配置.管理员["密码"]
+except Exception:
+    用户名 = ""
+    密码 = ""
 
 上下文 = ssl.create_default_context()
 上下文.check_hostname = False

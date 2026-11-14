@@ -18,7 +18,9 @@ import urllib.request
 
 浏览器 = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 用户名 = "zisheng"
-密码 = "已从历史移除"
+import 配置 as 本机配置
+用户名 = 本机配置.管理员["用户名"]
+密码 = 本机配置.管理员["密码"]
 
 页面表 = {
     "首页": "/写/",

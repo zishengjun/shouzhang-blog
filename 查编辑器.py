@@ -20,6 +20,9 @@ import sys
 import time
 import urllib.request
 
+import 配置 as 本机配置
+密码 = 本机配置.管理员["密码"]
+
 浏览器 = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 基址 = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8096"
 
@@ -124,7 +127,7 @@ def 主函数():
         # 登录
         求值(
             "(function(){document.querySelector('input[name=username]').value='zisheng';"
-            "document.querySelector('input[name=password]').value='已从历史移除';"
+            "document.querySelector('input[name=password]').value='" + 密码 + "';"
             "document.querySelector('form').submit();return 1})()"
         )
         time.sleep(4)
