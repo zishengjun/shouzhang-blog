@@ -80,8 +80,9 @@ class 标签后台(admin.ModelAdmin):
 
 @admin.register(友链)
 class 友链后台(admin.ModelAdmin):
-    list_display = ("名字", "地址", "描述", "排序")
-    list_editable = ("排序",)
+    list_display = ("名字", "种类", "分组", "地址", "已上架", "排序")
+    list_editable = ("已上架", "排序")
+    list_filter = ("种类", "已上架")
 
 
 @admin.register(留言)

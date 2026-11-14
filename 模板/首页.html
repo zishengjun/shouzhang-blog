@@ -6,7 +6,7 @@
 
 {% block 头部 %}
 <!-- 只借用手帐样式里的「夜空侧栏」，和我的主页同一套侧栏；封面大图不受影响 -->
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=8">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=17">
 {% endblock %}
 
 {% block 主区 %}
@@ -41,7 +41,8 @@
     </div>
   </div>
 
-  <div class="首屏右下">与众期待，共同成长！</div>
+  {% comment %}「关于」不占侧栏了，入口就是这句话：悬停时下面浮出一行小字提示{% endcomment %}
+  <a class="首屏右下 关于入口" href="{% url '关于' %}">与众期待，共同成长！<span class="关于提示">关于这个站 ›</span></a>
 
   <div class="首屏左下">
     <span class="主页签">主页</span>

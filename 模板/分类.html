@@ -5,7 +5,7 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=12">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=17">
 <link rel="stylesheet" href="{% static '样式/账号.css' %}?v=2">
 {% endblock %}
 
@@ -74,26 +74,7 @@
   {% if 页.object_list %}
   <h2 class="帐墙题"><span>这里贴着</span><b>{{ 页.paginator.count }}</b><span>篇</span></h2>
   <div class="帐墙">
-    {% for 张 in 拍立得们 %}
-    <article class="帐拍立得 {{ 张.胶带位置 }}" style="--倾角:{{ 张.倾角 }}">
-      <span class="帐胶带 {{ 张.胶带色 }}"></span>
-      {% if 张.篇.置顶 %}<span class="帐置顶角">置顶</span>{% endif %}
-      <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
-      <a class="帐相片" href="{{ 张.篇.网址 }}" tabindex="-1" aria-hidden="true"
-         {% if 张.篇.封面 %}style="background:url('{{ 张.篇.封面.url }}') center / cover"{% endif %}></a>
-      <div class="帐相注">
-        <div class="帐相签">
-          {% if 张.篇.分类 %}<span class="帐分类签">{{ 张.篇.分类.名字 }}</span>{% else %}<span></span>{% endif %}
-          <time>{{ 张.篇.发布时间|date:"Y.m.d" }}</time>
-        </div>
-        <h3 class="帐相题"><a href="{{ 张.篇.网址 }}">{{ 张.篇.标题 }}</a></h3>
-        <p class="帐相脚">
-          <span>{{ 张.篇.浏览量 }} 翻阅</span>
-          <span>{{ 张.篇.读时 }} 分钟</span>
-        </p>
-      </div>
-    </article>
-    {% endfor %}
+    {% for 张 in 拍立得们 %}{% include "_拍立得.html" with 类链接=False %}{% endfor %}
   </div>
 
   {% if 页.paginator.num_pages > 1 %}
@@ -114,4 +95,8 @@
   </div>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% static '脚本/手帐.js' %}?v=2"></script>
 {% endblock %}

@@ -209,17 +209,54 @@ class 文章(models.Model):
 
 
 class 友链(models.Model):
+    """侧栏「安利」页里的一条：我收藏的网站，或者小伙伴的友链。
+
+    两种放同一张表（原来的「友链」表加了一个「种类」）：字段几乎一样，
+    后台一套增删改查就够，前台按种类分成上下两块。
+    """
+
+    种类选项 = [("收藏", "我收藏的网站"), ("友链", "小伙伴的友链")]
+
+    种类 = models.CharField("放在哪一块", max_length=4, choices=种类选项, default="收藏")
     名字 = models.CharField("站点名", max_length=60)
-    地址 = models.URLField("网址")
-    描述 = models.CharField("描述", max_length=120, blank=True, default="")
-    排序 = models.IntegerField("排序", default=0)
+    地址 = models.URLField("网址", help_text="完整地址，带 https://")
+    描述 = models.CharField(
+        "一句话安利", max_length=120, blank=True, default="",
+        help_text="为什么推荐 / 这位小伙伴是谁。卡片上就显示这一句。",
+    )
+    分组 = models.CharField(
+        "分组", max_length=20, blank=True, default="",
+        help_text="收藏的网站按它分抽屉，比如：工具、素材、学习、灵感。友链可以不填。",
+    )
+    封面 = models.ImageField(
+        "图标 / 头像", upload_to="安利/", blank=True, null=True,
+        help_text="网站图标或小伙伴的头像，方图最好。不传就用名字的第一个字。",
+    )
+    已上架 = models.BooleanField("放在安利页上", default=True)
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    添加时间 = models.DateTimeField("添加时间", default=timezone.now)
 
     class Meta:
-        verbose_name = verbose_name_plural = "友链"
+        verbose_name = verbose_name_plural = "安利（收藏 / 友链）"
         ordering = ["排序", "id"]
 
     def __str__(self):
         return self.名字
+
+    def 来源(self):
+        """后台列表里那一列：放在哪一块。和歌单 / 片单的「来源」列共用一个位置。"""
+        return self.种类
+
+    def 域名(self):
+        """卡片角上的小字：去掉协议和末尾斜杠，只留 example.com/路径。"""
+        from urllib.parse import urlparse
+
+        解析 = urlparse(self.地址 or "")
+        return (解析.netloc + 解析.path).rstrip("/") or self.地址
+
+    def 首字(self):
+        """没传图标时，用名字的第一个字（英文转大写）。"""
+        return (self.名字.strip()[:1] or "✦").upper()
 
 
 class 留言(models.Model):

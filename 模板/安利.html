@@ -1,0 +1,120 @@
+{% extends "基页.html" %}
+{% load static %}
+
+{% block 标题 %}安利 · {{ 站点名 }}{% endblock %}
+{% block 描述 %}子书梦夏收藏的好网站，和小伙伴们的友链。{% endblock %}
+{% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
+
+{% block 头部 %}
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=17">
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% static '脚本/手帐.js' %}?v=2"></script>
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+安利 = 手帐里夹着的两页：
+  · 上半本：我收藏的网站，按「分组」装进一格格抽屉，每条是一枚书签
+  · 下半本：小伙伴的友链，一张张贴着胶带的名片；旁边是「交换友链」用的我的名片
+内容都在写作后台「安利管理」里加，种类选「我收藏的网站 / 小伙伴的友链」。
+{% endcomment %}
+<div class="帐纸">
+
+  <header class="帐页眉">
+    <div>
+      <p class="帐日期行">
+        <span class="帐页码">FAVORITES</span>
+        <span>{{ 今日|date:"Y.m.d" }} · {{ 今日星期 }}</span>
+      </p>
+      <h1 class="帐大题"><span class="帐荧光">安利</span></h1>
+      <p class="帐副题">好东西要分享：我常逛的 <b>{{ 收藏数 }}</b> 处地方，和 <b>{{ 小伙伴们|length }}</b> 位一起长大的小伙伴。</p>
+    </div>
+
+    <svg class="帐邮戳" viewBox="0 0 120 120" aria-label="收藏 {{ 收藏数 }} 处">
+      <defs>
+        <path id="帐戳弧" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/>
+        <filter id="帐粗糙"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="29"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+      </defs>
+      <g filter="url(#帐粗糙)">
+        <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
+        <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">GOOD THINGS ✦ 子书梦夏 ✦ SHARE ✦</textPath></text>
+        <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">♥</text>
+        <text class="帐戳字" x="60" y="80" text-anchor="middle" font-size="10" letter-spacing="2">安利 · LIKE</text>
+      </g>
+    </svg>
+  </header>
+
+  <!-- ============================================================ 收藏的网站 -->
+  <h2 class="帐墙题"><span>我收藏的网站</span><b>{{ 收藏数 }}</b><span>处</span></h2>
+  {% if 抽屉们 %}
+  <div class="帐抽屉们">
+    {% for 屉 in 抽屉们 %}
+    <section class="帐卡 帐抽屉">
+      <span class="帐胶带 {% cycle '薄荷' '樱粉' '柠檬' '天蓝' '薰衣草' '杏橙' %}"></span>
+      <h3 class="帐卡题">{{ 屉.名 }} <small>{{ 屉.站们|length }} 处</small></h3>
+      {% for 站 in 屉.站们 %}
+      <a class="帐书签" href="{{ 站.地址 }}" target="_blank" rel="noopener nofollow">
+        <span class="帐书签标">{% if 站.封面 %}<img src="{{ 站.封面.url }}" alt="" loading="lazy">{% else %}{{ 站.首字 }}{% endif %}</span>
+        <span class="帐书签文">
+          <b class="帐书签名">{{ 站.名字 }}</b>
+          {% if 站.描述 %}<span class="帐书签语">{{ 站.描述 }}</span>{% endif %}
+          <i class="帐书签址">{{ 站.域名 }}</i>
+        </span>
+        <span class="帐书签箭" aria-hidden="true">↗</span>
+      </a>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="帐空">
+    <span class="帐胶带 柠檬"></span>
+    <p>抽屉还空着</p>
+    <small>收藏的好网站会一格一格放在这里</small>
+  </div>
+  {% endif %}
+
+  <!-- ============================================================ 小伙伴的友链 -->
+  <h2 class="帐墙题 帐安下半" id="友链"><span>小伙伴的友链</span><b>{{ 小伙伴们|length }}</b><span>位</span></h2>
+  <div class="帐双栏">
+    <div class="帐主栏">
+      {% if 小伙伴们 %}
+      <div class="帐伙伴们">
+        {% for 伴 in 小伙伴们 %}
+        <a class="帐伙伴" href="{{ 伴.地址 }}" target="_blank" rel="noopener nofollow" style="--倾角:{{ 伴.倾角 }}">
+          <span class="帐胶带 {{ 伴.胶带色 }}"></span>
+          <span class="帐伙伴头">{% if 伴.封面 %}<img src="{{ 伴.封面.url }}" alt="" loading="lazy">{% else %}{{ 伴.首字 }}{% endif %}</span>
+          <b class="帐伙伴名">{{ 伴.名字 }}</b>
+          <span class="帐伙伴语">{{ 伴.描述|default:"一位很好的小伙伴" }}</span>
+          <i class="帐伙伴址">{{ 伴.域名 }} ↗</i>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="帐空">
+        <span class="帐胶带 樱粉"></span>
+        <p>这一页还等着第一位小伙伴</p>
+        <small>想交换友链的话，看看右边那张名片</small>
+      </div>
+      {% endif %}
+    </div>
+
+    <aside class="帐档案">
+      <section class="帐卡 帐名片" aria-label="交换友链用的本站信息">
+        <span class="帐胶带 天蓝"></span>
+        <h3 class="帐卡题">交换友链 <small>my card</small></h3>
+        <dl id="帐名片内容">
+          <div><dt>名称</dt><dd>{{ 站点名 }}</dd></div>
+          <div><dt>地址</dt><dd>{{ 本站地址 }}</dd></div>
+          <div><dt>简介</dt><dd>{{ 一句话 }}</dd></div>
+        </dl>
+        <button class="帐复制" type="button" data-复制="名称：{{ 站点名 }}&#10;地址：{{ 本站地址 }}&#10;简介：{{ 一句话 }}">复制这张名片</button>
+        <p class="帐名片注">把你的站点名、地址、一句话简介，留言在任意一篇文章底下，我看到就加上 ✎</p>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

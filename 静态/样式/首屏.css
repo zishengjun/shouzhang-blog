@@ -286,6 +286,35 @@
 
 .首屏右下 { right: 34px; }
 
+/* 右下角那句话就是「关于」的入口：平时只是一行字，悬停时下划线从右往左划出来，上面浮出一行提示 */
+.关于入口 {
+  color: rgba(255, 255, 255, .88);
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) right bottom / 0 1px no-repeat;
+  padding-bottom: 2px;
+  transition: background-size .35s ease, color .2s;
+}
+
+.关于入口:hover,
+.关于入口:focus-visible { color: #fff; background-size: 100% 1px; }
+
+.关于提示 {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: .14em;
+  white-space: nowrap;
+  color: #ffe9a8;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .25s, transform .25s;
+}
+
+.关于入口:hover .关于提示,
+.关于入口:focus-visible .关于提示 { opacity: 1; transform: none; }
+
 .首屏左下 { left: clamp(20px, 4vw, 54px); }
 
 .首屏左下的 .主页签 {
@@ -297,4 +326,32 @@
 .首屏左下的 .备案 {
   display: block;
   color: rgba(255, 255, 255, .84);
+}
+
+/* 手机竖屏：横屏版是「字在左、人在右」，竖屏没有左右之分 ——
+   字铺满宽度、压在下半截，人物露在上半截；遮罩改成从下往上压暗 */
+@media (max-width: 760px) and (orientation: portrait) {
+  /* 原图里小女孩在横向 48% 左右；竖屏时图按高度铺满、两边裁掉，
+     按「(人物位置×图宽 − 半屏宽) ÷ 可移动宽度」算下来 47% 正好把她放在正中 */
+  .首屏图 { background-position: 47% center; }
+  .首屏罩 {
+    background:
+      linear-gradient(180deg, rgba(14, 22, 34, .5) 0%, transparent 18%, transparent 36%, rgba(14, 22, 34, .55) 62%, rgba(14, 22, 34, .7) 100%);
+  }
+
+  .首屏顶 { flex-direction: column; gap: 6px; padding: 18px 20px 0; }
+  .大标题 { font-size: 24px; }
+  .副标区 { text-align: left; padding-top: 0; }
+
+  .首屏内容 { top: auto; bottom: 96px; left: 20px; right: 20px; width: auto; transform: none; }
+  .招呼 { font-size: 14px; margin-bottom: 6px; }
+  .欢迎 { font-size: 52px; margin-bottom: 10px; }
+  .域名 { font-size: 15px; letter-spacing: .2em; }
+  .个博 { font-size: 12px; letter-spacing: .2em; margin-bottom: 20px; }
+  .两个按钮 { gap: 12px; }
+  .按钮 { flex: 1 1 0; min-width: 0; height: 42px; font-size: 14px; }
+
+  .首屏右下 { right: 20px; bottom: 14px; }
+  .首屏左下 { left: 20px; bottom: 14px; font-size: 11px; }
+  .关于提示 { opacity: 1; transform: none; }          /* 手机没有悬停，提示一直露着 */
 }

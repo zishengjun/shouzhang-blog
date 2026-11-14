@@ -1,0 +1,28 @@
+{% comment %}一张拍立得。主页和分类页共用。张 = 贴拍立得() 给的字典；类链接 = 分类签要不要做成 ?类= 链接{% endcomment %}
+<article class="帐拍立得 {{ 张.胶带位置 }}{% if 张.版式 %} {{ 张.版式 }}{% endif %}{% if not 张.篇.封面 %} 无图{% endif %}" style="--倾角:{{ 张.倾角 }}" data-色="{{ 张.胶带色 }}">
+  <span class="帐胶带 {{ 张.胶带色 }}"></span>
+  {% if 张.篇.置顶 %}<span class="帐置顶角">置顶</span>{% endif %}
+  <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
+  <a class="帐相片" href="{{ 张.篇.网址 }}" tabindex="-1" aria-hidden="true">
+    {% if 张.篇.封面 %}<img src="{{ 张.篇.封面.url }}" alt="" loading="lazy">
+    {% else %}{% comment %}没配图：不留一块空白，换成一张写着摘要的横线便笺 + 一枚分类邮戳{% endcomment %}
+    <span class="帐便笺">
+      <span class="帐便笺字">{{ 张.篇.摘要|default:张.篇.标题|truncatechars:96 }}</span>
+      <span class="帐便笺戳">{% if 张.篇.分类 %}{{ 张.篇.分类.名字|slice:":2" }}{% else %}随笔{% endif %}</span>
+    </span>
+    {% endif %}
+  </a>
+  <div class="帐相注">
+    <div class="帐相签">
+      {% if 张.篇.分类 %}{% if 类链接 %}<a class="帐分类签" href="?类={{ 张.篇.分类.别名|urlencode }}">{{ 张.篇.分类.名字 }}</a>{% else %}<span class="帐分类签">{{ 张.篇.分类.名字 }}</span>{% endif %}{% else %}<span></span>{% endif %}
+      <time datetime="{{ 张.篇.发布时间|date:'c' }}">{{ 张.篇.发布时间|date:"Y.m.d" }}</time>
+    </div>
+    <h3 class="帐相题"><a href="{{ 张.篇.网址 }}">{{ 张.篇.标题 }}</a></h3>
+    {% if 张.版式 and 张.篇.封面 %}<p class="帐相摘">{{ 张.篇.摘要 }}</p>{% endif %}
+    <p class="帐相脚">
+      <span>{{ 张.篇.浏览量 }} 翻阅</span>
+      <span>{{ 张.篇.读时 }} 分钟</span>
+      {% if 张.篇.评论数 %}<span>{{ 张.篇.评论数 }} 留言</span>{% endif %}
+    </p>
+  </div>
+</article>

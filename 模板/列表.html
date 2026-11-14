@@ -6,7 +6,11 @@
 
 {% block 头部 %}
 <!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=9">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=17">
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% static '脚本/手帐.js' %}?v=2"></script>
 {% endblock %}
 
 {% block 主区 %}
@@ -36,6 +40,7 @@
       </h1>
       <p class="帐副题">
         {% if 当前分类 and 当前分类.描述 %}{{ 当前分类.描述 }}
+        {% elif 分类链|length > 1 %}收在「{% for 层 in 分类链 %}{% if not forloop.first %} / {% endif %}{% if forloop.last %}{{ 层.名字 }}{% else %}<a href="?类={{ 层.别名|urlencode }}">{{ 层.名字 }}</a>{% endif %}{% endfor %}」这一叠里，共 <b>{{ 页.paginator.count }}</b> 篇。
         {% else %}这本手帐写了 <b>{{ 全站文章数 }}</b> 篇，攒下 <b>{{ 字数显示 }}</b> 字，还在继续写。{% endif %}
       </p>
     </div>
@@ -65,19 +70,49 @@
   </header>
 
   <!-- ============================================================ 索引贴 -->
+  {% comment %}顶级分类一枚索引贴，数字含下级。有下级的：悬停弹出下拉便签，点进去下面再出一排二级索引{% endcomment %}
   <nav class="帐索引" aria-label="分类">
     <a class="帐索引贴{% if not 在筛选 %} 当前{% endif %}" href="{% url '文章列表' %}">全部 <i>{{ 全站文章数 }}</i></a>
-    {% for 类 in 分类们 %}{% if 类.数 %}
-    <a class="帐索引贴{% if 当前分类 and 当前分类.pk == 类.pk %} 当前{% endif %}" href="?类={{ 类.别名|urlencode }}">{{ 类.名字 }} <i>{{ 类.数 }}</i></a>
-    {% endif %}{% endfor %}
+    {% for 类 in 分类树 %}
+    <span class="帐索引格{% if 类.子们 %} 有下级{% endif %}">
+      <a class="帐索引贴{% if 当前顶级编号 == 类.pk %} 当前{% endif %}" href="?类={{ 类.别名|urlencode }}"{% if 类.子们 %} aria-haspopup="true"{% endif %}>{{ 类.名字 }} <i>{{ 类.总数 }}</i>{% if 类.子们 %}<b class="帐索引箭" aria-hidden="true">▾</b>{% endif %}</a>
+      {% if 类.子们 %}
+      <span class="帐下拉">
+        <span class="帐下拉纸">
+          <a class="帐下拉行 全部" href="?类={{ 类.别名|urlencode }}"><span>全部{{ 类.名字 }}</span><i>{{ 类.总数 }}</i></a>
+          {% for 子 in 类.子们 %}
+          <a class="帐下拉行" href="?类={{ 子.别名|urlencode }}"><span>{{ 子.名字 }}</span><i>{{ 子.总数 }}</i></a>
+          {% for 孙 in 子.子们 %}
+          <a class="帐下拉行 孙" href="?类={{ 孙.别名|urlencode }}"><span>{{ 孙.名字 }}</span><i>{{ 孙.总数 }}</i></a>
+          {% endfor %}
+          {% endfor %}
+        </span>
+      </span>
+      {% endif %}
+    </span>
+    {% endfor %}
   </nav>
+
+  {% if 子索引们 %}
+  <div class="帐子索引组">
+  {% for 行 in 子索引们 %}
+  <nav class="帐子索引" aria-label="{{ 行.上级.名字 }} 的下一级">
+    <span class="帐子索引标">{{ 行.上级.名字 }}<b>›</b></span>
+    <a class="帐子签{% if not 行.选中编号 %} 当前{% endif %}" href="?类={{ 行.上级.别名|urlencode }}">全部 <i>{{ 行.上级.总数 }}</i></a>
+    {% for 子 in 行.子们 %}
+    <a class="帐子签{% if 行.选中编号 == 子.pk %} 当前{% endif %}" href="?类={{ 子.别名|urlencode }}">{{ 子.名字 }} <i>{{ 子.总数 }}</i>{% if 子.子们 %}<b aria-hidden="true">›</b>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  {% endfor %}
+  </div>
+  {% endif %}
 
   <div class="帐双栏">
     <div class="帐主栏">
 
       {% if 在筛选 %}
       <div class="帐筛选条">
-        <span>翻到了 <b>{{ 页.paginator.count }}</b> 篇{% if 关键词 %}和「{{ 关键词 }}」有关的{% endif %}{% if 当前分类 %}「{{ 当前分类.名字 }}」里的{% endif %}{% if 当前标签 %}贴着 #{{ 当前标签.名字 }} 的{% endif %}{% if 当前年份 %}写于 {{ 当前年份 }} 年的{% endif %}文章</span>
+        <span>翻到了 <b>{{ 页.paginator.count }}</b> 篇{% if 关键词 %}和「{{ 关键词 }}」有关的{% endif %}{% if 当前分类 %}「{{ 当前分类.名字 }}」里的{% if 当前有下级 %}（连同下级）{% endif %}{% endif %}{% if 当前标签 %}贴着 #{{ 当前标签.名字 }} 的{% endif %}{% if 当前年份 %}写于 {{ 当前年份 }} 年的{% endif %}文章</span>
         <a class="帐清除" href="{% url '文章列表' %}">✕ 合上，看全部</a>
       </div>
       {% endif %}
@@ -88,8 +123,15 @@
         <a class="帐头条图" href="{{ 头条.网址 }}">
           <span class="帐胶带 樱粉 左角"></span>
           <span class="帐胶带 薄荷 右角"></span>
-          <span class="帐头条相">
-            {% if 头条.封面 %}<img src="{{ 头条.封面.url }}" alt="{{ 头条.标题 }}">{% endif %}
+          <span class="帐头条相{% if not 头条.封面 %} 无图{% endif %}">
+            {% if 头条.封面 %}<img src="{{ 头条.封面.url }}" alt="{{ 头条.标题 }}">
+            {% else %}{% comment %}头条没配图：画成一张手帐扉页，标题手写在横线上{% endcomment %}
+            <span class="帐扉页">
+              <span class="帐扉页小">{% if 头条.分类 %}{{ 头条.分类.名字 }}{% else %}随笔{% endif %} · {{ 头条.发布时间|date:"Y.m.d" }}</span>
+              <span class="帐扉页题">{{ 头条.标题 }}</span>
+              <span class="帐扉页尾">✎ 这一页没有配图，字就是图</span>
+            </span>
+            {% endif %}
           </span>
           <span class="帐头条手写">
             <span>{% if 头条.置顶 %}贴在第一页的{% else %}最新写下的{% endif %}</span>
@@ -122,30 +164,18 @@
       <!-- ======================================================== 拍立得墙 -->
       {% if 拍立得们 %}
       {% if 头条 %}<h2 class="帐墙题"><span>墙上还贴着</span><b>{{ 拍立得们|length }}</b><span>张</span></h2>{% endif %}
+      {% comment %}按年份切段：每段前一张年份签；段内横版 / 通栏和竖拍立得错落排，往下翻不单调{% endcomment %}
+      {% for 段 in 墙段们 %}
+      {% if 段.年 %}
+      <h3 class="帐年签">
+        <span class="帐年签纸"><b>{{ 段.年 }}</b></span>
+        <small>{% if 段.年 == 今日.year %}今年写到第 {{ 段.全年 }} 篇{% else %}那一年写了 {{ 段.全年 }} 篇{% endif %}</small>
+      </h3>
+      {% endif %}
       <div class="帐墙">
-        {% for 张 in 拍立得们 %}
-        <article class="帐拍立得 {{ 张.胶带位置 }}" style="--倾角:{{ 张.倾角 }}">
-          <span class="帐胶带 {{ 张.胶带色 }}"></span>
-          {% if 张.篇.置顶 %}<span class="帐置顶角">置顶</span>{% endif %}
-          <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
-          <a class="帐相片" href="{{ 张.篇.网址 }}" tabindex="-1" aria-hidden="true">
-            {% if 张.篇.封面 %}<img src="{{ 张.篇.封面.url }}" alt="" loading="lazy">{% endif %}
-          </a>
-          <div class="帐相注">
-            <div class="帐相签">
-              {% if 张.篇.分类 %}<a class="帐分类签" href="?类={{ 张.篇.分类.别名|urlencode }}">{{ 张.篇.分类.名字 }}</a>{% else %}<span></span>{% endif %}
-              <time datetime="{{ 张.篇.发布时间|date:'c' }}">{{ 张.篇.发布时间|date:"Y.m.d" }}</time>
-            </div>
-            <h3 class="帐相题"><a href="{{ 张.篇.网址 }}">{{ 张.篇.标题 }}</a></h3>
-            <p class="帐相脚">
-              <span>{{ 张.篇.浏览量 }} 翻阅</span>
-              <span>{{ 张.篇.读时 }} 分钟</span>
-              {% if 张.篇.评论数 %}<span>{{ 张.篇.评论数 }} 留言</span>{% endif %}
-            </p>
-          </div>
-        </article>
-        {% endfor %}
+        {% for 张 in 段.张们 %}{% include "_拍立得.html" with 类链接=True %}{% endfor %}
       </div>
+      {% endfor %}
       {% elif not 头条 %}
       <div class="帐空">
         <span class="帐胶带 柠檬"></span>
@@ -184,11 +214,11 @@
       <section class="帐卡 帐目录">
         <span class="帐胶带 薄荷"></span>
         <h2 class="帐卡题">目录 <small>contents</small></h2>
-        {% for 类 in 分类们 %}{% if 类.数 %}
-        <a class="帐目录行{% if 当前分类 and 当前分类.pk == 类.pk %} 当前{% endif %}" href="?类={{ 类.别名|urlencode }}">
-          <span>{{ 类.名字 }}</span><i>p.{{ 类.数|stringformat:"02d" }}</i>
+        {% for 类 in 目录行们 %}
+        <a class="帐目录行 层{{ 类.层 }}{% if 当前分类 and 当前分类.pk == 类.pk %} 当前{% endif %}" href="?类={{ 类.别名|urlencode }}">
+          <span>{{ 类.名字 }}</span><i>p.{{ 类.总数|stringformat:"02d" }}</i>
         </a>
-        {% endif %}{% endfor %}
+        {% endfor %}
       </section>
 
       {% if 标签们 %}

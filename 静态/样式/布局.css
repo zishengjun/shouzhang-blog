@@ -241,6 +241,7 @@ body {
 .图标-视频 { background: #f2cf3d; }
 .图标-商店 { background: #45c07a; }
 .图标-关于 { background: #3d9be9; }
+.图标-安利 { background: #f07a9a; }
 
 .图标-用户::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z'/%3E%3C/svg%3E");
@@ -270,6 +271,11 @@ body {
 }
 
 .导航字 { white-space: nowrap; }
+
+/* 安利：一颗小爱心 */
+.图标-安利::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 20.5s-7.4-4.5-9.2-9.1C1.5 8 3.6 4.4 7.1 4.4c2 0 3.6 1.1 4.9 2.8 1.3-1.7 2.9-2.8 4.9-2.8 3.5 0 5.6 3.6 4.3 7C19.4 16 12 20.5 12 20.5z'/%3E%3C/svg%3E");
+}
 
 /* ---------------------------------------------------------- 侧栏底部 */
 .侧栏底 {
@@ -335,46 +341,93 @@ body.首屏页 .主区 { overflow: hidden; }
   .侧栏底 { padding-left: 18px; padding-right: 18px; }
 }
 
-/* 手机竖屏：侧栏横过来放到顶部 */
+/* ---------------------------------------------------------- 手机竖屏：侧栏变抽屉
+   平时只露一条 52px 的顶栏（菜单钮 · 站名 · 当前栏目 · 小头像），
+   点菜单钮，原样的侧栏从左边拉出来，底下压一层半透明罩，点罩子 / 再点按钮 / 按 Esc 收回。
+   （试过把侧栏压成顶部横排导航：项目一多就得横着滑，选中项还会被挤到屏幕外，改成抽屉）*/
+.顶条, .抽屉罩 { display: none; }
+
 @media (max-width: 760px) and (orientation: portrait) {
   .整页 { flex-direction: column; }
 
-  .侧栏 {
-    width: 100%;
-    flex: 0 0 auto;
-    height: auto;
-    border-right: none;
+  .顶条 {
+    position: relative;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 52px;
+    height: 52px;
+    padding: 0 14px 0 6px;
+    background: var(--侧栏底);
     border-bottom: 1px solid var(--线);
   }
 
-  .侧栏顶部 { padding-bottom: 6px; }
-
-  .天空带 { height: 56px; }
-
-  .头像框 { margin-top: 26px; }
-
-  .头像 { width: 48px; height: 48px; border-radius: 12px; }
-
-  .头像下字 { display: none; }
-
-  .一句话 { display: none; }
-
-  .导航 {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 2px;
-    padding: 6px 10px 4px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+  .抽屉钮 {
+    display: grid;
+    align-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .导航::-webkit-scrollbar { display: none; }
+  .抽屉钮 span {
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform .3s, opacity .2s;
+  }
 
-  .导航项 { flex: 0 0 auto; padding: 6px 10px; font-size: 12px; }
+  .抽屉钮 span:nth-child(2) { width: 70%; }
 
-  .导航图标 { width: 20px; height: 20px; }
+  .顶条名 { font-size: 15px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; }
+  .顶条签 { font-size: 12px; opacity: .7; white-space: nowrap; }
+  .顶条签:not(:empty)::before { content: "·"; margin-right: 8px; }
+  .顶条头像 { width: 32px; height: 32px; margin-left: auto; border-radius: 8px; object-fit: cover; object-position: center 18%; flex: 0 0 auto; }
 
-  .侧栏底 { display: none; }
+  /* 侧栏：原样保留，只是固定在左边、平时推到屏幕外 */
+  .侧栏 {
+    position: fixed;
+    z-index: 70;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(300px, 82vw);
+    flex: none;
+    height: auto;
+    transform: translateX(-104%);
+    /* 收回时等滑完再藏起来（visibility 藏了，键盘 Tab 才不会跑进屏幕外的侧栏） */
+    transition: transform .38s cubic-bezier(.2, .8, .25, 1), visibility 0s .38s;
+    box-shadow: none;
+    visibility: hidden;
+  }
+
+  .抽屉罩 {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(10, 14, 30, .46);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s;
+  }
+
+  html.抽屉开 .侧栏 { transform: none; visibility: visible; transition-delay: 0s; box-shadow: 10px 0 40px rgba(0, 0, 0, .35); }
+  html.抽屉开 .抽屉罩 { opacity: 1; pointer-events: auto; }
+  html.抽屉开 .抽屉钮 span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  html.抽屉开 .抽屉钮 span:nth-child(2) { opacity: 0; }
+  html.抽屉开 .抽屉钮 span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+  /* 抽屉里的侧栏能滚（矮的手机也翻得到底下的登录） */
+  .侧栏 { overflow-y: auto; }
+  .导航项:hover { transform: none; }
 
   .主区 { flex: 1 1 auto; height: auto; min-height: 0; }
 }

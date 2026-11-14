@@ -865,3 +865,41 @@ body.后台 {
   .表单格 { grid-template-columns: 1fr; }
   .媒体表 .窄藏 { display: none; }
 }
+
+/* ================================================================ 安利管理（收藏的网站 / 小伙伴的友链） */
+.区块圆.粉 { background: linear-gradient(140deg, #ffc4d0, #f0607e); box-shadow: 0 6px 14px -4px rgba(240, 96, 126, .5); }
+
+/* 列表上方的两栏切换，像两颗汽水糖 */
+.分栏条 { display: flex; gap: 10px; margin: 0 0 16px; flex-wrap: wrap; }
+
+.分栏 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--线);
+  color: var(--字浅);
+  font-size: 14px;
+  transition: border-color .2s, color .2s, transform .2s;
+}
+
+.分栏 b {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--主淡);
+  color: var(--主深);
+  font-size: 12px;
+  text-align: center;
+}
+
+.分栏:hover { border-color: var(--主); color: var(--主深); transform: translateY(-1px); }
+.分栏.当前 { background: linear-gradient(140deg, #ffd6df, #ffb0c0); border-color: transparent; color: #8a2440; font-weight: 700; }
+.分栏.当前 b { background: rgba(255, 255, 255, .7); color: #c23d5c; }
+
+/* 没传图标：名字第一个字做一枚圆贴纸 */
+.媒体缩略.方 { width: 46px; height: 46px; border-radius: 50%; font-size: 18px; font-weight: 700; color: #c23d5c; background-color: #ffe4ea; }
+.安利语 { max-width: 260px; font-size: 12.5px; color: var(--字浅); }

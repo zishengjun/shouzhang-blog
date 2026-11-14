@@ -1,11 +1,11 @@
 {% extends "基页.html" %}
-{% load static %}
+{% load static %}{% load 封面 %}
 
 {% block 标题 %}我的动态 · {{ 站点名 }}{% endblock %}
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=9">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=17">
 {% endblock %}
 
 {% block 主区 %}
@@ -65,7 +65,7 @@
     </div>
     <div class="帐足迹表">
       <span></span>
-      {% for 月 in "123456789ABC" %}<span class="月名">{{ forloop.counter }}月</span>{% endfor %}
+      {% for 月 in "123456789ABC" %}<span class="月名">{{ forloop.counter }}<small>月</small></span>{% endfor %}
       <span></span>
       {% for 行 in 足迹 %}
       <span class="年名">{{ 行.年 }}</span>
@@ -107,9 +107,13 @@
 
         {% elif 项.种类 == "文章" %}
         <p class="帐动作"><span class="帐图标">❏</span>写了一篇长文{% if 项.篇.分类 %} · <a class="帐分类签" href="{% url '文章列表' %}?类={{ 项.篇.分类.别名|urlencode }}">{{ 项.篇.分类.名字 }}</a>{% endif %}</p>
-        <article class="帐剪报">
-          <a class="帐剪报图" href="{{ 项.篇.网址 }}" tabindex="-1" aria-hidden="true">
-            {% if 项.篇.封面 %}<img src="{{ 项.篇.封面.url }}" alt="" loading="lazy">{% endif %}
+        <article class="帐剪报" data-色="{{ 项.胶带色 }}">
+          <a class="帐剪报图{% if not 项.篇.封面 %} 无图{% endif %}" href="{{ 项.篇.网址 }}" tabindex="-1" aria-hidden="true">
+            {% if 项.篇.封面 %}<img src="{{ 项.篇.封面.url }}" alt="" loading="lazy">
+            {% else %}{% comment %}没配图：田字格里写下标题的第一个字，像字帖上的一格{% endcomment %}
+            <span class="帐字帖"><b>{{ 项.篇|首字 }}</b></span>
+            <span class="帐字帖注">{% if 项.篇.分类 %}{{ 项.篇.分类.名字 }}{% else %}随笔{% endif %} · {{ 项.篇.读时 }} 分钟</span>
+            {% endif %}
           </a>
           <div class="帐剪报文">
             <h3 class="帐剪报题"><a href="{{ 项.篇.网址 }}">{{ 项.篇.标题 }}</a></h3>

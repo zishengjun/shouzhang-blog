@@ -9,8 +9,8 @@
 <link rel="icon" href="{% 头像 %}">
 <link rel="preload" as="image" href="{% static '图/背景.jpg' %}">
 <link rel="stylesheet" href="{% static '样式/基础.css' %}">
-<link rel="stylesheet" href="{% static '样式/布局.css' %}">
-<link rel="stylesheet" href="{% static '样式/首屏.css' %}">
+<link rel="stylesheet" href="{% static '样式/布局.css' %}?v=4">
+<link rel="stylesheet" href="{% static '样式/首屏.css' %}?v=4">
 <link rel="stylesheet" href="{% static '样式/文章.css' %}">
 <link rel="stylesheet" href="{% static '样式/组件.css' %}">
 <link rel="stylesheet" href="{% static '样式/转屏.css' %}">
@@ -28,8 +28,17 @@
 </div>
 
 <div class="整页">
+    {% comment %}手机竖屏才露出来的一条顶栏：左边按钮拉出侧栏抽屉，中间站名 + 当前栏目；横屏 / 电脑上 display:none{% endcomment %}
+    <header class="顶条">
+      <button class="抽屉钮" id="抽屉钮" type="button" aria-label="打开菜单" aria-controls="侧栏" aria-expanded="false"><span></span><span></span><span></span></button>
+      <a class="顶条名" href="{% url '首页' %}">{{ 站点名 }}</a>
+      <span class="顶条签">{% for 项 in 导航 %}{% if 栏目 and 栏目 == 项.键 %}{{ 项.名 }}{% endif %}{% endfor %}</span>
+      <img class="顶条头像" src="{% 头像 %}" alt="">
+    </header>
+    <div class="抽屉罩" id="抽屉罩"></div>
+
     <!-- ============================ 左侧栏 ============================ -->
-    <aside class="侧栏">
+    <aside class="侧栏" id="侧栏">
       <div class="侧栏顶部">
         <div class="天空带">
           <div class="云 云-a"></div>
@@ -82,6 +91,6 @@
 </div>
 
 {% block 脚本 %}{% endblock %}
-<script src="{% static '脚本/转屏.js' %}"></script>
+<script src="{% static '脚本/转屏.js' %}?v=2"></script>
 </body>
 </html>
