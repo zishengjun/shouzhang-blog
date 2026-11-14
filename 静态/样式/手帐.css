@@ -495,6 +495,20 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 .帐索引贴:nth-child(6n + 6) { --贴: #fbd5b3; }
 .帐索引贴:nth-child(6n + 1) { --贴: #f5e3a3; }
 
+/* 索引区前面的小标：分类页「下一级」用 */
+.帐索引标 {
+  align-self: center;
+  margin-right: 4px;
+  padding-bottom: 8px;
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  color: var(--帐墨淡);
+  white-space: nowrap;
+}
+
+/* 分类页的索引栏里，索引贴是链接，弹起幅度大一点 */
+.分类索引 .帐索引贴:hover { transform: translateY(-2px); }
+
 /* 当前这一页：纸色，和下面的纸连成一片，往上站高 */
 .帐索引贴.当前 {
   background: var(--帐纸);

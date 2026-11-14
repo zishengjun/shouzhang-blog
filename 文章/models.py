@@ -9,10 +9,25 @@ from django.utils import timezone
 
 
 class 分类(models.Model):
-    """文章分类。一层就够，个人博客不需要无限级。"""
+    """文章分类，支持父子层级（自己指向自己）。
+
+    为什么要层级：旧站有「考研英语学习 / 考研单词」这种二级目录，
+    一层分类表达不了。个人博客不需要无限深，但两级是刚需（学科 / 子科目）。
+
+    实现用的是「邻接表」（上级指向上级），不是嵌套集合：
+        · 加/改一个分类只写一行，不用重算整棵树的左右值
+        · 查某个分类的所有子孙要递归，但分类总数就十几个，代价可忽略
+
+    别名全局唯一，父子之间也不能重名 —— 网址用的是别名，撞了会打架。
+    """
 
     名字 = models.CharField("名字", max_length=40, unique=True)
     别名 = models.SlugField("网址别名", max_length=40, unique=True, allow_unicode=True)
+    上级 = models.ForeignKey(
+        "self", verbose_name="上级分类", on_delete=models.CASCADE,
+        null=True, blank=True, related_name="子分类",
+        help_text="留空就是顶级分类。比如「考研单词」可以挂到「考研英语学习」下面。",
+    )
     描述 = models.CharField("描述", max_length=200, blank=True, default="")
     排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
 
@@ -21,10 +36,56 @@ class 分类(models.Model):
         ordering = ["排序", "id"]
 
     def __str__(self):
-        return self.名字
+        return self.路径()
 
-    def 文章数(self):
-        return self.文章集.filter(已发布=True).count()
+    def 路径(self, 分隔=" / "):
+        """带上级的名字：考研英语学习 / 考研单词。后台和下拉框里用这个，免得重名混淆。"""
+        名们 = [self.名字]
+        上 = self.上级
+        层数 = 0
+        while 上 is not None and 层数 < 10:      # 上限是防数据出错时死循环
+            名们.insert(0, 上.名字)
+            上 = 上.上级
+            层数 += 1
+        return 分隔.join(名们)
+
+    def 深度(self):
+        """0 = 顶级，1 = 二级。模板里拿来缩进。"""
+        层 = 0
+        上 = self.上级
+        while 上 is not None and 层 < 10:
+            层 += 1
+            上 = 上.上级
+        return 层
+
+    def 子孙们(self):
+        """我自己 + 所有下级（递归）。点父分类时把子分类的文章也带上。"""
+        结果 = [self]
+        for 子 in self.子分类.all():
+            结果.extend(子.子孙们())
+        return 结果
+
+    def 换上级会成环吗(self, 候选):
+        """把 候选 设成我的上级，会不会形成环？"""
+        if 候选 is None:
+            return False
+        if 候选.pk == self.pk:
+            return True
+        上 = 候选
+        层 = 0
+        while 上 is not None and 层 < 10:
+            if 上.pk == self.pk:
+                return True
+            上 = 上.上级
+            层 += 1
+        return False
+
+    def 文章数(self, 含下级=False):
+        """已发布文章数。含下级时把子分类的文章也算上。"""
+        if not 含下级:
+            return self.文章集.filter(已发布=True).count()
+        编号们 = [类.pk for 类 in self.子孙们()]
+        return 文章.objects.filter(已发布=True, 分类__in=编号们).count()
 
     def 网址(self):
         return reverse("分类页", args=[self.别名])

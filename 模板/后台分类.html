@@ -19,11 +19,22 @@
       <input type="hidden" name="动作" value="新增">
       <div class="表单行">
         <label class="表单标">名字</label>
-        <input class="输入" type="text" name="名字" required placeholder="比如：生活">
+        <input class="输入" type="text" name="名字" required placeholder="比如：考研单词">
+      </div>
+      <div class="表单行">
+        <label class="表单标">挂在哪个分类下面（可不选）</label>
+        <select class="下拉" name="上级">
+          <option value="">（顶级分类）</option>
+          {% for 一 in 全部 %}
+          <option value="{{ 一.pk }}">{{ 一.路径 }}</option>
+          {% endfor %}
+        </select>
+        <p class="说明">选一个上级就成了二级分类。比如「考研单词」挂在「考研英语学习」下面。</p>
       </div>
       <div class="表单行">
         <label class="表单标">网址别名</label>
-        <input class="输入" type="text" name="别名" placeholder="留空用名字，比如 life">
+        <input class="输入" type="text" name="别名" placeholder="留空用名字">
+        <p class="说明">网址里那一截，全站不能重名（父子之间也不能）。</p>
       </div>
       <div class="表单行">
         <label class="表单标">描述（可选）</label>
@@ -32,31 +43,60 @@
       <div class="表单行">
         <label class="表单标">排序</label>
         <input class="输入" type="number" name="排序" value="0">
-        <p class="说明">数字小的排前面</p>
+        <p class="说明">数字小的排前面（只影响同级之间）</p>
       </div>
       <button class="按钮 主" type="submit" style="width:100%">添加分类</button>
     </form>
   </div>
 
   <div class="白卡">
-    <h3 class="白卡题">已有分类</h3>
+    <h3 class="白卡题">
+      已有分类
+      <span style="font-size:12.5px;font-weight:500;color:#93a9b8">共 {{ 全部|length }} 个</span>
+    </h3>
     {% if 分类们 %}
     <table class="表格">
       <thead>
-        <tr><th>名字</th><th style="width:88px">别名</th><th style="width:70px">文章</th><th style="width:60px">排序</th><th style="width:60px"></th></tr>
+        <tr>
+          <th>名字</th>
+          <th style="width:80px">文章</th>
+          <th style="width:190px">上级分类</th>
+          <th style="width:50px">排序</th>
+          <th style="width:48px"></th>
+        </tr>
       </thead>
       <tbody>
         {% for 一 in 分类们 %}
         <tr>
+          {% comment %}
+          按层级缩进：二级分类前面加「└」和左内边距，
+          一眼能看出谁是谁的子级（排序字段只管同级顺序，不会自动缩进）。
+          {% endcomment %}
           <td>
-            <a href="{{ 一.网址 }}" target="_blank" style="color:#1f86c7">{{ 一.名字 }}</a>
-            {% if 一.描述 %}<div style="font-size:12px;color:#93a9b8">{{ 一.描述 }}</div>{% endif %}
+            <div style="padding-left:{{ 一.显示层 }}8px">
+              {% if 一.显示层 %}<span style="color:#b9c8d4">└─ </span>{% endif %}
+              <a href="{{ 一.网址 }}" target="_blank" style="color:#1f86c7">{{ 一.名字 }}</a>
+              {% if 一.描述 %}<div style="font-size:12px;color:#93a9b8">{{ 一.描述 }}</div>{% endif %}
+            </div>
           </td>
-          <td style="font-size:12.5px;color:#93a9b8">{{ 一.别名 }}</td>
           <td style="font-size:13px">{{ 一.已发 }} / {{ 一.数 }}</td>
+          <td>
+            <form method="post" class="行表单">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="改上级">
+              <input type="hidden" name="编号" value="{{ 一.pk }}">
+              <select name="上级" class="下拉" style="height:30px;font-size:12.5px;padding:0 8px"
+                      onchange="this.form.submit()">
+                <option value="">（顶级）</option>
+                {% for 二 in 全部 %}{% if 二.pk != 一.pk %}
+                <option value="{{ 二.pk }}"{% if 一.上级_id == 二.pk %} selected{% endif %}>{{ 二.路径 }}</option>
+                {% endif %}{% endfor %}
+              </select>
+            </form>
+          </td>
           <td style="font-size:13px;color:#93a9b8">{{ 一.排序 }}</td>
           <td style="text-align:right">
-            <form method="post" onsubmit="return confirm('删掉分类「{{ 一.名字|escapejs }}」？里面的文章不会删，只是变成没分类。')">
+            <form method="post" onsubmit="return confirm('删掉分类「{{ 一.名字|escapejs }}」？它下面的子分类会一起删掉。里面的文章不会删，只是变成没分类。')">
               {% csrf_token %}
               <input type="hidden" name="动作" value="删除">
               <input type="hidden" name="编号" value="{{ 一.pk }}">

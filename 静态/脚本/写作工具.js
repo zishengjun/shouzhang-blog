@@ -361,35 +361,107 @@
   }
 
   /* ---------------------------------------------------------- 按钮表 */
-  // 每项：[图标或文字, title, 动作]
-  var 按钮表 = [
-    { 图: "H1", 名: "一级标题", 做: function () { 行首加("# "); } },
-    { 图: "H2", 名: "二级标题", 做: function () { 行首加("## "); } },
-    { 图: "H3", 名: "三级标题", 做: function () { 行首加("### "); } },
-    { 隔: true },
-    { 图: "B", 名: "粗体（Ctrl+B）", 样: "粗", 做: function () { 包住("**", "**", "粗体"); } },
-    { 图: "I", 名: "斜体（Ctrl+I）", 样: "斜", 做: function () { 包住("*", "*", "斜体"); } },
-    { 图: "S", 名: "删除线", 样: "删", 做: function () { 包住("~~", "~~", "删除线"); } },
-    { 图: "`", 名: "行内代码", 做: function () { 包住("`", "`", "代码"); } },
-    { 隔: true },
-    { 图: "❝", 名: "引用", 做: function () { 行首加("> "); } },
-    { 图: "•", 名: "无序列表", 做: function () { 行首加("- "); } },
-    { 图: "1.", 名: "有序列表", 做: function () { 行首加("1. "); } },
-    { 图: "☑", 名: "待办", 做: function () { 行首加("- [ ] "); } },
-    { 隔: true },
-    { 图: "🔗", 名: "链接（Ctrl+K）", 做: function () { 插链接(); } },
-    { 图: "🖼", 名: "插入图片", 做: 插图片 },
-    { 图: "▦", 名: "表格", 做: 插表格 },
-    { 图: "{}", 名: "代码块（Ctrl+Shift+C）", 做: 插代码块 },
-    { 隔: true },
-    { 图: "😊", 名: "表情", 做: function (钮) { 插表情(钮); } },
-    { 图: "▶", 名: "视频", 做: function (钮) { 插视频(钮); } },
-    { 图: "♪", 名: "音乐", 做: function (钮) { 插音频(钮); } },
-    { 图: "📎", 名: "附件", 做: 插附件 },
-    { 隔: true },
-    { 图: "―", 名: "分割线", 做: function () { 插入块("---"); } },
-    { 图: "↵", 名: "换行", 做: function () { 编辑器.replaceSelection("<br>", "end"); 编辑器.focus(); } },
+  // 按「行」分组：每一行是一组同类操作，和旧站那种两三排按钮的布局对齐。
+  // 每项：{ 图, 名, 做 }，{ 隔: true } 是分隔线，{ 行: true } 表示换到下一行。
+  var 按钮行们 = [
+    // ---- 第一行：撤销、格式、标题层级
+    [
+      { 图: "↶", 名: "撤销（Ctrl+Z）", 做: function () { 编辑器.undo(); 编辑器.focus(); } },
+      { 图: "↷", 名: "重做（Ctrl+Y）", 做: function () { 编辑器.redo(); 编辑器.focus(); } },
+      { 隔: true },
+      { 图: "B", 名: "粗体（Ctrl+B）", 样: "粗", 做: function () { 包住("**", "**", "粗体"); } },
+      { 图: "I", 名: "斜体（Ctrl+I）", 样: "斜", 做: function () { 包住("*", "*", "斜体"); } },
+      { 图: "S", 名: "删除线", 样: "删", 做: function () { 包住("~~", "~~", "删除线"); } },
+      { 图: "<>", 名: "行内代码", 做: function () { 包住("`", "`", "代码"); } },
+      { 隔: true },
+      { 图: "H1", 名: "一级标题", 做: function () { 行首加("# "); } },
+      { 图: "H2", 名: "二级标题", 做: function () { 行首加("## "); } },
+      { 图: "H3", 名: "三级标题", 做: function () { 行首加("### "); } },
+      { 图: "H4", 名: "四级标题", 做: function () { 行首加("#### "); } },
+      { 隔: true },
+      { 图: "•", 名: "无序列表", 做: function () { 行首加("- "); } },
+      { 图: "1.", 名: "有序列表", 做: function () { 行首加("1. "); } },
+      { 图: "☑", 名: "待办清单", 做: function () { 行首加("- [ ] "); } },
+      { 图: "❝", 名: "引用", 做: function () { 行首加("> "); } },
+      { 隔: true },
+      { 图: "🔗", 名: "链接（Ctrl+K）", 做: 插链接 },
+      { 图: "🖼", 名: "插入图片（可拖拽/粘贴）", 做: 插图片 },
+      { 图: "▦", 名: "表格", 做: 插表格 },
+      { 图: "{}", 名: "代码块（Ctrl+Shift+C）", 做: 插代码块 },
+    ],
+    // ---- 第二行：媒体、特殊块、工具
+    [
+      { 图: "📎", 名: "附件", 做: 插附件 },
+      { 图: "▶", 名: "视频（B站 / 本地）", 做: function (钮) { 插视频(钮); } },
+      { 图: "♪", 名: "音乐（网易云 / 本地）", 做: function (钮) { 插音频(钮); } },
+      { 隔: true },
+      { 图: "😊", 名: "表情", 做: function (钮) { 插表情(钮); } },
+      { 隔: true },
+      { 图: "―", 名: "分割线", 做: function () { 插入块("---"); } },
+      { 图: "↵", 名: "换行", 做: function () { 编辑器.replaceSelection("<br>", "end"); 编辑器.focus(); } },
+      { 图: "¶", 名: "脚注", 做: 插脚注 },
+      { 图: "⊞", 名: "折叠块（点击展开）", 做: 插折叠 },
+      { 隔: true },
+      { 图: "↑", 名: "上标", 做: function () { 包住("<sup>", "</sup>", "上标"); } },
+      { 图: "↓", 名: "下标", 做: function () { 包住("<sub>", "</sub>", "下标"); } },
+      { 图: "◱", 名: "居中", 做: function () { 包住('<div align="center">\n', "\n</div>", "居中的内容"); } },
+      { 隔: true },
+      { 图: "✎", 名: "插入当前日期", 做: 插日期 },
+      { 图: "🔍", 名: "字数/读时", 做: 显示统计 },
+      { 图: "?", 名: "Markdown 速查", 做: 显示帮助 },
+    ],
   ];
+
+  // 老代码用的是扁平 按钮表，这里拍平一份兼容
+  var 按钮表 = [];
+  按钮行们.forEach(function (行) {
+    按钮表.push({ 行: true });
+    行.forEach(function (项) { 按钮表.push(项); });
+  });
+
+  /* ---------------------------------------------------------- 新增的小功能 */
+  function 插脚注() {
+    var 选中 = 编辑器.getSelection() || "脚注内容";
+    插入块("[^1]\n\n[^1]: " + 选中);
+  }
+
+  function 插折叠() {
+    var 选中 = 编辑器.getSelection() || "折叠起来的内容";
+    插入块("<details>\n<summary>点开看</summary>\n\n" + 选中 + "\n\n</details>");
+  }
+
+  function 插日期() {
+    var 今 = new Date();
+    var 文字 = 今.getFullYear() + " 年 " + (今.getMonth() + 1) + " 月 " + 今.getDate() + " 日";
+    编辑器.replaceSelection(文字, "end");
+    编辑器.focus();
+  }
+
+  function 显示统计() {
+    var 文 = 编辑器.getValue();
+    var 字 = 文.replace(/\s/g, "").length;
+    var 行 = 编辑器.lineCount();
+    var 段 = 文.split(/\n\s*\n/).filter(function (段) { return 段.trim(); }).length;
+    提示("共 " + 字 + " 字 · " + 行 + " 行 · " + 段 + " 段 · 约 " + Math.max(1, Math.round(字 / 400)) + " 分钟读完");
+  }
+
+  function 显示帮助() {
+    var 按钮 = document.querySelector(".工具栏 .工具钮:last-of-type");
+    开面板(按钮 || document.body, [
+      '<div class="面板体">',
+      '<div class="面板标">常用的 Markdown 写法</div>',
+      '<pre class="速查表"># 一级标题        ## 二级标题',
+      '**粗体**         *斜体*',
+      '- 列表           1. 有序列表',
+      '> 引用           `行内代码`',
+      '```python 代码块 ```',
+      '[文字](链接)     ![说明](图片地址)',
+      '--- 分割线       | 表格 | 用 | 竖线 |',
+      '- [ ] 待办       - [x] 已完成</pre>',
+      '<div class="面板注">工具栏上每个按钮的悬停提示里也写了快捷键。</div>',
+      "</div>",
+    ].join(""));
+  }
 
   function 插链接() {
     var 选中 = 编辑器.getSelection();
@@ -411,47 +483,61 @@
     var 栏 = document.createElement("div");
     栏.className = "工具栏";
 
-    var 左 = document.createElement("div");
-    左.className = "工具栏组";
+    // 每一行一个 .工具栏行，行内是 .工具栏组；右侧的字数/状态钉在最后一行
+    按钮行们.forEach(function (行, 行序) {
+      var 行盒 = document.createElement("div");
+      行盒.className = "工具栏行";
 
-    按钮表.forEach(function (项) {
-      if (项.隔) {
-        var 线 = document.createElement("span");
-        线.className = "工具栏隔";
-        左.appendChild(线);
-        return;
-      }
-      var 钮 = document.createElement("button");
-      钮.type = "button";
-      钮.className = "工具钮" + (项.样 ? " 钮" + 项.样 : "");
-      钮.textContent = 项.图;
-      钮.title = 项.名;
-      钮.addEventListener("click", function (事) {
-        事.preventDefault();
-        项.做(钮);
+      var 组 = document.createElement("div");
+      组.className = "工具栏组";
+
+      行.forEach(function (项) {
+        if (项.隔) {
+          var 线 = document.createElement("span");
+          线.className = "工具栏隔";
+          组.appendChild(线);
+          return;
+        }
+        var 钮 = document.createElement("button");
+        钮.type = "button";
+        钮.className = "工具钮" + (项.样 ? " 钮" + 项.样 : "");
+        钮.textContent = 项.图;
+        钮.title = 项.名;
+        钮.addEventListener("click", function (事) {
+          事.preventDefault();
+          项.做(钮);
+        });
+        组.appendChild(钮);
       });
-      左.appendChild(钮);
+
+      行盒.appendChild(组);
+
+      // 最后一行右侧放字数、上传状态、全屏
+      if (行序 === 按钮行们.length - 1) {
+        var 右 = document.createElement("div");
+        右.className = "工具栏组 右";
+
+        字数框 = document.createElement("span");
+        字数框.className = "字数";
+        右.appendChild(字数框);
+
+        状态条 = document.createElement("span");
+        状态条.className = "上传状态";
+        右.appendChild(状态条);
+
+        var 全屏钮 = document.createElement("button");
+        全屏钮.type = "button";
+        全屏钮.className = "工具钮";
+        全屏钮.textContent = "⛶";
+        全屏钮.title = "全屏写作（Esc 退出）";
+        全屏钮.addEventListener("click", function () { 切全屏(全屏钮); });
+        右.appendChild(全屏钮);
+
+        行盒.appendChild(右);
+      }
+
+      栏.appendChild(行盒);
     });
-
-    var 右 = document.createElement("div");
-    右.className = "工具栏组 右";
-    字数框 = document.createElement("span");
-    字数框.className = "字数";
-    右.appendChild(字数框);
-    状态条 = document.createElement("span");
-    状态条.className = "上传状态";
-    右.appendChild(状态条);
-
-    var 全屏钮 = document.createElement("button");
-    全屏钮.type = "button";
-    全屏钮.className = "工具钮";
-    全屏钮.textContent = "⛶";
-    全屏钮.title = "全屏写作（Esc 退出）";
-    全屏钮.addEventListener("click", function () { 切全屏(全屏钮); });
-    右.appendChild(全屏钮);
-
-    栏.appendChild(左);
-    栏.appendChild(右);
 
     // 插在编辑器框前面
     var 框 = document.querySelector(".编辑器框");

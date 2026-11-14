@@ -229,32 +229,94 @@ def 切换发布(请求, 编号):
 @要登录
 def 分类管理(请求):
     if 请求.method == "POST":
-        动作 = 请求.POST.get("动作")
+        动作 = 请求.POST.get("动作") or ""
+
         if 动作 == "新增":
             名 = (请求.POST.get("名字") or "").strip()
             if 名:
-                分类.objects.get_or_create(
+                上级号 = (请求.POST.get("上级") or "").strip()
+                上级 = 分类.objects.filter(pk=上级号).first() if 上级号 else None
+                对象, 建了 = 分类.objects.get_or_create(
                     名字=名,
                     defaults={
                         "别名": (请求.POST.get("别名") or 名).strip(),
                         "描述": (请求.POST.get("描述") or "").strip(),
-                         "排序": int(请求.POST.get("排序") or 0),
+                        "排序": int(请求.POST.get("排序") or 0),
+                        "上级": 上级,
                     },
                 )
-                messages.success(请求, "分类「%s」已加上" % 名)
+                if 建了:
+                    messages.success(
+                        请求, "分类「%s」已加上%s" % (
+                            名, ("，挂在「%s」下面" % 上级.名字) if 上级 else "")
+                    )
+                else:
+                    messages.info(请求, "已经有叫「%s」的分类了" % 名)
+
+        elif 动作 == "改上级":
+            对象 = 分类.objects.filter(pk=请求.POST.get("编号")).first()
+            上级号 = (请求.POST.get("上级") or "").strip()
+            上级 = 分类.objects.filter(pk=上级号).first() if 上级号 else None
+            if not 对象:
+                messages.error(请求, "找不到这个分类")
+            elif 对象.换上级会成环吗(上级):
+                # 把自己挂到自己下面（或挂到自己的子孙下面）会让递归永远转不停
+                messages.error(请求, "不能挂到自己或自己的下级下面。")
+            else:
+                对象.上级 = 上级
+                对象.save(update_fields=["上级"])
+                messages.success(
+                    请求, "「%s」的上级改成 %s" % (对象.名字, 上级.名字 if 上级 else "（顶级）")
+                )
+
         elif 动作 == "删除":
             对象 = 分类.objects.filter(pk=请求.POST.get("编号")).first()
             if 对象:
                 名 = 对象.名字
-                对象.delete()
-                messages.success(请求, "已删除分类「%s」" % 名)
+                子数 = 对象.子分类.count()
+                对象.delete()   # 上级删了，子分类跟着删（外键 CASCADE，模板里有提示）
+                messages.success(
+                    请求, "已删除分类「%s」%s" % (
+                        名, ("，连同它下面的 %d 个子分类" % 子数) if 子数 else "")
+                )
         return redirect("后台分类")
 
-    分类们 = 分类.objects.annotate(
-        数=Count("文章集"),
-        已发=Count("文章集", filter=Q(文章集__已发布=True)),
-    ).order_by("排序", "id")
-    return render(请求, "后台分类.html", {"分类们": 分类们, "后台栏目": "分类"})
+    分类们 = list(
+        分类.objects.select_related("上级").annotate(
+            数=Count("文章集"),
+            已发=Count("文章集", filter=Q(文章集__已发布=True)),
+        ).order_by("排序", "id")
+    )
+
+    # 排成树：父在前、子紧随其后并缩进。不这么做的话列表是乱的，
+    # 看不出谁是谁的子级（排序字段只影响同级顺序）。
+    分组 = {}
+    for 类 in 分类们:
+        分组.setdefault(类.上级_id, []).append(类)
+
+    树 = []
+
+    def 递归(父号, 层):
+        for 类 in 分组.get(父号, []):
+            类.显示层 = 层
+            树.append(类)
+            if 层 < 6:
+                递归(类.pk, 层 + 1)
+
+    递归(None, 0)
+
+    # 有上级但因为排序等原因没被收进树的，兜底加到末尾，别让分类凭空消失
+    已收 = {类.pk for 类 in 树}
+    漏了 = [类 for 类 in 分类们 if 类.pk not in 已收]
+    for 类 in 漏了:
+        类.显示层 = 0
+        树.append(类)
+
+    return render(
+        请求,
+        "后台分类.html",
+        {"分类们": 树, "全部": 分类们, "后台栏目": "分类"},
+    )
 
 
 @要登录
