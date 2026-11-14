@@ -118,8 +118,21 @@ def 后台首页(请求):
 # ================================================================ 文章
 @要登录
 def 文章管理(请求):
+    """内容管理：按状态、分类、标签、关键词筛。
+
+    为什么加分类筛选：文章一多，一屏十几条翻起来找不到东西。
+    点某个分类只看那一叠（默认把它的子分类也带上，
+    否则点「考研英语学习」是空的 —— 文章都挂在「考研单词」下面）。
+    """
     关键词 = (请求.GET.get("找") or "").strip()
     状态 = 请求.GET.get("状态") or ""
+    分类号 = (请求.GET.get("类") or "").strip()
+    标签号 = (请求.GET.get("签") or "").strip()
+    含下级 = 请求.GET.get("含下级") != "0"     # 默认包含子分类
+
+    当前分类 = 分类.objects.filter(pk=分类号).first() if 分类号.isdigit() else None
+    当前标签 = 标签.objects.filter(pk=标签号).first() if 标签号.isdigit() else None
+
     qs = 文章.objects.select_related("分类").prefetch_related("标签").order_by("-创建时间")
 
     if 关键词:
@@ -130,13 +143,55 @@ def 文章管理(请求):
         qs = qs.filter(已发布=False)
     elif 状态 == "置顶":
         qs = qs.filter(置顶=True)
+    if 当前分类:
+        if 含下级:
+            范围 = [类.pk for 类 in 当前分类.子孙们()]
+        else:
+            范围 = [当前分类.pk]
+        qs = qs.filter(分类__in=范围)
+    if 当前标签:
+        qs = qs.filter(标签=当前标签)
 
     分页 = Paginator(qs, 15)
     页 = 分页.get_page(请求.GET.get("页"))
+
+    # 每个分类带「含下级」的文章数，筛选栏上要显示
+    树 = _分类树()
+    for 类 in 树:
+        类.含下级数 = 类.文章数(含下级=True)
+        类.本级数 = 类.文章数()
+
+    标签们 = (
+        标签.objects.annotate(数=Count("文章集")).filter(数__gt=0).order_by("-数", "名字")
+    )
+
+    # 当前筛选条件拼成查询串，翻页和取消筛选都要带着
+    参 = {"找": 关键词, "状态": 状态, "类": 分类号, "签": 标签号,
+          "含下级": "" if 含下级 else "0"}
+    参 = {键: 值 for 键, 值 in 参.items() if 值}
+
+    from urllib.parse import urlencode
+
+    筛选串 = ("?" + urlencode(参)) if 参 else ""
+    在筛选 = bool(关键词 or 状态 or 当前分类 or 当前标签)
+
     return render(
         请求,
         "后台文章列表.html",
-        {"页": 页, "关键词": 关键词, "状态": 状态, "后台栏目": "内容"},
+        {
+            "页": 页,
+            "关键词": 关键词,
+            "状态": 状态,
+            "当前分类": 当前分类,
+            "当前标签": 当前标签,
+            "含下级": 含下级,
+            "分类树": 树,
+            "标签们": 标签们,
+            "在筛选": 在筛选,
+            "筛选串": 筛选串,
+            "全部数": 文章.objects.count(),
+            "后台栏目": "内容",
+        },
     )
 
 
@@ -198,11 +253,42 @@ def 写文章(请求, 编号=None):
 
     数据 = {
         "文章": 对象,
-        "分类们": 分类.objects.all(),
+        # 分类要按树形给：写文章时选分类同样得看出层级，
+        # 全平铺一排「考研单词」根本不知道它属于哪科（和分类管理页同一个问题）
+        "分类们": _分类树(),
         "标签串": "，".join(对象.标签.values_list("名字", flat=True)) if 对象 else "",
         "后台栏目": "写文章",
     }
     return render(请求, "后台写文章.html", 数据)
+
+
+def _分类树():
+    """把分类排成树，每项带 层 和 路径，模板里好缩进、好显示全名。"""
+    全部 = list(分类.objects.select_related("上级").order_by("排序", "id"))
+    分组 = {}
+    for 类 in 全部:
+        分组.setdefault(类.上级_id, []).append(类)
+
+    树 = []
+
+    def 递归(父号, 层):
+        for 类 in 分组.get(父号, []):
+            类.层 = 层
+            类.全名 = 类.路径()
+            树.append(类)
+            if 层 < 6:
+                递归(类.pk, 层 + 1)
+
+    递归(None, 0)
+
+    # 万一有分类因为数据问题没被收进树，兜底追加，别让它凭空消失
+    已收 = {类.pk for 类 in 树}
+    for 类 in 全部:
+        if 类.pk not in 已收:
+            类.层 = 0
+            类.全名 = 类.路径()
+            树.append(类)
+    return 树
 
 
 @要登录
@@ -228,95 +314,176 @@ def 切换发布(请求, 编号):
 # ================================================================ 分类 / 标签
 @要登录
 def 分类管理(请求):
+    """分类管理，像文件管理器那样一层一层看。
+
+    为什么改成「逐层浏览」而不是一张全展开的表格：
+        之前把所有分类平铺在一张表里，靠缩进和标签区分层级，
+        结果一级二级混在一起看不出来（用户原话：太反人类）。
+        文件夹的做法反而直观：一次只看这一层有什么、几个子文件夹、
+        从哪儿进来的（顶部路径），想往下就点进去。
+
+    路径参数 ?在=<分类id>：看哪个分类下面；空 = 根目录。
+    """
+    看谁 = (请求.GET.get("在") or "").strip()
+    当前 = 分类.objects.filter(pk=看谁).first() if 看谁 else None
+    if 看谁 and 当前 is None:
+        # 参数乱传（分类被删了之类），退回根目录，别报错
+        当前 = None
+
     if 请求.method == "POST":
         动作 = 请求.POST.get("动作") or ""
+        # 操作完回到「刚才停留的那一层」，而不是跳回根目录
+        回哪 = request_回哪(请求)
 
-        if 动作 == "新增":
+        if 动作 == "新建":
             名 = (请求.POST.get("名字") or "").strip()
-            if 名:
-                上级号 = (请求.POST.get("上级") or "").strip()
-                上级 = 分类.objects.filter(pk=上级号).first() if 上级号 else None
-                对象, 建了 = 分类.objects.get_or_create(
-                    名字=名,
-                    defaults={
-                        "别名": (请求.POST.get("别名") or 名).strip(),
-                        "描述": (请求.POST.get("描述") or "").strip(),
-                        "排序": int(请求.POST.get("排序") or 0),
-                        "上级": 上级,
-                    },
-                )
-                if 建了:
-                    messages.success(
-                        请求, "分类「%s」已加上%s" % (
-                            名, ("，挂在「%s」下面" % 上级.名字) if 上级 else "")
-                    )
-                else:
-                    messages.info(请求, "已经有叫「%s」的分类了" % 名)
-
-        elif 动作 == "改上级":
-            对象 = 分类.objects.filter(pk=请求.POST.get("编号")).first()
             上级号 = (请求.POST.get("上级") or "").strip()
             上级 = 分类.objects.filter(pk=上级号).first() if 上级号 else None
+            if not 名:
+                messages.error(请求, "名字不能空着。")
+            elif 分类.objects.filter(名字=名).exists():
+                messages.info(请求, "已经有叫「%s」的分类了，换个名字。" % 名)
+            else:
+                别名 = (请求.POST.get("别名") or "").strip() or 名
+                if 分类.objects.filter(别名=别名).exists():
+                    messages.error(请求, "别名「%s」已经被别的分类用了。" % 别名)
+                else:
+                    分类.objects.create(
+                        名字=名,
+                        别名=别名,
+                        描述=(请求.POST.get("描述") or "").strip(),
+                        排序=int(请求.POST.get("排序") or 0),
+                        上级=上级,
+                    )
+                    messages.success(
+                        请求, "建好了「%s」%s" % (
+                            名, ("，在「%s」里面" % 上级.名字) if 上级 else "（顶级）")
+                    )
+            return redirect(回哪)
+
+        if 动作 == "改名":
+            对象 = 分类.objects.filter(pk=请求.POST.get("编号")).first()
+            新名 = (请求.POST.get("名字") or "").strip()
             if not 对象:
                 messages.error(请求, "找不到这个分类")
-            elif 对象.换上级会成环吗(上级):
-                # 把自己挂到自己下面（或挂到自己的子孙下面）会让递归永远转不停
-                messages.error(请求, "不能挂到自己或自己的下级下面。")
+            elif not 新名:
+                messages.error(请求, "名字不能空着")
+            elif 分类.objects.exclude(pk=对象.pk).filter(名字=新名).exists():
+                messages.error(请求, "已经有叫「%s」的分类了" % 新名)
             else:
-                对象.上级 = 上级
+                旧名 = 对象.名字
+                对象.名字 = 新名
+                对象.描述 = (请求.POST.get("描述") or "").strip()
+                try:
+                    对象.排序 = int(请求.POST.get("排序") or 0)
+                except ValueError:
+                    pass
+                对象.save()
+                messages.success(请求, "「%s」改好了" % 旧名)
+            return redirect(回哪)
+
+        if 动作 == "移动":
+            # 像把文件夹拖进另一个文件夹
+            对象 = 分类.objects.filter(pk=请求.POST.get("编号")).first()
+            目标号 = (请求.POST.get("上级") or "").strip()
+            目标 = 分类.objects.filter(pk=目标号).first() if 目标号 else None
+            if not 对象:
+                messages.error(请求, "找不到这个分类")
+            elif 对象.换上级会成环吗(目标):
+                messages.error(请求, "不能把它移到自己或自己的子分类里面，会打转。")
+            else:
+                对象.上级 = 目标
                 对象.save(update_fields=["上级"])
                 messages.success(
-                    请求, "「%s」的上级改成 %s" % (对象.名字, 上级.名字 if 上级 else "（顶级）")
+                    请求, "「%s」移到了 %s" % (
+                        对象.名字, "「%s」里面" % 目标.名字 if 目标 else "顶层")
                 )
+            return redirect(回哪)
 
-        elif 动作 == "删除":
+        if 动作 == "删除":
             对象 = 分类.objects.filter(pk=请求.POST.get("编号")).first()
             if 对象:
                 名 = 对象.名字
                 子数 = 对象.子分类.count()
-                对象.delete()   # 上级删了，子分类跟着删（外键 CASCADE，模板里有提示）
+                文章数 = 对象.文章集.count()
+                对象.delete()   # 子分类跟着删（CASCADE），文章变成没分类
                 messages.success(
-                    请求, "已删除分类「%s」%s" % (
-                        名, ("，连同它下面的 %d 个子分类" % 子数) if 子数 else "")
+                    请求, "删掉了「%s」%s%s" % (
+                        名,
+                        ("，连同 %d 个子分类" % 子数) if 子数 else "",
+                        ("；%d 篇文章已变成没分类" % 文章数) if 文章数 else "",
+                    )
                 )
-        return redirect("后台分类")
+            return redirect(回哪)
 
-    分类们 = list(
-        分类.objects.select_related("上级").annotate(
+        return redirect(回哪)
+
+    # ---- 当前这一层有哪些分类
+    本层 = list(
+        分类.objects.filter(上级=当前)
+        .annotate(
             数=Count("文章集"),
             已发=Count("文章集", filter=Q(文章集__已发布=True)),
-        ).order_by("排序", "id")
+        )
+        .order_by("排序", "id")
     )
 
-    # 排成树：父在前、子紧随其后并缩进。不这么做的话列表是乱的，
-    # 看不出谁是谁的子级（排序字段只影响同级顺序）。
-    分组 = {}
-    for 类 in 分类们:
-        分组.setdefault(类.上级_id, []).append(类)
+    # 每个分类旁边标出它有几个子分类、一共收了多少篇文章（含下级）
+    for 类 in 本层:
+        类.子数 = 类.子分类.count()
+        类.总文章 = 类.文章数(含下级=True)
 
-    树 = []
+    # 顶部路径：全部 / 考研英语学习 / 考研单词
+    路径 = []
+    上 = 当前
+    层 = 0
+    while 上 is not None and 层 < 10:
+        路径.insert(0, 上)
+        上 = 上.上级
+        层 += 1
 
-    def 递归(父号, 层):
-        for 类 in 分组.get(父号, []):
-            类.显示层 = 层
-            树.append(类)
-            if 层 < 6:
-                递归(类.pk, 层 + 1)
+    # 「移动到哪里」的下拉：所有分类，排除自己和自己的子孙（否则成环）
+    可移去 = []
+    if 当前:
+        禁 = {类.pk for 类 in 当前.子孙们()}
+    else:
+        禁 = set()
+    for 类 in 分类.objects.all().order_by("排序", "id"):
+        if 类.pk not in 禁:
+            可移去.append(类)
 
-    递归(None, 0)
-
-    # 有上级但因为排序等原因没被收进树的，兜底加到末尾，别让分类凭空消失
-    已收 = {类.pk for 类 in 树}
-    漏了 = [类 for 类 in 分类们 if 类.pk not in 已收]
-    for 类 in 漏了:
-        类.显示层 = 0
-        树.append(类)
+    本层文章 = 当前.文章集.count() if 当前 else 0
 
     return render(
         请求,
         "后台分类.html",
-        {"分类们": 树, "全部": 分类们, "后台栏目": "分类"},
+        {
+            "当前": 当前,
+            "路径": 路径,
+            "本层": 本层,
+            "可移去": 可移去,
+            "本层文章": 本层文章,
+            "后台栏目": "分类",
+        },
     )
+
+
+def request_回哪(请求):
+    """操作完跳回哪：优先用表单里的「回哪」，没有就用「在」参数。
+
+    「在」= 刚才停留的那一层。没有它的话，在子分类里新建一个，
+    页面会跳回根目录 —— 想继续在那一层加东西还得重新点进去（踩过）。
+
+    只有「新建」才拿「上级」兜底：新建子分类时表单里两个都有；
+    移动操作不能这么兜底，否则会跳进刚移进去的那个分类，让人以为页面乱了。
+    """
+    回 = (请求.POST.get("回哪") or "").strip()
+    if 回.startswith("/写/"):
+        return 回
+    在 = (请求.POST.get("在") or "").strip()
+    if not 在 and (请求.POST.get("动作") or "") == "新建":
+        在 = (请求.POST.get("上级") or "").strip()
+    return reverse("后台分类") + (("?在=" + 在) if 在 else "")
 
 
 @要登录

@@ -357,6 +357,427 @@ body.后台 {
 
 .权限表单 .小签钮 { flex: 0 0 auto; white-space: nowrap; }
 
+/* ============================================================ 分类管理（文件夹式） */
+/* 一次只看一层，顶部路径，下面是这一层的「文件夹」。
+   之前把整棵树平铺在一张表里，一级二级混着看，分不出来。 */
+
+.分类路径条 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--阴影);
+  font-size: 14px;
+}
+
+.路径项 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--主深);
+  font-weight: 600;
+  transition: background .16s;
+}
+
+.路径项:hover { background: var(--主淡); }
+.路径项.当前 { background: var(--主淡); color: var(--主深); font-weight: 700; }
+.路径图标 { font-size: 13px; }
+.路径斜 { color: #c2d6e2; }
+
+.路径说明 {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--字很浅);
+  font-weight: 400;
+}
+
+.分类浏览卡 { margin-bottom: 18px; padding: 18px; }
+
+/* 分类格子：一行放几个文件夹 */
+.分类格子 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.分类块 {
+  border: 1px solid var(--线);
+  border-radius: 16px;
+  background: #fff;
+  transition: border-color .16s, box-shadow .16s;
+  overflow: hidden;
+}
+
+.分类块:hover {
+  border-color: var(--主);
+  box-shadow: var(--阴影);
+}
+
+.分类块身 {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 16px 12px;
+}
+
+/* 文件夹图标：有子分类的用实心蓝，没有的用淡灰，一眼看出能不能点进去 */
+.文件夹图 {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #eef4f8;
+  color: #9db6c6;
+}
+
+.文件夹图.有子 {
+  background: linear-gradient(140deg, #d9eefc, #bfe2f7);
+  color: var(--主深);
+}
+
+.分类块文 { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+
+.分类块文 b {
+  font-size: 16px;
+  color: var(--字);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.分类块身:hover .分类块文 b { color: var(--主深); }
+
+.分类块文 i {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--字浅);
+}
+
+.分类块文 em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--字很浅);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 底部那排小按钮，用细线隔开 */
+.分类块钮 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-top: 1px solid #f1f6fa;
+  background: #fbfdfe;
+}
+
+.分类块钮 .行钮 { height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* 新建那一行：名字 + 描述 + 排序 + 按钮，横着排 */
+.新建分类卡 { padding: 20px 22px; }
+
+.新建分类格 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.新建分类格 .表单行 { flex: 1 1 180px; }
+.新建分类格 .表单行:first-child { flex: 2 1 240px; }
+
+/* ---------------------------------------------------------- 弹层 */
+.分类弹层 {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+}
+
+.分类弹层[hidden] { display: none; }
+
+.弹层罩 {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 40, 60, .34);
+  backdrop-filter: blur(2px);
+}
+
+.弹层卡 {
+  position: relative;
+  width: min(420px, calc(100vw - 40px));
+  padding: 24px 26px 20px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 24px 60px -20px rgba(20, 50, 80, .55);
+}
+
+.弹层卡[hidden] { display: none; }
+
+.弹层卡 h4 {
+  margin: 0 0 16px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--字);
+}
+
+.弹层钮 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* ============================================================ 写文章页：分类树 */
+/* 侧栏那个分类单选框要能看出层级，不然「考研单词」不知道属于哪一科 */
+.分类树 { display: flex; flex-direction: column; gap: 1px; }
+
+.分类勾层 {
+  padding-left: calc(var(--层, 0) * 16px);
+  position: relative;
+  border-radius: 8px;
+  color: var(--字浅);
+}
+
+.分类勾层:hover { background: var(--主淡); }
+
+.分类勾枝 {
+  color: #b6ccda;
+  font-size: 12px;
+  line-height: 1;
+  margin-right: -2px;
+}
+
+.分类勾名 { color: var(--字); }
+
+/* 二级的名字后面跟一个浅色的全路径，鼠标悬停能看到完整归属 */
+.分类勾小 {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--字很浅);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+
+/* 有子分类的那一级加粗一点，像文件夹 */
+.分类勾层:has(+ .分类勾层) .分类勾名 { font-weight: 600; }
+
+/* ============================================================ 写文章页：自动保存条 */
+.暂存条 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #eef4f8;
+  font-size: 11.5px;
+  color: var(--字很浅);
+  transition: background .2s;
+}
+
+.暂存条.刚存过 {
+  background: #e4f5ec;
+  color: #13774f;
+}
+
+.暂存条.有问题 {
+  background: #fdecee;
+  color: #b52b45;
+}
+
+.暂存字 { flex: 1 1 auto; line-height: 1.5; }
+
+.暂存清 {
+  flex: 0 0 auto;
+  border: none;
+  background: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: inherit;
+  opacity: .6;
+  cursor: pointer;
+}
+
+.暂存清:hover { opacity: 1; background: rgba(0, 0, 0, .05); }
+
+/* 「发现没保存的内容」提示卡 */
+.恢复条 {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fff6e0;
+  border: 1px solid #ffe0a8;
+}
+
+.恢复条 b { display: block; font-size: 14px; color: #8a5a00; margin-bottom: 4px; }
+
+.恢复条 p { margin: 0 0 10px; font-size: 12.5px; color: #9a7420; line-height: 1.6; }
+
+.恢复钮们 { display: flex; gap: 8px; }
+.恢复钮们 .按钮 { height: 30px; padding: 0 14px; font-size: 12.5px; border-radius: 999px; }
+
+/* 「立即发布」旁边的小字说明 */
+.开关注 {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--字很浅);
+  margin-left: 4px;
+}
+
+/* ============================================================ 内容管理：左边分类树 */
+.内容布局 {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.分类侧栏 {
+  position: sticky;
+  top: 78px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  padding: 14px 10px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--阴影);
+}
+
+.分类侧栏::-webkit-scrollbar { width: 5px; }
+.分类侧栏::-webkit-scrollbar-thumb { background: #d6e6ee; border-radius: 3px; }
+
+.分类侧栏头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: var(--字很浅);
+}
+
+.分类侧栏头 a { color: var(--字很浅); font-size: 14px; line-height: 1; }
+.分类侧栏头 a:hover { color: var(--主深); }
+
+.分类筛树 { display: flex; flex-direction: column; gap: 1px; }
+
+/* 每一行：名字 + 篇数，选中时蓝底 */
+.分类筛项 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  color: var(--字浅);
+  transition: background .14s, color .14s;
+}
+
+.分类筛项:hover { background: var(--主淡); color: var(--主深); }
+
+.分类筛项.选中 {
+  background: linear-gradient(180deg, #5cc0f2, #38a8e8);
+  color: #fff;
+  font-weight: 650;
+  box-shadow: 0 6px 14px -8px rgba(56, 168, 232, .8);
+}
+
+.分类筛项.选中 .分类筛数 { background: rgba(255, 255, 255, .28); color: #fff; }
+
+/* 层级缩进：二级往右挪 16px，前面加个树枝 */
+.分类筛项.层1 { padding-left: 26px; }
+.分类筛项.层2 { padding-left: 42px; }
+.分类筛项.层3 { padding-left: 58px; }
+
+.筛树枝 { color: #b6ccda; font-size: 12px; line-height: 1; margin-right: -2px; }
+.分类筛项.选中 .筛树枝 { color: rgba(255, 255, 255, .7); }
+
+.分类筛名 {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.分类筛数 {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef4f8;
+  font-size: 11px;
+  color: var(--字很浅);
+  text-align: center;
+}
+
+.分类侧空 { padding: 8px; margin: 0; font-size: 12.5px; color: var(--字很浅); }
+
+/* 标签筛选 */
+.标签筛们 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 6px;
+}
+
+.标签筛 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f7fb;
+  font-size: 12px;
+  color: var(--字浅);
+  transition: background .14s, color .14s;
+}
+
+.标签筛:hover { background: var(--主淡); color: var(--主深); }
+.标签筛.选中 { background: #38a8e8; color: #fff; }
+.标签筛 i { font-style: normal; font-size: 10.5px; opacity: .6; }
+.标签筛.选中 i { opacity: .85; }
+
+/* 右侧主栏 */
+.内容主栏 { min-width: 0; }
+
+.内容工具条 { flex-wrap: wrap; margin-bottom: 12px; }
+.工具隔 { width: 1px; height: 22px; background: var(--线); margin: 0 4px; }
+
+/* 当前筛选条件提示 */
+.筛选提示条 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #eaf6fd;
+  font-size: 13px;
+  color: var(--字浅);
+}
+
+.筛选提示条 b { color: var(--主深); }
+.筛选提示条 a { margin-left: auto; color: var(--字浅); white-space: nowrap; }
+.筛选提示条 a:hover { color: #d3405c; }
+
 /* ============================================================ 窄屏 */
 @media (max-width: 1180px) {
   .媒体编辑布局 { grid-template-columns: 1fr; }

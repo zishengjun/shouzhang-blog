@@ -2,115 +2,243 @@
 {% block 标题 %}分类管理{% endblock %}
 
 {% block 主区 %}
+{% comment %}
+分类管理，做成文件管理器那样：
+  · 顶部一行路径：全部 / 考研英语学习 / 考研单词（点哪级跳哪级）
+  · 中间列出「这一层」有什么：文件夹图标 + 名字 + 几篇 / 几个子分类
+  · 想往里就点文件夹名；进到里面后会多一个「在里面新建」的框
+  · 每个分类右侧三个动作：改名、移动到、删
+不再把整棵树平铺在一张表里 —— 之前那样一级二级混着看，根本分不出来。
+{% endcomment %}
+
 <div class="区块">
   <span class="区块圆 青">
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
-      <path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
     </svg>
   </span>
   分类管理
 </div>
 
-<div class="双栏" style="grid-template-columns:340px minmax(0,1fr);align-items:start">
-  <div class="白卡">
-    <h3 class="白卡题">新增分类</h3>
+<!-- ============================ 路径 ============================ -->
+<nav class="分类路径条" aria-label="当前位置">
+  {% if 路径 %}
+    <a class="路径项" href="{% url '后台分类' %}">
+      <span class="路径图标">🏠</span>全部
+    </a>
+    {% for 层 in 路径 %}
+    <span class="路径斜">/</span>
+    {% if forloop.last %}
+    <span class="路径项 当前">{{ 层.名字 }}</span>
+    {% else %}
+    <a class="路径项" href="{% url '后台分类' %}?在={{ 层.pk }}">{{ 层.名字 }}</a>
+    {% endif %}
+    {% endfor %}
+  {% else %}
+    <span class="路径项 当前"><span class="路径图标">🏠</span>全部（顶层）</span>
+  {% endif %}
+
+  <span class="路径说明">
+    {% if 当前 %}
+    这一层有 {{ 本层|length }} 个子分类，这一层自己挂着 {{ 本层文章 }} 篇文章
+    {% else %}
+    顶层的 {{ 本层|length }} 个分类
+    {% endif %}
+  </span>
+</nav>
+
+<!-- ============================ 这一层有什么 ============================ -->
+<div class="白卡 分类浏览卡">
+  {% if 本层 %}
+  <div class="分类格子">
+    {% for 一 in 本层 %}
+    <div class="分类块">
+      <a class="分类块身" href="{% url '后台分类' %}?在={{ 一.pk }}">
+        <span class="文件夹图{% if 一.子数 %} 有子{% endif %}">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          </svg>
+        </span>
+        <span class="分类块文">
+          <b>{{ 一.名字 }}</b>
+          <i>
+            {% if 一.子数 %}{{ 一.子数 }} 个子分类 · {% endif %}
+            {{ 一.总文章 }} 篇{% if 一.子数 %}（含下级）{% endif %}
+          </i>
+          {% if 一.描述 %}<em>{{ 一.描述 }}</em>{% endif %}
+        </span>
+      </a>
+
+      <div class="分类块钮">
+        <button class="行钮" type="button"
+                data-编号="{{ 一.pk }}" data-名字="{{ 一.名字 }}"
+                data-描述="{{ 一.描述 }}" data-排序="{{ 一.排序 }}"
+                data-类型="改名">改名</button>
+        <button class="行钮" type="button"
+                data-编号="{{ 一.pk }}" data-名字="{{ 一.名字 }}"
+                data-类型="移动">移动到</button>
+        <form method="post" style="display:inline"
+              onsubmit="return confirm('删掉「{{ 一.名字|escapejs }}」？{% if 一.子数 %}它下面 {{ 一.子数 }} 个子分类会一起删掉。{% endif %}{% if 一.总文章 %}这 {{ 一.总文章 }} 篇文章不会删，只是变成没分类。{% endif %}')">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="删除">
+          <input type="hidden" name="编号" value="{{ 一.pk }}">
+          <input type="hidden" name="在" value="{{ 当前.pk|default:'' }}">
+          <button class="行钮 险" type="submit">删</button>
+        </form>
+        <a class="行钮" href="{{ 一.网址 }}" target="_blank" title="去前台看看">↗</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="空行">
+    {% if 当前 %}「{{ 当前.名字 }}」下面还没有子分类{% else %}还没有任何分类{% endif %}，
+    用下面的框建一个。
+  </div>
+  {% endif %}
+</div>
+
+<!-- ============================ 新建 ============================ -->
+<div class="白卡 新建分类卡">
+  <h3 class="白卡题">
+    {% if 当前 %}
+    在「{{ 当前.名字 }}」里面新建
+    {% else %}
+    新建一个顶级分类
+    {% endif %}
+  </h3>
+  <form method="post" class="新建分类格">
+    {% csrf_token %}
+    <input type="hidden" name="动作" value="新建">
+    <input type="hidden" name="上级" value="{{ 当前.pk|default:'' }}">
+    <input type="hidden" name="在" value="{{ 当前.pk|default:'' }}">
+    <div class="表单行" style="margin:0">
+      <input class="输入" type="text" name="名字" required
+             placeholder="{% if 当前 %}比如：基础词{% else %}比如：考研英语学习{% endif %}" autofocus>
+    </div>
+    <div class="表单行" style="margin:0">
+      <input class="输入" type="text" name="描述" placeholder="一句话说明（可空）">
+    </div>
+    <div class="表单行" style="margin:0;max-width:110px">
+      <input class="输入" type="number" name="排序" value="0" title="数字小的排前面">
+    </div>
+    <button class="按钮 主" type="submit">＋ 新建</button>
+  </form>
+  <p class="说明" style="margin:8px 0 0">
+    {% if 当前 %}
+    建出来的会挂在「{{ 当前.名字 }}」下面，成为它的子分类。
+    {% else %}
+    建出来的是顶级分类。想再往下分，就点进它，在里面继续建。
+    {% endif %}
+    网址别名自动用名字，重名时会提示你换一个。
+  </p>
+</div>
+
+<!-- ============================ 改名 / 移动（弹窗） ============================ -->
+<div class="分类弹层" id="分类弹层" hidden>
+  <div class="弹层罩"></div>
+
+  <div class="弹层卡" id="改名卡" hidden>
+    <h4>改名</h4>
     <form method="post">
       {% csrf_token %}
-      <input type="hidden" name="动作" value="新增">
+      <input type="hidden" name="动作" value="改名">
+      <input type="hidden" name="编号" id="改名-编号">
+      <input type="hidden" name="在" value="{{ 当前.pk|default:'' }}">
       <div class="表单行">
         <label class="表单标">名字</label>
-        <input class="输入" type="text" name="名字" required placeholder="比如：考研单词">
+        <input class="输入" type="text" name="名字" id="改名-名字" required>
       </div>
       <div class="表单行">
-        <label class="表单标">挂在哪个分类下面（可不选）</label>
-        <select class="下拉" name="上级">
-          <option value="">（顶级分类）</option>
-          {% for 一 in 全部 %}
-          <option value="{{ 一.pk }}">{{ 一.路径 }}</option>
-          {% endfor %}
-        </select>
-        <p class="说明">选一个上级就成了二级分类。比如「考研单词」挂在「考研英语学习」下面。</p>
-      </div>
-      <div class="表单行">
-        <label class="表单标">网址别名</label>
-        <input class="输入" type="text" name="别名" placeholder="留空用名字">
-        <p class="说明">网址里那一截，全站不能重名（父子之间也不能）。</p>
-      </div>
-      <div class="表单行">
-        <label class="表单标">描述（可选）</label>
-        <input class="输入" type="text" name="描述" placeholder="一句话说明">
+        <label class="表单标">描述</label>
+        <input class="输入" type="text" name="描述" id="改名-描述" placeholder="一句话说明（可空）">
       </div>
       <div class="表单行">
         <label class="表单标">排序</label>
-        <input class="输入" type="number" name="排序" value="0">
-        <p class="说明">数字小的排前面（只影响同级之间）</p>
+        <input class="输入" type="number" name="排序" id="改名-排序">
+        <p class="说明">数字小的排前面</p>
       </div>
-      <button class="按钮 主" type="submit" style="width:100%">添加分类</button>
+      <div class="弹层钮">
+        <button class="按钮 次" type="button" data-关>取消</button>
+        <button class="按钮 主" type="submit">保存</button>
+      </div>
     </form>
   </div>
 
-  <div class="白卡">
-    <h3 class="白卡题">
-      已有分类
-      <span style="font-size:12.5px;font-weight:500;color:#93a9b8">共 {{ 全部|length }} 个</span>
-    </h3>
-    {% if 分类们 %}
-    <table class="表格">
-      <thead>
-        <tr>
-          <th>名字</th>
-          <th style="width:80px">文章</th>
-          <th style="width:190px">上级分类</th>
-          <th style="width:50px">排序</th>
-          <th style="width:48px"></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for 一 in 分类们 %}
-        <tr>
-          {% comment %}
-          按层级缩进：二级分类前面加「└」和左内边距，
-          一眼能看出谁是谁的子级（排序字段只管同级顺序，不会自动缩进）。
-          {% endcomment %}
-          <td>
-            <div style="padding-left:{{ 一.显示层 }}8px">
-              {% if 一.显示层 %}<span style="color:#b9c8d4">└─ </span>{% endif %}
-              <a href="{{ 一.网址 }}" target="_blank" style="color:#1f86c7">{{ 一.名字 }}</a>
-              {% if 一.描述 %}<div style="font-size:12px;color:#93a9b8">{{ 一.描述 }}</div>{% endif %}
-            </div>
-          </td>
-          <td style="font-size:13px">{{ 一.已发 }} / {{ 一.数 }}</td>
-          <td>
-            <form method="post" class="行表单">
-              {% csrf_token %}
-              <input type="hidden" name="动作" value="改上级">
-              <input type="hidden" name="编号" value="{{ 一.pk }}">
-              <select name="上级" class="下拉" style="height:30px;font-size:12.5px;padding:0 8px"
-                      onchange="this.form.submit()">
-                <option value="">（顶级）</option>
-                {% for 二 in 全部 %}{% if 二.pk != 一.pk %}
-                <option value="{{ 二.pk }}"{% if 一.上级_id == 二.pk %} selected{% endif %}>{{ 二.路径 }}</option>
-                {% endif %}{% endfor %}
-              </select>
-            </form>
-          </td>
-          <td style="font-size:13px;color:#93a9b8">{{ 一.排序 }}</td>
-          <td style="text-align:right">
-            <form method="post" onsubmit="return confirm('删掉分类「{{ 一.名字|escapejs }}」？它下面的子分类会一起删掉。里面的文章不会删，只是变成没分类。')">
-              {% csrf_token %}
-              <input type="hidden" name="动作" value="删除">
-              <input type="hidden" name="编号" value="{{ 一.pk }}">
-              <button class="小签钮" type="submit"
-                      style="padding:3px 10px;font-size:12px;border-color:#f8ccd3;color:#d3405c">删</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <div class="空行">还没有分类，左边建一个</div>
-    {% endif %}
+  <div class="弹层卡" id="移动卡" hidden>
+    <h4>把「<span id="移动-谁"></span>」移到</h4>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="动作" value="移动">
+      <input type="hidden" name="编号" id="移动-编号">
+      <input type="hidden" name="在" value="{{ 当前.pk|default:'' }}">
+      <div class="表单行">
+        <select class="下拉" name="上级" id="移动-上级">
+          <option value="">（移到顶层）</option>
+          {% for 一 in 可移去 %}
+          <option value="{{ 一.pk }}">{{ 一.路径 }}</option>
+          {% endfor %}
+        </select>
+        <p class="说明">只能移到不会打转的地方（自己和自己下面那几个不会出现在这里）。</p>
+      </div>
+      <div class="弹层钮">
+        <button class="按钮 次" type="button" data-关>取消</button>
+        <button class="按钮 主" type="submit">移动</button>
+      </div>
+    </form>
   </div>
 </div>
+{% endblock %}
+
+{% block 脚本 %}
+<script>
+// 改名 / 移动用弹窗，省得整页跳走。
+// 数据从按钮的 data-* 上读，不拼字符串，名字里有引号也不会坏。
+(function () {
+  "use strict";
+
+  var 弹层 = document.getElementById("分类弹层");
+  var 改名卡 = document.getElementById("改名卡");
+  var 移动卡 = document.getElementById("移动卡");
+  if (!弹层) return;
+
+  function 关() {
+    弹层.hidden = true;
+    改名卡.hidden = true;
+    移动卡.hidden = true;
+  }
+
+  function 开(卡) {
+    弹层.hidden = false;
+    卡.hidden = false;
+    var 第一 = 卡.querySelector("input[name=名字], select");
+    if (第一) 第一.focus();
+  }
+
+  document.querySelectorAll("[data-类型]").forEach(function (钮) {
+    钮.addEventListener("click", function () {
+      var 类型 = 钮.dataset.类型;
+      if (类型 === "改名") {
+        document.getElementById("改名-编号").value = 钮.dataset.编号;
+        document.getElementById("改名-名字").value = 钮.dataset.名字;
+        document.getElementById("改名-描述").value = 钮.dataset.描述 || "";
+        document.getElementById("改名-排序").value = 钮.dataset.排序 || 0;
+        开(改名卡);
+      } else {
+        document.getElementById("移动-编号").value = 钮.dataset.编号;
+        document.getElementById("移动-谁").textContent = 钮.dataset.名字;
+        开(移动卡);
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-关]").forEach(function (钮) {
+    钮.addEventListener("click", 关);
+  });
+  document.querySelector(".弹层罩").addEventListener("click", 关);
+  document.addEventListener("keydown", function (事) {
+    if (事.key === "Escape") 关();
+  });
+})();
+</script>
 {% endblock %}

@@ -33,8 +33,12 @@
     <div class="侧卡">
       <h4 class="侧卡题">发布</h4>
 
+      {% comment %}
+      「立即发布」关掉 = 存成草稿。草稿只有站长能看见，前台不显示、搜索不到，
+      在「内容管理」页可以单独筛出草稿。
+      {% endcomment %}
       <div class="开关行">
-        <span>立即发布</span>
+        <span>立即发布 <i class="开关注">关掉就是草稿</i></span>
         <button class="开关" type="button" id="开关-发布"
                 aria-checked="{% if 文章.已发布 or not 文章 %}true{% else %}false{% endif %}"></button>
         <input type="hidden" name="已发布" id="藏-发布"
@@ -56,16 +60,27 @@
     </div>
 
     <div class="侧卡">
-      <h4 class="侧卡题">分类</h4>
-      {% for 一 in 分类们 %}
-      <label class="分类勾">
-        <input type="radio" name="分类" value="{{ 一.pk }}"
-               {% if 文章.分类_id == 一.pk %}checked{% endif %}>
-        <span>{{ 一.名字 }}</span>
-      </label>
-      {% empty %}
-      <p class="说明">还没有分类，<a href="{% url '后台分类' %}" style="color:#1f86c7">去建一个</a></p>
-      {% endfor %}
+      <h4 class="侧卡题">
+        分类
+        <a href="{% url '后台分类' %}" style="font-size:12px;font-weight:500;color:#1f86c7">管理</a>
+      </h4>
+      {% comment %}
+      分类按层级缩进显示：二级前面加「└」和缩进，和分类管理页一个逻辑。
+      全平铺的话「考研单词」看不出属于哪一科（用户提过这个问题）。
+      {% endcomment %}
+      <div class="分类树">
+        {% for 一 in 分类们 %}
+        <label class="分类勾 分类勾层" style="--层:{{ 一.层 }}">
+          {% if 一.层 %}<span class="分类勾枝">└</span>{% endif %}
+          <input type="radio" name="分类" value="{{ 一.pk }}"
+                 {% if 文章.分类_id == 一.pk %}checked{% endif %}>
+          <span class="分类勾名">{{ 一.名字 }}</span>
+          {% if 一.层 %}<span class="分类勾小">{{ 一.全名 }}</span>{% endif %}
+        </label>
+        {% empty %}
+        <p class="说明">还没有分类，<a href="{% url '后台分类' %}" style="color:#1f86c7">去建一个</a></p>
+        {% endfor %}
+      </div>
     </div>
 
     <div class="侧卡">

@@ -2,6 +2,11 @@
 {% block 标题 %}内容管理{% endblock %}
 
 {% block 主区 %}
+{% comment %}
+内容管理：左边一列分类树，右边文章表。
+文章一多就必须能按分类收窄 —— 之前只有「全部/已发布/草稿/置顶」，
+十几篇就得靠翻页硬找。
+{% endcomment %}
 <div class="区块">
   <span class="区块圆">
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -11,74 +16,152 @@
   内容管理
 </div>
 
-<div class="工具条">
-  <a class="小签钮{% if not 状态 %} 选中{% endif %}" href="{% url '后台文章' %}">全部</a>
-  <a class="小签钮{% if 状态 == '已发布' %} 选中{% endif %}" href="{% url '后台文章' %}?状态=已发布">已发布</a>
-  <a class="小签钮{% if 状态 == '草稿' %} 选中{% endif %}" href="{% url '后台文章' %}?状态=草稿">草稿</a>
-  <a class="小签钮{% if 状态 == '置顶' %} 选中{% endif %}" href="{% url '后台文章' %}?状态=置顶">置顶</a>
+<div class="内容布局">
 
-  <a class="按钮 主" href="{% url '写文章' %}" style="margin-left:auto">＋ 写新文章</a>
-</div>
+  <!-- ============================ 左：分类树 ============================ -->
+  <aside class="分类侧栏">
+    <div class="分类侧栏头">
+      <span>按分类看</span>
+      <a href="{% url '后台分类' %}" title="管理分类">⚙</a>
+    </div>
 
-<div class="白卡">
-  {% if 页.object_list %}
-  <table class="表格">
-    <thead>
-      <tr>
-        <th style="width:86px">日期</th>
-        <th>标题</th>
-        <th style="width:88px">分类</th>
-        <th style="width:76px">状态</th>
-        <th style="width:150px"></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for 一 in 页.object_list %}
-      <tr>
-        <td class="日期列">{{ 一.创建时间|date:"m.d" }}</td>
-        <td class="题列">
-          <a href="{% url '写文章改' 一.pk %}">{{ 一.标题 }}</a>
-          {% if 一.置顶 %}<span style="color:#1f86c7;font-size:11px">置顶</span>{% endif %}
-        </td>
-        <td style="font-size:12.5px;color:#93a9b8">{{ 一.分类.名字|default:"—" }}</td>
-        <td>
-          <button class="小签钮 切换发布" data-编号="{{ 一.pk }}"
-                  style="padding:3px 10px;font-size:12px{% if 一.已发布 %};background:#eafaf3;border-color:#c6efdd;color:#1a7f5a{% endif %}">
-            {% if 一.已发布 %}已发布{% else %}草稿{% endif %}
-          </button>
-        </td>
-        <td style="text-align:right">
-          <a class="小签钮" href="{% url '写文章改' 一.pk %}" style="padding:3px 10px;font-size:12px">编辑</a>
-          <a class="小签钮" href="{{ 一.网址 }}" target="_blank" style="padding:3px 10px;font-size:12px">查看</a>
-          <form method="post" action="{% url '删除文章' 一.pk %}" style="display:inline"
-                onsubmit="return confirm('确定删掉《{{ 一.标题|escapejs }}》？删了找不回来。')">
-            {% csrf_token %}
-            <button class="小签钮" type="submit"
-                    style="padding:3px 10px;font-size:12px;border-color:#f8ccd3;color:#d3405c">删</button>
-          </form>
-        </td>
-      </tr>
+    <a class="分类筛项{% if not 当前分类 %} 选中{% endif %}" href="{% url '后台文章' %}{{ 筛选串 }}">
+      <span class="分类筛名">全部文章</span>
+      <span class="分类筛数">{{ 全部数 }}</span>
+    </a>
+
+    <div class="分类筛树">
+      {% for 类 in 分类树 %}
+      <a class="分类筛项 层{{ 类.层 }}{% if 当前分类 and 当前分类.pk == 类.pk %} 选中{% endif %}"
+         href="{% url '后台文章' %}?类={{ 类.pk }}{% if 状态 %}&状态={{ 状态 }}{% endif %}{% if 关键词 %}&找={{ 关键词|urlencode }}{% endif %}">
+        {% if 类.层 %}<span class="筛树枝">└</span>{% endif %}
+        <span class="分类筛名">{{ 类.名字 }}</span>
+        <span class="分类筛数">{{ 类.含下级数 }}</span>
+      </a>
+      {% empty %}
+      <p class="分类侧空">还没有分类</p>
       {% endfor %}
-    </tbody>
-  </table>
+    </div>
 
-  {% if 页.paginator.num_pages > 1 %}
-  <nav class="页码条">
-    {% if 页.has_previous %}
-    <a href="?页={{ 页.previous_page_number }}{% if 状态 %}&状态={{ 状态 }}{% endif %}">上一页</a>
-    {% else %}<span class="禁用">上一页</span>{% endif %}
-    <span class="当前">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
-    {% if 页.has_next %}
-    <a href="?页={{ 页.next_page_number }}{% if 状态 %}&状态={{ 状态 }}{% endif %}">下一页</a>
-    {% else %}<span class="禁用">下一页</span>{% endif %}
-  </nav>
-  {% endif %}
+    {% if 标签们 %}
+    <div class="分类侧栏头" style="margin-top:14px">按标签看</div>
+    <div class="标签筛们">
+      {% for 签 in 标签们 %}
+      <a class="标签筛{% if 当前标签 and 当前标签.pk == 签.pk %} 选中{% endif %}"
+         href="{% url '后台文章' %}?签={{ 签.pk }}{% if 状态 %}&状态={{ 状态 }}{% endif %}">#{{ 签.名字 }}<i>{{ 签.数 }}</i></a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </aside>
 
-  {% else %}
-  <div class="空行">
-    {% if 关键词 %}没找到「{{ 关键词 }}」{% else %}还没有文章{% endif %}，
-    <a href="{% url '写文章' %}" style="color:#1f86c7">去写一篇</a>
+  <!-- ============================ 右：文章表 ============================ -->
+  <div class="内容主栏">
+
+    <form class="工具条 内容工具条" method="get" action="{% url '后台文章' %}">
+      {% if 当前分类 %}<input type="hidden" name="类" value="{{ 当前分类.pk }}">{% endif %}
+      {% if 当前标签 %}<input type="hidden" name="签" value="{{ 当前标签.pk }}">{% endif %}
+
+      <a class="小签钮{% if not 状态 %} 选中{% endif %}"
+         href="{% url '后台文章' %}{{ 筛选串 }}">全部</a>
+      <a class="小签钮{% if 状态 == '已发布' %} 选中{% endif %}"
+         href="{% url '后台文章' %}{{ 筛选串 }}{% if 筛选串 %}&{% else %}?{% endif %}状态=已发布">已发布</a>
+      <a class="小签钮{% if 状态 == '草稿' %} 选中{% endif %}"
+         href="{% url '后台文章' %}{{ 筛选串 }}{% if 筛选串 %}&{% else %}?{% endif %}状态=草稿">草稿</a>
+      <a class="小签钮{% if 状态 == '置顶' %} 选中{% endif %}"
+         href="{% url '后台文章' %}{{ 筛选串 }}{% if 筛选串 %}&{% else %}?{% endif %}状态=置顶">置顶</a>
+
+      <span class="工具隔"></span>
+
+      <div class="搜索" style="flex:0 1 220px;height:34px">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input type="search" name="找" value="{{ 关键词 }}" placeholder="搜标题或正文…">
+      </div>
+      <button class="按钮 次" type="submit" style="height:34px;padding:0 14px;font-size:13px">搜</button>
+
+      <a class="按钮 主" href="{% url '写文章' %}" style="margin-left:auto">＋ 写新文章</a>
+    </form>
+
+    {% if 在筛选 %}
+    <div class="筛选提示条">
+      <span>
+        {% if 当前分类 %}分类「<b>{{ 当前分类.路径 }}</b>」{% if 含下级 %}（含下级）{% endif %}{% endif %}
+        {% if 当前标签 %}标签「<b>#{{ 当前标签.名字 }}</b>」{% endif %}
+        {% if 状态 %}状态「<b>{{ 状态 }}</b>」{% endif %}
+        {% if 关键词 %}关键词「<b>{{ 关键词 }}</b>」{% endif %}
+        · 共 <b>{{ 页.paginator.count }}</b> 篇
+      </span>
+      <a href="{% url '后台文章' %}">✕ 取消筛选</a>
+    </div>
+    {% endif %}
+
+    <div class="白卡">
+      {% if 页.object_list %}
+      <table class="表格">
+        <thead>
+          <tr>
+            <th style="width:70px">日期</th>
+            <th>标题</th>
+            <th style="width:110px">分类</th>
+            <th style="width:76px">状态</th>
+            <th style="width:150px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for 一 in 页.object_list %}
+          <tr>
+            <td class="日期列">{{ 一.创建时间|date:"m.d" }}</td>
+            <td class="题列">
+              <a href="{% url '写文章改' 一.pk %}">{{ 一.标题 }}</a>
+              {% if 一.置顶 %}<span style="color:#1f86c7;font-size:11px">置顶</span>{% endif %}
+            </td>
+            <td style="font-size:12.5px;color:#93a9b8">
+              {% if 一.分类 %}{{ 一.分类.路径 }}{% else %}—{% endif %}
+            </td>
+            <td>
+              <button class="小签钮 切换发布" data-编号="{{ 一.pk }}"
+                      style="padding:3px 10px;font-size:12px{% if 一.已发布 %};background:#eafaf3;border-color:#c6efdd;color:#1a7f5a{% endif %}">
+                {% if 一.已发布 %}已发布{% else %}草稿{% endif %}
+              </button>
+            </td>
+            <td style="text-align:right">
+              <a class="小签钮" href="{% url '写文章改' 一.pk %}" style="padding:3px 10px;font-size:12px">编辑</a>
+              <a class="小签钮" href="{{ 一.网址 }}" target="_blank" style="padding:3px 10px;font-size:12px">查看</a>
+              <form method="post" action="{% url '删除文章' 一.pk %}" style="display:inline"
+                    onsubmit="return confirm('确定删掉《{{ 一.标题|escapejs }}》？删了找不回来。')">
+                {% csrf_token %}
+                <button class="小签钮" type="submit"
+                        style="padding:3px 10px;font-size:12px;border-color:#f8ccd3;color:#d3405c">删</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if 页.paginator.num_pages > 1 %}
+      <nav class="页码条">
+        {% if 页.has_previous %}
+        <a href="{% if 筛选串 %}{{ 筛选串 }}&{% else %}?{% endif %}页={{ 页.previous_page_number }}">上一页</a>
+        {% else %}<span class="禁用">上一页</span>{% endif %}
+        <span class="当前">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
+        {% if 页.has_next %}
+        <a href="{% if 筛选串 %}{{ 筛选串 }}&{% else %}?{% endif %}页={{ 页.next_page_number }}">下一页</a>
+        {% else %}<span class="禁用">下一页</span>{% endif %}
+      </nav>
+      {% endif %}
+
+      {% else %}
+      <div class="空行">
+        {% if 关键词 %}没找到「{{ 关键词 }}」
+        {% elif 当前分类 %}「{{ 当前分类.路径 }}」下还没有文章
+        {% elif 当前标签 %}这个标签下还没有文章
+        {% else %}还没有文章{% endif %}，
+        <a href="{% url '写文章' %}" style="color:#1f86c7">去写一篇</a>
+      </div>
+      {% endif %}
+    </div>
   </div>
-  {% endif %}
 </div>
 {% endblock %}
