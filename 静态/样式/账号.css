@@ -180,7 +180,79 @@
 
 .赞说明 a { color: var(--帐红); border-bottom: 1px solid currentColor; }
 
-/* ============================================================ 侧栏底部：次要链接淡一点 */
+/* ============================================================ 签到 */
+.帐签到 { transform: rotate(-.8deg); }
+
+.签到大字 {
+  margin: 0 0 4px;
+  font-family: var(--帐楷);
+  font-size: 16px;
+  color: var(--帐墨浅);
+}
+
+.签到大字 b {
+  font-family: var(--帐衬线);
+  font-size: 2.2em;
+  color: var(--帐红);
+  padding-right: 4px;
+  line-height: 1;
+}
+
+.签到说明 {
+  margin: 0 0 14px;
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--帐墨淡);
+}
+
+.签到钮 {
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+  font-family: var(--帐楷);
+  font-size: 16px;
+  letter-spacing: .2em;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #ffc2cf, var(--帐红));
+  box-shadow: 0 8px 16px -8px rgba(207, 79, 57, .9);
+}
+
+.签到钮:hover { filter: brightness(1.05); }
+
+/* 今天签过了：变灰、不可点，别让人以为出了 bug */
+.签到钮.已签,
+.签到钮:disabled {
+  background: var(--帐纸深);
+  color: var(--帐墨淡);
+  box-shadow: none;
+  cursor: default;
+  transform: none;
+}
+
+/* 最近 30 天的小格子 */
+.签到格子 {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin: 16px 0 6px;
+}
+
+.签到格子 .帐格 {
+  height: 16px;
+  border-radius: 3px;
+}
+
+/* 用帐格.档4 的深色表示已签；今天描一圈红边 */
+.签到格子 .帐格.是今天 { box-shadow: 0 0 0 2px var(--帐红); }
+
+.签到脚 {
+  margin: 0;
+  font-family: var(--帐楷);
+  font-size: 12px;
+  color: var(--帐墨淡);
+  text-align: right;
+}
 .侧栏小字.淡 { opacity: .62; }
 .侧栏小字.淡:hover { opacity: 1; }
 

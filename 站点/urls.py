@@ -30,6 +30,7 @@ urlpatterns = [
     path("登录/", 账号.登录页, name="登录"),
     path("注册/", 账号.注册, name="注册"),
     path("我的/", 账号.我的账户, name="我的账户"),
+    path("我的/签到/", 账号.签到按钮, name="签到"),
     path("退出/", 账号.退出登录, name="退出"),
     # 自己做的写作后台（和前台同风格），入口 /写/
     path("写/登录/", 后台.后台登录, name="后台登录"),
@@ -81,7 +82,71 @@ urlpatterns += [
     ),
 ]
 
-# 上传的图片：自己发，不依赖 nginx 配置
+# 上传的图片和附件：自己发，不依赖 nginx 配置
+#
+# 为什么附件要单独判断：
+#   上传目录里有两类东西，性质不同 ——
+#     · 封面 / 文内图 / 配图 / 二次元 / 头像 / 旧站图：文章正文要引用，必须公开
+#     · 附件：既可能是「想分享给大家的文件」（壁纸、工具、文档），
+#             也可能是「自己的存档」（笔记、备份）。原来一律放行，
+#             等于私有文件猜到地址就能下（实测未登录能拿走）。
+#   现在每个附件单独设门槛（公开 / 登录 / 签到满 N 天 / 仅自己），
+#   没设过的老文件按「公开」处理，不会因为加了这套东西突然挂掉。
+附件目录 = "附件"
+
+
+def _是附件(路径):
+    第一段 = 路径.replace("\\", "/").split("/")[0]
+    return 第一段 == 附件目录
+
+
+def 上传视图(请求, path):
+    if not _是附件(path):
+        return serve(请求, path, document_root=settings.MEDIA_ROOT)
+
+    from django.http import HttpResponse
+
+    from 文章.models import 附件权限, 签到天数
+
+    规矩 = 附件权限.objects.filter(路径=path).first()
+    if 规矩 is None:
+        # 没登记过：当公开。这样老附件不会因为升级而全部 404。
+        return serve(请求, path, document_root=settings.MEDIA_ROOT)
+
+    能, 原因 = 规矩.能下吗(请求.user, 签到天数(请求.user))
+    if 能:
+        return serve(请求, path, document_root=settings.MEDIA_ROOT)
+
+    # 不能下：给一个说明页，而不是冷冰冰的 404 ——
+    # 对方是真人（想拿文件的人），告诉他差什么、怎么补，比拒绝更有用。
+    前缀 = settings.FORCE_SCRIPT_NAME or ""
+    文件名 = path.split("/")[-1]
+    页 = [
+        "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>",
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>",
+        "<title>%s · 需要权限</title>" % 文件名,
+        "<style>body{margin:0;min-height:100vh;display:grid;place-items:center;"
+        "background:#f6f0e3;color:#2f2a25;font-family:'KaiTi','Microsoft YaHei',serif}",
+        ".卡{max-width:520px;padding:38px 34px;background:#fffdf7;border-radius:4px;"
+        "box-shadow:0 12px 28px -14px rgba(70,50,20,.5);text-align:center}",
+        "h1{font-size:22px;margin:0 0 10px}p{margin:0 0 18px;line-height:1.9;color:#6c6257}",
+        "a{color:#cf4f39;border-bottom:1px solid currentColor;text-decoration:none;margin:0 8px}",
+        ".名{font-family:Georgia,serif;font-style:italic;color:#a2977f;word-break:break-all}</style>",
+        "</head><body><div class='卡'>",
+        "<h1>这个文件要权限</h1>",
+        "<p class='名'>%s</p>" % 文件名,
+        "<p>%s</p>" % 原因,
+        "<p>",
+    ]
+    if not 请求.user.is_authenticated:
+        页.append("<a href='%s/登录/?下一步=%s'>去登录</a>" % (前缀, 请求.path))
+        页.append("<a href='%s/注册/'>注册一个</a>" % 前缀)
+    else:
+        页.append("<a href='%s/我的/'>去我的账户签到</a>" % 前缀)
+    页.append("</p></div></body></html>")
+    return HttpResponse("".join(页), status=403)
+
+
 urlpatterns += [
-    re_path(r"^上传/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+    re_path(r"^上传/(?P<path>.*)$", 上传视图, name="上传文件"),
 ]

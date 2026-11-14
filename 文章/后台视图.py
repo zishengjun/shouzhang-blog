@@ -606,24 +606,68 @@ def 上传文件(请求):
 
 @要登录
 def 附件管理(请求):
-    """列出 上传/ 下的东西，方便知道有什么、删掉不要的。"""
+    """列出 上传/ 下的东西：看有什么、设权限、删掉不要的。
+
+    权限只对「附件」目录有效 —— 封面 / 文内图这些是文章正文要引用的，
+    必须公开，给它们设门槛会把文章搞出破图。
+    """
+    from .models import 附件权限
+
     if 请求.method == "POST":
+        动作 = 请求.POST.get("动作") or ""
+
+        if 动作 == "设权限":
+            相对 = (请求.POST.get("路径") or "").strip().replace("\\", "/")
+            if not 相对.startswith("附件/"):
+                messages.error(请求, "只有 上传/附件/ 下的文件需要设权限。")
+                return redirect("附件管理")
+            全路径 = os.path.abspath(os.path.join(settings.MEDIA_ROOT, 相对))
+            if not os.path.isfile(全路径):
+                messages.error(请求, "这个文件不存在。")
+                return redirect("附件管理")
+
+            级别 = 请求.POST.get("级别") or "公开"
+            if 级别 not in dict(附件权限._meta.get_field("级别").choices):
+                messages.error(请求, "不认识的权限。")
+                return redirect("附件管理")
+            try:
+                天数 = max(1, int(请求.POST.get("需要签到天数") or 7))
+            except ValueError:
+                天数 = 7
+
+            规矩, _新建 = 附件权限.objects.update_or_create(
+                路径=相对,
+                defaults={
+                    "级别": 级别,
+                    "需要签到天数": 天数,
+                    "说明": (请求.POST.get("说明") or "").strip()[:200],
+                },
+            )
+            messages.success(请求, "「%s」现在：%s" % (os.path.basename(相对), 规矩.get_级别_display()))
+            return redirect("附件管理")
+
         相对 = (请求.POST.get("删") or "").strip()
         # 只允许删上传目录里的东西，别让 ../ 跑出去
         全路径 = os.path.abspath(os.path.join(settings.MEDIA_ROOT, 相对))
         根 = os.path.abspath(settings.MEDIA_ROOT)
         if 全路径.startswith(根 + os.sep) and os.path.isfile(全路径):
             os.remove(全路径)
+            # 顺手把它的权限记录删掉，别留孤儿
+            附件权限.objects.filter(路径=相对.replace(os.sep, "/")).delete()
             messages.success(请求, "删掉了 %s" % os.path.basename(全路径))
         else:
             messages.error(请求, "删不了：这个文件不在上传目录里")
         return redirect("附件管理")
+
+    规矩表 = {规.路径: 规 for 规 in 附件权限.objects.all()}
 
     文件们 = []
     for 当前, _子, 名字们 in os.walk(settings.MEDIA_ROOT):
         for 名 in 名字们:
             全 = os.path.join(当前, 名)
             相对 = os.path.relpath(全, settings.MEDIA_ROOT).replace(os.sep, "/")
+            是附件 = 相对.startswith("附件/")
+            规 = 规矩表.get(相对)
             文件们.append(
                 {
                     "路径": 相对,
@@ -631,15 +675,27 @@ def 附件管理(请求):
                     "大小": os.path.getsize(全),
                     "时间": timezone.datetime.fromtimestamp(os.path.getmtime(全)),
                     "是不是图": os.path.splitext(名)[1].lower() in 图片后缀,
+                    "是附件": 是附件,
+                    "级别": 规.级别 if 规 else "公开",
+                    "需要签到天数": 规.需要签到天数 if 规 else 7,
+                    "说明": 规.说明 if 规 else "",
+                    "没设过": 规 is None,
                 }
             )
     文件们.sort(key=lambda 项: 项["时间"], reverse=True)
 
     总大小 = sum(项["大小"] for 项 in 文件们)
+    附件数 = sum(1 for 项 in 文件们 if 项["是附件"])
     return render(
         请求,
         "后台附件.html",
-        {"文件们": 文件们, "总大小": 总大小, "后台栏目": "附件"},
+        {
+            "文件们": 文件们,
+            "总大小": 总大小,
+            "附件数": 附件数,
+            "级别们": 附件权限._meta.get_field("级别").choices,
+            "后台栏目": "附件",
+        },
     )
 
 

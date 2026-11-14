@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """博客的数据模型：文章、分类、标签、友链、站点设置。"""
+from datetime import date
+
 from django.contrib.auth.models import User
 from django.db import models
 from django.urls import reverse
@@ -211,6 +213,95 @@ class 点赞(models.Model):
 
     def __str__(self):
         return "%s 赞了《%s》" % (self.用户.username, self.文章.标题)
+
+
+# ================================================================ 附件权限 / 签到
+# 附件本来是「谁猜到地址谁就能下」。有些文件确实是要给人下的（壁纸、工具、文档），
+# 有些是自己的东西（笔记、备份、私人照片）。所以每个文件单独定一个门槛，
+# 而不是把整个目录锁死。
+附件公开级别 = [
+    ("公开", "谁都能下（公开分享）"),
+    ("登录", "登录后才能下"),
+    ("签到", "累计签到满 N 天才能下"),
+    ("仅自己", "只有站长能下"),
+]
+
+
+class 附件权限(models.Model):
+    """一个上传文件的门槛。没建记录的文件按「公开」处理（老文件不受影响）。
+
+    为什么按「路径」认而不是外键到某个上传记录：
+        附件是直接落盘的文件，本来没有数据库记录。用相对路径当主键，
+        既对得上磁盘，又不用为每个文件多存一份元数据。
+        代价是文件改名后要同步改这里 —— 但目前没有改名入口，先不做。
+    """
+
+    路径 = models.CharField(
+        "相对路径", max_length=300, unique=True,
+        help_text="相对 上传/ 的路径，例如 附件/工具.zip",
+    )
+    级别 = models.CharField("门槛", max_length=10, choices=附件公开级别, default="公开")
+    需要签到天数 = models.PositiveIntegerField(
+        "需要签到几天", default=7,
+        help_text="只有门槛选「签到」时才算。累计签到，断签不清零。",
+    )
+    说明 = models.CharField(
+        "免费说明", max_length=200, blank=True, default="",
+        help_text="显示在下载页上的一句话，比如：这是我自己写的工具，随便用。",
+    )
+    创建时间 = models.DateTimeField("时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "附件权限"
+        ordering = ["-创建时间"]
+
+    def __str__(self):
+        return "%s（%s）" % (self.路径, self.级别)
+
+    def 能下吗(self, 用户, 签到天数=0):
+        """这个用户能不能下。返回 (行不行, 为什么不行)。"""
+        if self.级别 == "公开":
+            return True, ""
+        if not 用户 or not 用户.is_authenticated:
+            return False, "这个文件要登录后才能下载。"
+        if 用户.is_staff:
+            return True, ""      # 站长不受限
+        if self.级别 == "登录":
+            return True, ""
+        if self.级别 == "仅自己":
+            return False, "这个文件只有站长能下。"
+        if 签到天数 >= self.需要签到天数:
+            return True, ""
+        还差 = self.需要签到天数 - 签到天数
+        return False, "还要再签到 %d 天才能下载（已签 %d 天）。" % (还差, 签到天数)
+
+
+class 签到(models.Model):
+    """一个人一天记一次。同一天重复签到只算一次（靠唯一约束）。
+
+    为什么不记「连续签到」：服务器重启、某天忘了点，连续天数就归零，
+    对下载门槛来说太苛刻也太容易出错。累计天数够用，而且好解释。
+    """
+
+    用户 = models.ForeignKey(User, verbose_name="账号", on_delete=models.CASCADE, related_name="签到集")
+    日期 = models.DateField("日期", default=date.today)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "签到"
+        ordering = ["-日期"]
+        constraints = [
+            models.UniqueConstraint(fields=["用户", "日期"], name="一人一天只签一次"),
+        ]
+
+    def __str__(self):
+        return "%s %s" % (self.用户.username, self.日期)
+
+
+def 签到天数(用户):
+    """这个人累计签到多少天。没登录就是 0。"""
+    if not 用户 or not 用户.is_authenticated:
+        return 0
+    return 签到.objects.filter(用户=用户).count()
 
 
 # ================================================================ 音乐台 / 放映室

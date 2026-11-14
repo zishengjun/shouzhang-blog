@@ -342,6 +342,21 @@ body.后台 {
 .侧卡 .按钮 { width: 100%; }
 .侧卡 .按钮 + .按钮 { margin-top: 8px; }
 
+/* ============================================================ 附件权限 */
+.权限表单 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.权限表单 .下拉 { border-radius: 999px; }
+
+.权限表单 input[type="number"] { border-radius: 999px; text-align: center; }
+
+.权限表单 .小签钮 { flex: 0 0 auto; white-space: nowrap; }
+
 /* ============================================================ 窄屏 */
 @media (max-width: 1180px) {
   .媒体编辑布局 { grid-template-columns: 1fr; }

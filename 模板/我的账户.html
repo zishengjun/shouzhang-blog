@@ -6,7 +6,7 @@
 
 {% block 头部 %}
 <link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=11">
-<link rel="stylesheet" href="{% static '样式/账号.css' %}?v=1">
+<link rel="stylesheet" href="{% static '样式/账号.css' %}?v=2">
 {% endblock %}
 
 {% block 主区 %}
@@ -107,6 +107,37 @@
 
     <!-- ========================================================== 右侧 -->
     <aside class="帐档案">
+
+      {% comment %}
+      签到：累计天数决定能不能下载「要签到」的附件。
+      不是连续签到 —— 服务器重启或忘了点都不追究，累计够天数就行。
+      {% endcomment %}
+      <section class="帐卡 帐签到" id="签到">
+        <span class="帐胶带 柠檬"></span>
+        <h2 class="帐卡题">签到 <small>check in</small></h2>
+
+        <p class="签到大字"><b>{{ 签到天数 }}</b> 天</p>
+        <p class="签到说明">
+          {% if 今天签了 %}今天已经签过了，明天再来。{% else %}每天来点一下，攒够天数就能下载有门槛的附件。{% endif %}
+        </p>
+
+        <form method="post" action="{% url '签到' %}">
+          {% csrf_token %}
+          <button class="室钮 签到钮{% if 今天签了 %} 已签{% endif %}" type="submit"
+                  {% if 今天签了 %}disabled{% endif %}>
+            {% if 今天签了 %}明天再来{% else %}签到{% endif %}
+          </button>
+        </form>
+
+        <div class="签到格子" aria-label="最近 30 天签到情况">
+          {% for 格 in 签到格 %}
+          <span class="帐格{% if 格.签了 %} 档4{% endif %}{% if 格.是今天 %} 是今天{% endif %}"
+                title="{{ 格.日期|date:'n月j日' }}{% if 格.签了 %} · 已签{% endif %}"></span>
+          {% endfor %}
+        </div>
+        <p class="签到脚">最近 30 天，深色是签过的</p>
+      </section>
+
       <section class="帐卡 帐借书卡">
         <h2 class="帐卡题">我的档案 <small>account</small></h2>
         <dl>

@@ -36,9 +36,10 @@
       <tr>
         <th style="width:70px">预览</th>
         <th>文件名</th>
-        <th style="width:96px">大小</th>
-        <th style="width:150px">时间</th>
-        <th style="width:210px"></th>
+        <th class="窄藏" style="width:96px">大小</th>
+        <th class="窄藏" style="width:140px">时间</th>
+        <th style="width:300px">下载权限</th>
+        <th style="width:130px"></th>
       </tr>
     </thead>
     <tbody>
@@ -52,9 +53,44 @@
           <span style="font-size:20px">📄</span>
           {% endif %}
         </td>
-        <td class="题列" style="word-break:break-all">{{ 一.路径 }}</td>
-        <td style="font-size:12.5px;color:#93a9b8">{{ 一.大小|filesizeformat }}</td>
-        <td style="font-size:12.5px;color:#93a9b8">{{ 一.时间|date:"Y-m-d H:i" }}</td>
+        <td class="题列" style="word-break:break-all">
+          {{ 一.路径 }}
+          {% if 一.说明 %}<div style="font-size:12px;color:#93a9b8">{{ 一.说明 }}</div>{% endif %}
+        </td>
+        <td class="窄藏" style="font-size:12.5px;color:#93a9b8">{{ 一.大小|filesizeformat }}</td>
+        <td class="窄藏" style="font-size:12.5px;color:#93a9b8">{{ 一.时间|date:"Y-m-d H:i" }}</td>
+
+        {% comment %}
+        下载权限：只有「附件」目录需要设。
+        封面 / 文内图是文章正文引用的，必须公开，给它们设门槛会让文章出破图。
+        {% endcomment %}
+        <td>
+          {% if 一.是附件 %}
+          <form method="post" class="权限表单">
+            {% csrf_token %}
+            <input type="hidden" name="动作" value="设权限">
+            <input type="hidden" name="路径" value="{{ 一.路径 }}">
+            <select name="级别" class="下拉 权限级别" style="height:30px;font-size:12.5px;padding:0 8px">
+              {% for 值, 名 in 级别们 %}
+              <option value="{{ 值 }}"{% if 一.级别 == 值 %} selected{% endif %}>{{ 名 }}</option>
+              {% endfor %}
+            </select>
+            {% comment %}天数是「签到」那一档专用的，其它档位用不上，脚本会藏起来{% endcomment %}
+            <input type="number" name="需要签到天数" value="{{ 一.需要签到天数 }}" min="1" max="365"
+                   class="输入 权限天数" style="width:58px;height:30px;padding:0 6px;font-size:12.5px"
+                   title="门槛选「签到」时用">
+            <input type="text" name="说明" value="{{ 一.说明 }}" placeholder="一句话说明（可空）"
+                   class="输入" style="height:30px;padding:0 8px;font-size:12.5px;min-width:0;flex:1">
+            <button class="小签钮" type="submit" style="padding:3px 10px;font-size:12px">保存</button>
+          </form>
+          {% if 一.没设过 %}
+          <div style="font-size:11.5px;color:#93a9b8;margin-top:3px">没设过 = 谁都能下</div>
+          {% endif %}
+          {% else %}
+          <span style="font-size:12px;color:#93a9b8">公开（文章要引用）</span>
+          {% endif %}
+        </td>
+
         <td style="text-align:right">
           <button class="小签钮 复制钮" type="button" data-地址="{{ 一.网址 }}" data-路径="{{ 一.路径 }}"
                   data-是图="{% if 一.是不是图 %}1{% else %}0{% endif %}"
@@ -87,6 +123,16 @@
 <script>
 (function () {
   "use strict";
+
+  // 只有「签到」这一档需要天数，其它档位把那个输入框藏起来，免得看不懂
+  document.querySelectorAll('.权限表单').forEach(function (表) {
+    var 级别 = 表.querySelector('.权限级别');
+    var 天数 = 表.querySelector('.权限天数');
+    if (!级别 || !天数) return;
+    function 更新() { 天数.style.display = 级别.value === '签到' ? '' : 'none'; }
+    级别.addEventListener('change', 更新);
+    更新();
+  });
 
   function 取CSRF() {
     var 枚 = document.cookie.split("; ");

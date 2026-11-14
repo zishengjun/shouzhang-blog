@@ -9,6 +9,7 @@
 任何一个注册用户都能清空你的博客。前台只需要「能互动」。
 """
 import re
+from datetime import date
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login as 登录, logout as 退出
@@ -17,6 +18,7 @@ from django.db import IntegrityError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import 点赞, 留言, 文章
@@ -168,6 +170,54 @@ def 退出登录(请求):
     return redirect("/")
 
 
+# ================================================================ 签到
+@require_POST
+def 签到按钮(请求):
+    """今天签一次。同一天再点就是「已签过」，不报错也不重复计。
+
+    为什么用 POST 而不是点链接：签到会写库，GET 会被浏览器预取、
+    被爬虫顺手点掉，还容易被 CSRF 拿去做。
+    """
+    if not 请求.user.is_authenticated:
+        return redirect(reverse("登录") + "?下一步=" + reverse("我的账户"))
+
+    from django.db import IntegrityError
+
+    from .models import 签到
+
+    今天 = date.today()
+    try:
+        签到.objects.create(用户=请求.user, 日期=今天)
+        messages.success(请求, "签到成功！累计 %d 天。" % 签到.objects.filter(用户=请求.user).count())
+    except IntegrityError:
+        messages.info(请求, "今天已经签过了，明天再来。")
+    return redirect(reverse("我的账户") + "#签到")
+
+
+def 签到窗口(用户, 天数=None):
+    """给模板用：最近 30 天的签到情况，画成格子。"""
+    from datetime import timedelta
+
+    from .models import 签到
+
+    今天 = date.today()
+    起 = 今天 - timedelta(days=29)
+    签过的 = set()
+    if 用户 and 用户.is_authenticated:
+        签过的 = set(
+            签到.objects.filter(用户=用户, 日期__gte=起, 日期__lte=今天)
+            .values_list("日期", flat=True)
+        )
+    return [
+        {
+            "日期": 起 + timedelta(days=序),
+            "签了": (起 + timedelta(days=序)) in 签过的,
+            "是今天": (起 + timedelta(days=序)) == 今天,
+        }
+        for 序 in range(30)
+    ]
+
+
 # ================================================================ 我的账户
 def 我的账户(请求):
     """访客登录后看到的地方：自己的留言、点过的赞、改密码。
@@ -204,6 +254,9 @@ def 我的账户(请求):
     我的点赞 = (
         点赞.objects.filter(用户=请求.user).select_related("文章", "文章__分类").order_by("-时间")
     )
+    from .models import 签到, 签到天数
+
+    今天 = date.today()
     数据 = {
         "我的留言": 我的留言,
         "我的点赞": 我的点赞,
@@ -211,6 +264,9 @@ def 我的账户(请求):
         "点赞数": 我的点赞.count(),
         "待审数": 我的留言.filter(已通过=False).count(),
         "标题": "我的账户",
+        "签到天数": 签到天数(请求.user),
+        "今天签了": 签到.objects.filter(用户=请求.user, 日期=今天).exists(),
+        "签到格": 签到窗口(请求.user),
     }
     return render(请求, "我的账户.html", _补通用(请求, dict(数据, 栏目="我的账户")))
 
