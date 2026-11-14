@@ -43,6 +43,7 @@ django.setup()
 from django.utils import timezone  # noqa: E402
 
 from 文章.models import 分类, 文章, 标签  # noqa: E402
+from 搬迁转换 import 转换  # noqa: E402
 
 旧站 = "http://117.72.40.61"
 用户代理 = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
@@ -648,7 +649,7 @@ def 搬迁(只看=False, 重来=False):
                 if 新:
                     图映射[地址] = 新
 
-            Markdown = 正文转MD(原正文, 图映射)
+            Markdown = 转换(原正文, 图映射)
 
             if 只看:
                 print("  ---- 转换结果（前 700 字）----")

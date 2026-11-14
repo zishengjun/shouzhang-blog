@@ -234,6 +234,7 @@ body {
 }
 
 .图标-用户 { background: #3d9be9; }
+.图标-房屋 { background: #5aa9f0; }
 .图标-主页 { background: #6bb8f0; }
 .图标-动态 { background: #f5b942; }
 .图标-emo  { background: #e2574c; }
@@ -244,6 +245,11 @@ body {
 .图标-用户::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z'/%3E%3C/svg%3E");
 }
+/* 首页：房子 */
+.图标-房屋::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 3 2 12h3v9h6v-6h2v6h6v-9h3z'/%3E%3C/svg%3E");
+}
+/* 我的主页：时钟 */
 .图标-主页::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M12 7v5l3.5 2.2' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
 }
@@ -269,28 +275,11 @@ body {
 .侧栏底 {
   margin-top: auto;
   padding: clamp(6px, 1.6vh, 20px) 24px clamp(6px, 1.4vh, 16px);
-  /* 侧栏是 overflow:hidden 的固定高度容器。分类一多，这块会被挤扁，
-     「写作后台」就和上面的导航叠在一起（踩过）。
-     下面两条保证它至少能完整显示，多出来的高度向导航要。 */
   flex: 0 0 auto;
-  min-height: 0;
 }
-
-/* 导航让出空间：分类多了以后，导航区自己滚，别把「关于」和底部挤掉。
-   注意 .侧栏 本身是 overflow:hidden（刻意不滚），所以必须在这里给出滚动能力。 */
-.导航 {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.导航::-webkit-scrollbar { width: 4px; }
-.导航::-webkit-scrollbar-thumb { background: rgba(150, 170, 190, .35); border-radius: 3px; }
-.导航::-webkit-scrollbar-track { background: transparent; }
 
 .侧栏小字 {
-  /* inline 元素在 flex 容器里会紧贴着后面的分类列表，看起来像文字叠在一起。
-     改成 block 并留出下方空隙。 */
+  /* inline 元素在 flex 容器里会紧贴着后面的内容，改成 block */
   display: block;
   width: fit-content;
   font-size: clamp(10px, 1.3vh, 12px);
@@ -302,37 +291,8 @@ body {
 
 .侧栏小字:hover { color: var(--主色); }
 
-.侧栏分类 {
-  margin-top: clamp(8px, 1.8vh, 16px);
-}
-
-.侧栏小标题 {
-  font-size: clamp(9.5px, 1.2vh, 11.5px);
-  letter-spacing: 1.2px;
-  color: var(--字很浅);
-  text-transform: uppercase;
-  margin-bottom: clamp(2px, .6vh, 6px);
-}
-
-.分类行 {
-  display: flex;
-  justify-content: space-between;
-  font-size: clamp(10.5px, 1.35vh, 12.5px);
-  color: var(--字浅);
-  padding: clamp(1px, .35vh, 3px) 0;
-  border-bottom: 1px solid transparent;
-}
-
-.分类行:hover {
-  color: var(--主色深);
-  border-bottom-color: var(--线);
-}
-
-.数目 { color: var(--字很浅); font-size: 12px; }
-
-/* 极矮的屏（< 620px 高）分类先藏起来，保证导航和底部署名不滚 */
+/* 极矮的屏（< 620px 高）：先把一句话缩掉，保证导航和底部署名不被截断 */
 @media (max-height: 620px) {
-  .侧栏分类 { display: none; }
   .一句话 { margin-top: clamp(6px, 1.2vh, 12px); font-size: clamp(10px, 1.3vh, 11.5px); }
 }
 
@@ -363,7 +323,7 @@ body {
   border-radius: 4px;
 }
 
-/* 首屏页：主区不滚 */
+/* 首屏页：主区不滚 —— 首页是一整张封面，滚了反而露出底下的空白 */
 body.首屏页 .主区 { overflow: hidden; }
 
 /* ---------------------------------------------------------- 窄屏：侧栏收窄 */

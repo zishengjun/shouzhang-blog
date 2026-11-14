@@ -4,10 +4,12 @@
 {% block 标题 %}{{ 站点名 }} · 欢迎来访{% endblock %}
 {% block 页面类型 %}首屏页{% endblock %}
 
-{# 首页侧栏不显示分类：原站截图里就是干净的 7 个导航 #}
-{% block 侧栏分类 %}{% endblock %}
-
 {% block 主区 %}
+{% comment %}
+首页 = 封面页：一张满屏大图 + 欢迎语 + 两个入口。
+不是文章列表 —— 文章在侧栏「我的主页」里。
+内容要改就改这一块，别往下面接列表（之前试过，用户要的是门面）。
+{% endcomment %}
 <section class="首屏">
   <div class="首屏图" style="background-image:url('{% static '图/背景.jpg' %}')"></div>
   <div class="首屏罩"></div>

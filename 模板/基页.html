@@ -57,18 +57,6 @@
 
       <div class="侧栏底">
         <a class="侧栏小字" href="{% url '后台首页' %}">写作后台</a>
-        {% block 侧栏分类 %}
-        {% if 侧栏分类 %}
-        <div class="侧栏分类">
-          <div class="侧栏小标题">分类</div>
-          {% for 一 in 侧栏分类 %}
-          <a class="分类行" href="{{ 一.网址 }}">
-            <span>{{ 一.名字 }}</span><span class="数目">{{ 一.数 }}</span>
-          </a>
-          {% endfor %}
-        </div>
-        {% endif %}
-        {% endblock %}
       </div>
     </aside>
 

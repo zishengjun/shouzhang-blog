@@ -1,61 +1,236 @@
 {% extends "基页.html" %}
+{% load static %}
+{% load 封面 %}
 
 {% block 标题 %}{% if 关键词 %}找「{{ 关键词 }}」· {% endif %}{{ 站点名 }}{% endblock %}
 
-{% block 主区 %}
-<section class="列表区">
-  <div class="区块头">
-    <h2>{% if 关键词 %}找「{{ 关键词 }}」的结果{% else %}所有文章{% endif %}</h2>
-    <form class="搜" method="get" action="{% url '文章列表' %}">
-      <input class="搜框" type="search" name="找" value="{{ 关键词 }}" placeholder="找点什么…">
-      <button class="搜钮" type="submit">搜</button>
-    </form>
-  </div>
+{% block 头部 %}
+<link rel="stylesheet" href="{% static '样式/主页.css' %}">
+{% endblock %}
 
-  {% if 页.object_list %}
-  <div class="卡片列">
-    {% for 一 in 页.object_list %}
-    <a class="卡片" href="{{ 一.网址 }}">
-      {% if 一.封面 %}
-      <div class="卡片图" style="background-image:url('{{ 一.封面.url }}')"></div>
-      {% endif %}
-      <div class="卡片体">
-        <div class="卡片头">
-          {% if 一.分类 %}<span class="小签">{{ 一.分类.名字 }}</span>{% endif %}
-          {% if 一.置顶 %}<span class="小签 置顶签">置顶</span>{% endif %}
+{% block 主区 %}
+{% comment %}
+我的主页（/文章/）—— 杂志式排版
+------------------------------------------------------------------
+排版本身就是特色，所以这版按「杂志」的思路做，不按后台表格的思路：
+
+  1. 刊头   大字号刊名 + 期号式小字 + 数据，像一本刊物的封面
+  2. 头条   第一篇做成通栏大图卡（其余卡片是常规尺寸），制造视觉主角
+  3. 文章流 左图右文，但图片位置奇偶交错（奇数在左、偶数在右），
+            避免整页一条直线读下来
+  4. 侧栏   作者卡 / 数据 / 分类 / 标签 / 引句
+
+没有封面的文章用「程序封面」（按标题算出来的抽象 SVG），
+所以任何一篇都不会出现一块空白。
+{% endcomment %}
+
+<div class="主页">
+
+  {# ============================================================ 刊头 #}
+  <header class="刊头">
+    <div class="刊头底"></div>
+    <div class="刊头内">
+      <div class="刊头左">
+        <p class="刊号">
+          <span class="刊号点"></span>
+          VOL. {{ 全站文章数|stringformat:"02d" }}
+          <span class="刊号隔">/</span>
+          记录与生长
+        </p>
+        <h1 class="刊名">{% if 关键词 %}「{{ 关键词 }}」{% else %}我的主页{% endif %}</h1>
+        <p class="刊语">{{ 一句话 }}</p>
+      </div>
+      <div class="刊头右">
+        <div class="刊数">
+          <b>{{ 全站文章数 }}</b>
+          <span>篇文章</span>
         </div>
-        <h3 class="卡片题">{{ 一.标题 }}</h3>
-        <p class="卡片摘">{{ 一.摘要 }}</p>
-        <div class="卡片脚">
-          <span>{{ 一.发布时间|date:"Y-m-d" }}</span>
-          <span>{{ 一.读时 }} 分钟</span>
+        <div class="刊数">
+          <b>{{ 全站字数 }}</b>
+          <span>字</span>
+        </div>
+        <div class="刊数">
+          <b>{{ 建站天数 }}</b>
+          <span>天</span>
         </div>
       </div>
-    </a>
-    {% endfor %}
-  </div>
+    </div>
+  </header>
 
-  {% if 页.paginator.num_pages > 1 %}
-  <nav class="分页">
-    {% if 页.has_previous %}
-    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.previous_page_number }}">上一页</a>
-    {% else %}
-    <span class="禁用">上一页</span>
-    {% endif %}
-    <span class="当前">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
-    {% if 页.has_next %}
-    <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.next_page_number }}">下一页</a>
-    {% else %}
-    <span class="禁用">下一页</span>
-    {% endif %}
-  </nav>
-  {% endif %}
+  <div class="主页体">
+    {# ========================================================== 文章区 #}
+    <section class="文章栏">
+      <div class="栏头">
+        <h2 class="栏题">
+          <span class="栏题中">{% if 关键词 %}搜索结果{% else %}文章{% endif %}</span>
+          <span class="栏题英">ARTICLES</span>
+        </h2>
+        <form class="搜" method="get" action="{% url '文章列表' %}">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input class="搜框" type="search" name="找" value="{{ 关键词 }}" placeholder="搜索文章…">
+        </form>
+      </div>
 
-  {% else %}
-  <div class="空状态">
-    <p class="空字">{% if 关键词 %}没找到「{{ 关键词 }}」相关的文章。{% else %}还没有文章。{% endif %}</p>
-    <p class="空小字"><a href="{% url '首页' %}">回首页</a></p>
+      {% if 页.object_list %}
+      <div class="文章流">
+        {% for 一 in 页.object_list %}
+        {% if forloop.first and not 关键词 %}
+        {# ---------- 头条：标题压在图上，通栏大卡 ---------- #}
+        <article class="头条">
+          <a class="头条整" href="{{ 一.网址 }}">
+            <div class="头条图">
+              {% if 一.封面 %}
+              <img src="{{ 一.封面.url }}" alt="">
+              {% else %}
+              {% 程序封面 一.标题 960 460 %}
+              {% endif %}
+              <span class="头条罩"></span>
+            </div>
+
+            <div class="头条文">
+              <div class="头条标">
+                {% if 一.置顶 %}<span class="头条置">置顶</span>{% endif %}
+                {% if 一.分类 %}<span class="头条类">{{ 一.分类.名字 }}</span>{% endif %}
+                <span class="头条期">{{ 一.发布时间|date:"Y.m.d" }}</span>
+              </div>
+              <h3 class="头标题">{{ 一.标题 }}</h3>
+              <p class="头条摘">{{ 一.摘要 }}</p>
+              <div class="头条脚">
+                <span>{{ 一.浏览量 }} 阅读</span>
+                <span class="脚点">·</span>
+                <span>{{ 一.评论数 }} 评论</span>
+                <span class="脚点">·</span>
+                <span>{{ 一.读时 }} 分钟</span>
+                <span class="头条去">阅读全文 →</span>
+              </div>
+            </div>
+          </a>
+        </article>
+
+        {% else %}
+        {# ---------- 常规卡：左右交错 ---------- #}
+        <article class="卡{% if forloop.counter|divisibleby:2 %} 反{% endif %}">
+          <a class="卡图" href="{{ 一.网址 }}">
+            {% if 一.封面 %}
+            <img src="{{ 一.封面.url }}" alt="" loading="lazy">
+            {% else %}
+            {% 程序封面 一.标题 460 300 %}
+            {% endif %}
+            {% if 一.置顶 %}<span class="卡置">置顶</span>{% endif %}
+            <span class="卡号">{{ forloop.counter|stringformat:"02d" }}</span>
+          </a>
+
+          <div class="卡体">
+            <div class="卡头">
+              {% if 一.分类 %}
+              <a class="卡类" href="{{ 一.分类.网址 }}">{{ 一.分类.名字 }}</a>
+              {% endif %}
+              <span class="卡期">{{ 一.发布时间|date:"Y.m.d" }}</span>
+            </div>
+
+            <h3 class="卡题"><a href="{{ 一.网址 }}">{{ 一.标题 }}</a></h3>
+            <p class="卡摘">{{ 一.摘要 }}</p>
+
+            {% if 一.标签.all %}
+            <div class="卡签">
+              {% for 签 in 一.标签.all %}<a href="{{ 签.网址 }}">#{{ 签.名字 }}</a>{% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="卡脚">
+              <span class="卡数">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.6"/>
+                </svg>{{ 一.浏览量 }}
+              </span>
+              <span class="卡数">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/>
+                </svg>{{ 一.评论数 }}
+              </span>
+              <span class="卡数">{{ 一.读时 }} 分钟</span>
+              <a class="卡去" href="{{ 一.网址 }}" aria-label="阅读">→</a>
+            </div>
+          </div>
+        </article>
+        {% endif %}
+        {% endfor %}
+      </div>
+
+      {% if 页.paginator.num_pages > 1 %}
+      <nav class="页码">
+        {% if 页.has_previous %}
+        <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.previous_page_number }}">← 上一页</a>
+        {% else %}<span class="页灰">← 上一页</span>{% endif %}
+        <span class="页今">{{ 页.number }}<i>/{{ 页.paginator.num_pages }}</i></span>
+        {% if 页.has_next %}
+        <a href="?{% if 关键词 %}找={{ 关键词|urlencode }}&{% endif %}页={{ 页.next_page_number }}">下一页 →</a>
+        {% else %}<span class="页灰">下一页 →</span>{% endif %}
+      </nav>
+      {% endif %}
+
+      {% else %}
+      <div class="空态">
+        <div class="空圈">?</div>
+        <p>{% if 关键词 %}没找到「{{ 关键词 }}」相关的文章{% else %}还没有文章{% endif %}</p>
+        <a href="{% url '首页' %}">回首页</a>
+      </div>
+      {% endif %}
+    </section>
+
+    {# ========================================================== 侧栏 #}
+    <aside class="边栏">
+      <section class="块 作者">
+        <div class="作者底"></div>
+        <div class="作者内">
+          <img class="作者头" src="{% static '图/头像.png' %}" alt="">
+          <h3 class="作者名">{{ 站点名 }}</h3>
+          <p class="作者句">{{ 一句话 }}</p>
+          <div class="作者数">
+            <div><b>{{ 全站文章数 }}</b><span>文章</span></div>
+            <div><b>{{ 全站评论数 }}</b><span>评论</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="块">
+        <h4 class="块题">数据</h4>
+        <div class="数据行"><span>建站</span><b>{{ 建站日期|date:"Y.m.d" }}</b></div>
+        <div class="数据行"><span>已运营</span><b>{{ 建站天数 }} 天</b></div>
+        <div class="数据行"><span>总字数</span><b>{{ 全站字数 }}</b></div>
+        <div class="数据行"><span>最近更新</span><b>{{ 最后更新|date:"Y.m.d" }}</b></div>
+      </section>
+
+      {% if 分类们 %}
+      <section class="块">
+        <h4 class="块题">分类</h4>
+        <div class="云">
+          {% for 一 in 分类们 %}{% if 一.数 %}
+          <a class="云签" href="{{ 一.网址 }}">{{ 一.名字 }}<i>{{ 一.数 }}</i></a>
+          {% endif %}{% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if 标签们 %}
+      <section class="块">
+        <h4 class="块题">标签</h4>
+        <div class="云">
+          {% for 一 in 标签们 %}
+          <a class="云签 暖" href="{{ 一.网址 }}"># {{ 一.名字 }}<i>{{ 一.数 }}</i></a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="块 引句">
+        <span class="引标">“</span>
+        <p>风带来了故事的种子，时间使之发芽。</p>
+        <span class="引脚">— 记在这里的每一天</span>
+      </section>
+    </aside>
   </div>
-  {% endif %}
-</section>
+</div>
 {% endblock %}

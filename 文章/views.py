@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
 """前台页面视图。所有页面都套同一个 基页.html（左侧栏 + 主区）。"""
+import re
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from .models import 分类, 友链, 留言, 文章, 标签
 
@@ -20,37 +23,83 @@ def 取前缀(请求):
 
 
 def 带通用数据(请求, 数据, 栏目=""):
-    """所有页面都要的侧栏数据（分类、标签、最新文章、统计）。"""
+    """所有页面都要的通用数据。
+
+    注意：这里**不算分类/标签列表**。
+    侧栏只放导航，不放内容索引 —— 分类是「我的动态」页那种地方的事，
+    塞进侧栏既重复又要把侧栏撑出滚动条。这些查询之前每次请求都白跑一遍。
+    """
     请求._当前栏目 = 栏目
     数据.setdefault("前缀", 取前缀(请求))
-    数据.setdefault(
-        "侧栏分类",
-        分类.objects.annotate(数=Count("文章集", filter=Q(文章集__已发布=True))).order_by("排序", "id"),
-    )
-    数据.setdefault(
-        "侧栏标签",
-        标签.objects.annotate(数=Count("文章集", filter=Q(文章集__已发布=True)))
-        .filter(数__gt=0)
-        .order_by("-数")[:20],
-    )
-    数据.setdefault("侧栏最新", 文章.objects.filter(已发布=True).order_by("-发布时间")[:6])
-    数据.setdefault("文章总数", 文章.objects.filter(已发布=True).count())
     数据.setdefault("栏目", 栏目)
     return 数据
 
 
+def 右侧栏数据():
+    """列表页右侧小部件要的统计。
+
+    为什么不放在 带通用数据 里：这些是全表聚合（count / sum），
+    开销不小，而只有列表页用得上。按需算比每个请求都算划算。
+    """
+    from django.db.models import Sum
+
+    已发布 = 文章.objects.filter(已发布=True)
+    最早 = 已发布.order_by("发布时间").values_list("发布时间", flat=True).first()
+    最晚 = 已发布.order_by("-发布时间").values_list("发布时间", flat=True).first()
+
+    # 全站字数：拿正文长度求和。中文按字算，去掉空白更接近「字数」的含义。
+    # 用循环而不是 DB 的 Length()：MySQL 的 CHAR_LENGTH 会把换行也算进去，
+    # 而且这里只跑一次，文章量不大，循环更直观也不会出错。
+    全站字数 = 0
+    for 正文 in 已发布.values_list("正文", flat=True):
+        全站字数 += len(re.sub(r"\s", "", 正文 or ""))
+
+    建站 = 最早.date() if 最早 else timezone.datetime.now().date()
+
+    # 注意：项目 settings 里 USE_TZ = False，数据库里存的是 naive datetime。
+    # 这种情况下不能用 timezone.localdate()（它会去给 naive 时间加时区然后报
+    # "localtime() cannot be applied to a naive datetime"），直接取 .date() 就行。
+    今天 = timezone.datetime.now().date()
+
+    return {
+        "全站文章数": 已发布.count(),
+        "全站评论数": 留言.objects.filter(已通过=True).count(),
+        "建站日期": 建站,
+        "建站天数": (今天 - 建站).days,
+        "全站字数": 全站字数,
+        "最后更新": 最晚,
+        "分类们": 分类.objects.annotate(
+            数=Count("文章集", filter=Q(文章集__已发布=True))
+        ).order_by("排序", "id"),
+        "标签们": 标签.objects.annotate(
+            数=Count("文章集", filter=Q(文章集__已发布=True))
+        )
+        .filter(数__gt=0)
+        .order_by("-数")[:16],
+    }
+
+
 # ---------------------------------------------------------------- 首页
 def 首页(请求):
-    """满屏 hero + 下面接文章列表。"""
-    qs = 文章.objects.filter(已发布=True).select_related("分类").prefetch_related("标签")
-    分页 = Paginator(qs, 8)
-    页 = 分页.get_page(请求.GET.get("页"))
-    数据 = 带通用数据(请求, {"页": 页, "是首页": True}, 栏目="主页")
+    """封面页：满屏大图 + 两个入口。
+
+    这里刻意不查文章列表 —— 首页是门面，文章在「我的主页」（/文章/）里。
+    之前试过往首页下面接列表，用户明确说首页只要封面。
+    """
+    数据 = 带通用数据(请求, {"是首页": True}, 栏目="首页")
     return render(请求, "首页.html", 数据)
 
 
 def 文章列表(请求):
-    qs = 文章.objects.filter(已发布=True).select_related("分类").prefetch_related("标签")
+    # annotated 一次算好评论数，别在模板里对每篇再 count 一次（N+1 查询）
+    # 排序显式写出来：Paginator 遇到无序 queryset 会警告，而且翻页顺序会飘
+    qs = (
+        文章.objects.filter(已发布=True)
+        .select_related("分类")
+        .prefetch_related("标签")
+        .annotate(评论数=Count("留言集", filter=Q(留言集__已通过=True)))
+        .order_by("-置顶", "-发布时间")
+    )
     关键词 = (请求.GET.get("找") or "").strip()
     if 关键词:
         qs = qs.filter(Q(标题__icontains=关键词) | Q(正文__icontains=关键词) | Q(摘要__icontains=关键词))
@@ -58,6 +107,7 @@ def 文章列表(请求):
     数据 = 带通用数据(
         请求, {"页": 分页.get_page(请求.GET.get("页")), "关键词": 关键词}, 栏目="动态"
     )
+    数据.update(右侧栏数据())
     return render(请求, "列表.html", 数据)
 
 

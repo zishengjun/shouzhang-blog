@@ -1,0 +1,888 @@
+/* ============================================================
+   我的主页（/文章/）—— 杂志式排版
+   ------------------------------------------------------------
+   排版本身就是特色。这一版按「刊物」的思路而不是「后台表格」：
+
+     刊头   大字刊名 + VOL. 编号 + 右侧数据，像杂志封面
+     头条   第一篇通栏大图，占满整栏，做视觉主角
+     卡     左右交错（奇数图在左、偶数图在右），打断一条到底的直线
+     边栏   作者卡 / 数据 / 分类 / 标签 / 引句
+
+   配色：雾蓝打底，晨曦橙做真正的强调色（不再是若有若无的点缀）。
+   ============================================================ */
+
+.主页 {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 0 6px 44px;
+}
+
+/* ============================================================ 刊头 */
+.刊头 {
+  position: relative;
+  margin: 0 0 30px;
+  padding: 44px 44px 40px;
+  border-radius: 26px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* 底色：深一点的墨蓝，比浅蓝更「有刊物的分量」 */
+.刊头底 {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(120% 140% at 12% 0%, #3f6f9e 0%, transparent 58%),
+    linear-gradient(118deg, #2b4664 0%, #3d648c 46%, #7d5a52 100%);
+}
+
+/* 右上角一团暖光，和冷底形成冷暖对照 */
+.刊头底::after {
+  content: "";
+  position: absolute;
+  right: -90px;
+  top: -120px;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 157, 108, .55), transparent 66%);
+}
+
+/* 斜纹质感 */
+.刊头::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: repeating-linear-gradient(
+    -48deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 13px
+  );
+  mask-image: linear-gradient(115deg, #000 10%, transparent 62%);
+  -webkit-mask-image: linear-gradient(115deg, #000 10%, transparent 62%);
+}
+
+.刊头内 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.刊头左 { min-width: 0; }
+
+/* VOL. 那行：小、散、带一个呼吸的小圆点 */
+.刊号 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 11px;
+  letter-spacing: .24em;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .74);
+}
+
+.刊号点 {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--晨曦);
+  box-shadow: 0 0 0 4px rgba(255, 157, 108, .22);
+  animation: 跳点 2.6s var(--缓动) infinite;
+}
+
+@keyframes 跳点 {
+  0%, 100% { opacity: .55; transform: scale(.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+.刊号隔 { opacity: .4; }
+
+/* 刊名：大、紧、字距收紧，这是整页最大的字 */
+.刊名 {
+  margin: 0 0 12px;
+  font-size: clamp(34px, 5vw, 62px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  color: #fff;
+  text-shadow: 0 3px 22px rgba(14, 30, 52, .42);
+}
+
+/* 刊语：细、灰、压住 */
+.刊语 {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: rgba(255, 255, 255, .76);
+  max-width: 440px;
+}
+
+/* 右侧三个数字：竖排分隔，像杂志页脚的数据栏 */
+.刊头右 {
+  display: flex;
+  gap: 0;
+  flex: 0 0 auto;
+}
+
+.刊数 {
+  text-align: center;
+  padding: 0 20px;
+}
+
+.刊数 + .刊数 { border-left: 1px solid rgba(255, 255, 255, .16); }
+
+.刊数 b {
+  display: block;
+  font-size: clamp(24px, 2.6vw, 34px);
+  font-weight: 800;
+  line-height: 1.1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+
+.刊数 span {
+  font-size: 11px;
+  color: rgba(255, 255, 255, .6);
+  letter-spacing: .1em;
+}
+
+/* ============================================================ 两栏 */
+.主页体 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 286px;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .主页体 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ============================================================ 栏头 */
+.栏头 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--线);
+  flex-wrap: wrap;
+}
+
+/* 中英双行标题：中文大、英文小写字距散 —— 杂志常见手法 */
+.栏题 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+}
+
+.栏题中 {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--墨);
+  letter-spacing: -.01em;
+}
+
+.栏题英 {
+  font-size: 10px;
+  letter-spacing: .3em;
+  font-weight: 600;
+  color: var(--晨曦);
+}
+
+.搜 {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--线);
+  background: var(--纸);
+  color: var(--字很浅);
+  transition: border-color .24s var(--缓动), box-shadow .24s var(--缓动);
+}
+
+.搜:focus-within {
+  border-color: var(--晨曦);
+  box-shadow: 0 0 0 3px rgba(255, 157, 108, .14);
+}
+
+.搜框 {
+  border: none;
+  outline: none;
+  background: none;
+  width: 148px;
+  font-size: 13px;
+  color: var(--字);
+}
+
+.搜框::placeholder { color: var(--字很浅); }
+
+/* ============================================================ 文章流 */
+.文章流 {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ---------------------------------------------------------- 头条 */
+/* 标题压在图上，做成一张真正的大图卡。
+   之前是「图在上、文字在下一大片」，占掉半屏还显得空。 */
+.头条 {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--墨);
+  transition: box-shadow .4s var(--缓动), transform .4s var(--缓动);
+}
+
+.头条:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 30px 64px -24px rgba(20, 40, 64, .55);
+}
+
+.头条整 {
+  display: block;
+  position: relative;
+  min-height: 356px;
+}
+
+.头条图 {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--墨);
+}
+
+.头条图 img,
+.头条图 svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .8s var(--缓动);
+}
+
+.头条:hover .头条图 img,
+.头条:hover .头条图 svg { transform: scale(1.045); }
+
+/* 渐变罩：保证白字可读。从左下往右上压深，不盖住图片右上角的图形 */
+.头条罩 {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgba(10, 24, 38, .90) 0%, rgba(10, 24, 38, .62) 34%, rgba(10, 24, 38, .2) 66%, transparent 100%),
+    linear-gradient(to right, rgba(10, 24, 38, .58) 0%, transparent 62%);
+  pointer-events: none;
+}
+
+/* 文字叠在图上，锚定左下 */
+.头条文 {
+  position: relative;
+  z-index: 2;
+  min-height: 356px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 32px 34px 28px;
+}
+
+.头条标 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.头条置 {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--渐变暖);
+  box-shadow: 0 4px 14px rgba(255, 140, 95, .48);
+}
+
+.头条类 {
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 3px 10px;
+  border-radius: 6px;
+  color: #fff;
+  background: rgba(255, 255, 255, .2);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, .26);
+}
+
+.头条期 {
+  font-size: 11.5px;
+  letter-spacing: .1em;
+  color: rgba(255, 255, 255, .78);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 头条标题：整页第三大的字，白字压在图上 */
+.头标题 {
+  margin: 0 0 11px;
+  font-size: clamp(23px, 2.7vw, 32px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -.024em;
+  color: #fff;
+  text-shadow: 0 2px 18px rgba(8, 20, 34, .55);
+  max-width: 92%;
+}
+
+.头条摘 {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.82;
+  color: rgba(255, 255, 255, .84);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 74%;
+  text-shadow: 0 1px 10px rgba(8, 20, 34, .4);
+}
+
+.头条脚 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, .76);
+  flex-wrap: wrap;
+}
+
+.脚点 { opacity: .5; }
+
+.头条去 {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--晨曦浅);
+  transition: transform .24s var(--缓动), color .24s;
+}
+
+.头条:hover .头条去 { transform: translateX(4px); color: #fff; }
+
+/* ---------------------------------------------------------- 常规卡 */
+/* 左右交错：奇数图在左，偶数图在右。
+   这是打断「一条直线读下来」最有效的排版手段。 */
+.卡 {
+  display: flex;
+  gap: 22px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--纸);
+  border: 1px solid var(--线);
+  transition:
+    transform .3s var(--缓动),
+    box-shadow .3s var(--缓动),
+    border-color .3s var(--缓动);
+}
+
+/* 偶数张：图换到右边，文字在左 */
+.卡.反 { flex-direction: row-reverse; }
+
+.卡:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 157, 108, .42);
+  box-shadow: 0 18px 42px -18px rgba(43, 70, 100, .38);
+}
+
+.卡图 {
+  position: relative;
+  flex: 0 0 232px;
+  width: 232px;
+  height: 158px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--主色淡);
+}
+
+.卡图 img,
+.卡图 svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .55s var(--缓动);
+}
+
+.卡:hover .卡图 img,
+.卡:hover .卡图 svg { transform: scale(1.055); }
+
+.卡置 {
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(255, 157, 108, .96);
+  box-shadow: 0 3px 12px rgba(255, 130, 90, .42);
+}
+
+/* 右上角编号：杂志目录的感觉 */
+.卡号 {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  color: rgba(255, 255, 255, .92);
+  text-shadow: 0 1px 6px rgba(20, 40, 64, .5);
+  font-variant-numeric: tabular-nums;
+}
+
+.卡体 {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.卡头 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 8px;
+}
+
+.卡类 {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 9px;
+  border-radius: 5px;
+  color: var(--主色深);
+  background: var(--主色淡);
+  transition: background .2s, color .2s;
+}
+
+.卡类:hover { background: var(--主色); color: #fff; }
+
+.卡期 {
+  font-size: 11.5px;
+  color: var(--字很浅);
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.卡题 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.42;
+  letter-spacing: -.015em;
+}
+
+.卡题 a { color: var(--墨); transition: color .22s; }
+.卡:hover .卡题 a { color: var(--主色深); }
+
+.卡摘 {
+  margin: 0 0 11px;
+  font-size: 13.5px;
+  line-height: 1.82;
+  color: var(--墨浅);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.卡签 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 11px;
+}
+
+.卡签 a {
+  font-size: 11.5px;
+  color: var(--晨曦);
+  transition: color .2s;
+}
+
+.卡签 a:hover { color: #ef7f45; }
+
+.卡脚 {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 12px;
+  color: var(--字很浅);
+}
+
+.卡数 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.卡去 {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--字很浅);
+  background: #f5f9fd;
+  transition: background .26s var(--缓动), color .26s, transform .26s;
+}
+
+.卡:hover .卡去 {
+  background: var(--渐变暖);
+  color: #fff;
+  transform: translateX(3px);
+}
+
+/* ============================================================ 分页 */
+.页码 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 30px;
+  font-size: 13px;
+}
+
+.页码 a,
+.页码 span {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--线);
+  color: var(--字浅);
+  transition: border-color .22s, color .22s, background .22s;
+}
+
+.页码 a:hover {
+  border-color: var(--晨曦);
+  color: var(--晨曦);
+  background: var(--晨曦淡);
+}
+
+.页今 {
+  background: var(--墨) !important;
+  border-color: var(--墨) !important;
+  color: #fff !important;
+  font-weight: 700;
+  padding: 8px 20px !important;
+}
+
+.页今 i {
+  font-style: normal;
+  opacity: .6;
+  font-weight: 500;
+  margin-left: 2px;
+}
+
+.页灰 { opacity: .35; }
+
+/* ============================================================ 空态 */
+.空态 {
+  padding: 80px 20px;
+  text-align: center;
+  border: 1px dashed var(--线深);
+  border-radius: 20px;
+  color: var(--字浅);
+}
+
+.空圈 {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--渐变暖);
+  box-shadow: 0 10px 26px -8px rgba(255, 140, 95, .6);
+}
+
+.空态 a {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--晨曦);
+  border-bottom: 1px solid currentColor;
+}
+
+/* ============================================================ 边栏 */
+/* 不用 sticky：.主区自己是滚动容器，sticky 在嵌套滚动里高度会算错（踩过） */
+.边栏 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* 边栏自己也要能收窄，不然内部内容一宽整列就往外顶 */
+  min-width: 0;
+}
+
+.块 {
+  background: var(--纸);
+  border: 1px solid var(--线);
+  border-radius: 18px;
+  padding: 17px 18px;
+  flex: 0 0 auto;
+  /* 关键三行：不然里面的 nowrap 签子会把整块撑宽，
+     出现「卡片 286px、内容 398px」的溢出（实测踩过）。 */
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.块题 {
+  margin: 0 0 13px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  color: var(--墨);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.块题::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--线);
+}
+
+/* ---- 作者卡 ---- */
+.作者 { padding: 0; overflow: hidden; }
+
+.作者底 {
+  height: 82px;
+  position: relative;
+  background:
+    radial-gradient(80% 120% at 22% 0%, #4a7398 0%, transparent 62%),
+    linear-gradient(118deg, #2f4d6c 0%, #587f9e 52%, #a06a58 100%);
+}
+
+.作者底::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    -48deg, rgba(255, 255, 255, .07) 0 2px, transparent 2px 11px
+  );
+}
+
+.作者内 {
+  padding: 0 18px 16px;
+  margin-top: -40px;
+  text-align: center;
+  position: relative;
+}
+
+.作者头 {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0 auto 10px;
+  display: block;
+  border: 3px solid #fff;
+  box-shadow: 0 10px 26px -6px rgba(43, 70, 100, .4);
+}
+
+.作者名 {
+  margin: 0 0 5px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--墨);
+  letter-spacing: -.01em;
+}
+
+.作者句 {
+  margin: 0 0 14px;
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--字很浅);
+}
+
+.作者数 {
+  display: flex;
+  border-top: 1px solid var(--线);
+  padding-top: 13px;
+}
+
+.作者数 > div { flex: 1; }
+
+.作者数 > div + div { border-left: 1px solid var(--线); }
+
+.作者数 b {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--墨);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.作者数 span { font-size: 11px; color: var(--字很浅); }
+
+/* ---- 数据行 ---- */
+.数据行 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12.5px;
+  padding: 7px 0;
+  color: var(--字浅);
+}
+
+.数据行 + .数据行 { border-top: 1px dashed var(--线); }
+
+.数据行 b {
+  color: var(--墨);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+
+/* ---- 分类 / 标签云 ---- */
+/* 教训：286px 宽的边栏里塞横排徽签，5 个签子总宽 370px，
+   无论怎么加 min-width/max-width/overflow 都会溢出或者被切一半。
+   所以这里换成「竖排两列列表」—— 窄栏里的正解，也不会有截断问题。 */
+.云 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  min-width: 0;
+}
+
+.云签 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--主色深);
+  background: var(--主色淡);
+  transition: background .18s, color .18s, transform .18s;
+}
+
+.云签:hover {
+  background: var(--主色);
+  color: #fff;
+  transform: translateX(1px);
+}
+
+.云签.暖 { color: #dd7844; background: var(--晨曦淡); }
+.云签.暖:hover { background: var(--晨曦); color: #fff; }
+
+.云签 i {
+  font-style: normal;
+  font-size: 10.5px;
+  opacity: .6;
+  flex: 0 0 auto;
+}
+
+/* ---- 引句 ---- */
+.引句 {
+  position: relative;
+  background:
+    radial-gradient(120% 130% at 10% 0%, #43688c 0%, transparent 60%),
+    linear-gradient(140deg, #2d4a67 0%, #4b7392 54%, #8b6252 100%);
+  border: none;
+  color: #fff;
+  padding: 22px 20px 20px;
+  overflow: hidden;
+}
+
+.引标 {
+  position: absolute;
+  right: 12px;
+  top: -14px;
+  font-size: 88px;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(255, 255, 255, .12);
+  user-select: none;
+}
+
+.引句 p {
+  position: relative;
+  margin: 0 0 11px;
+  font-size: 13.5px;
+  line-height: 1.9;
+  font-weight: 600;
+  text-shadow: 0 1px 10px rgba(16, 32, 52, .35);
+}
+
+.引脚 {
+  position: relative;
+  font-size: 11.5px;
+  opacity: .78;
+}
+
+/* ============================================================ 窄屏 */
+@media (max-width: 880px) {
+  .刊头 { padding: 30px 24px 28px; border-radius: 20px; }
+  .刊头内 { flex-direction: column; align-items: flex-start; gap: 20px; }
+  .刊头右 { width: 100%; justify-content: flex-start; }
+  .刊数 { padding: 0 16px 0 0; }
+  .刊数:first-child { padding-left: 0; }
+  .刊数 + .刊数 { border-left: none; padding-left: 16px; position: relative; }
+  .刊数 + .刊数::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 1px;
+    background: rgba(255, 255, 255, .16);
+  }
+
+  .头条图 { height: 200px; }
+  .头条文 { padding: 4px 20px 22px; margin-top: -40px; }
+
+  /* 窄屏不再左右交错，一律图在上 */
+  .卡, .卡.反 { flex-direction: column; gap: 14px; }
+  .卡图 { width: 100%; flex: none; height: 178px; }
+
+  .搜 { width: 100%; margin-left: 0; }
+  .搜框 { width: 100%; }
+}
+
+/* 尊重「减少动效」 */
+@media (prefers-reduced-motion: reduce) {
+  .刊号点 { animation: none; }
+  .头条, .卡, .卡图 img, .卡图 svg, .卡去 { transition: none; }
+  .头条:hover, .卡:hover { transform: none; }
+  .头条:hover .头条图 img,
+  .头条:hover .头条图 svg,
+  .卡:hover .卡图 img,
+  .卡:hover .卡图 svg { transform: none; }
+}
+
+/* 程序封面的 SVG 要铺满容器（它自己带 viewBox） */
+.程序封面 {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
