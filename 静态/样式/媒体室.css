@@ -449,6 +449,51 @@ button.帐目录行 {
 
 .院推荐语:empty::before { content: "（还没写推荐语，先看了再说～）"; color: var(--帐墨淡); }
 
+/* ---------------------------------------------------------- 我的感慨 */
+/* 一句红笔小标 + 几段蓝黑墨水，行距落在横线上，像在票根背面补的话 */
+.院感慨 {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1.5px dashed rgba(110, 90, 60, .28);
+}
+
+.院感慨标 {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 0 8px;
+  background: linear-gradient(176deg, transparent 0 50%, rgba(255, 210, 90, .75) 50% 92%, transparent 92%);
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  color: var(--帐红);
+}
+
+.院感慨段 {
+  margin: 0 0 6px;
+  background: repeating-linear-gradient(180deg, transparent 0 30px, rgba(110, 140, 190, .22) 30px 31px);
+  font-family: var(--帐楷);
+  font-size: 16px;
+  line-height: 31px;
+  color: #283a5e;
+  overflow-wrap: anywhere;
+}
+
+.院感慨段:last-child { margin-bottom: 0; }
+.院感慨段.空 { color: var(--帐墨淡); }
+
+/* 墙上卡片里的那一句推荐 */
+.帐相摘 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--帐墨浅);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .院票根 {
   display: flex;
   flex-direction: column;

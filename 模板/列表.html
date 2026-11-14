@@ -6,7 +6,7 @@
 
 {% block 头部 %}
 <!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=8">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=9">
 {% endblock %}
 
 {% block 主区 %}
@@ -216,6 +216,37 @@
         {% endfor %}
       </section>
       {% endif %}
+
+      {% comment %}
+      人生倒计时：一张贴纸。只算「过去了多少」，不猜寿命。
+      四根条用荧光笔的颜色（天蓝 / 柠檬 / 樱粉 / 薄荷），斜纹是手画的斜线。
+      {% endcomment %}
+      <section class="帐卡 帐倒计时" aria-label="人生倒计时">
+        <span class="帐胶带 薄荷"></span>
+        <h2 class="帐卡题">人生倒计时 <small>countdown</small></h2>
+
+        <div class="帐倒行">
+          <p class="帐倒文">今日已经过去 <b>{{ 倒计时.今天小时 }}</b> 小时</p>
+          <div class="帐倒轨"><span class="帐倒槽"><span class="帐倒条 档1" style="--宽:{{ 倒计时.今天比 }}%"></span></span><i>{{ 倒计时.今天比 }}%</i></div>
+        </div>
+
+        <div class="帐倒行">
+          <p class="帐倒文">这周已经过去 <b>{{ 倒计时.本周天 }}</b> 天</p>
+          <div class="帐倒轨"><span class="帐倒槽"><span class="帐倒条 档2" style="--宽:{{ 倒计时.本周比 }}%"></span></span><i>{{ 倒计时.本周比 }}%</i></div>
+        </div>
+
+        <div class="帐倒行">
+          <p class="帐倒文">本月已经过去 <b>{{ 倒计时.本月天 }}</b> 天</p>
+          <div class="帐倒轨"><span class="帐倒槽"><span class="帐倒条 档3" style="--宽:{{ 倒计时.本月比 }}%"></span></span><i>{{ 倒计时.本月比 }}%</i></div>
+        </div>
+
+        <div class="帐倒行">
+          <p class="帐倒文">今年已经过去 <b>{{ 倒计时.今年月 }}</b> 个月</p>
+          <div class="帐倒轨"><span class="帐倒槽"><span class="帐倒条 档4" style="--宽:{{ 倒计时.今年比 }}%"></span></span><i>{{ 倒计时.今年比 }}%</i></div>
+        </div>
+
+        <p class="帐倒尾">今年还剩 <b>{{ 倒计时.今年剩天 }}</b> 天，慢慢来。</p>
+      </section>
 
       <p class="帐页尾">— 未完待续 —</p>
     </aside>

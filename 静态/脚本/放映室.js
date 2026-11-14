@@ -75,8 +75,35 @@
   function 填票(片) {
     document.getElementById("片名").textContent = 片.标题;
     document.getElementById("片信息").textContent = [片.片单, 片.片长].filter(Boolean).join(" · ");
-    document.getElementById("推荐语").textContent = 片.推荐语;
+    document.getElementById("推荐语").textContent = 片.一句话;
     document.getElementById("票号").textContent = "No." + 补零(片.编号, 4);
+
+    // 我的感慨：按段落重排，标点原样（用 textContent + <br>，不拼 HTML 字符串）
+    var 感慨 = document.getElementById("感慨");
+    if (感慨) {
+      感慨.innerHTML = "";
+      var 标 = document.createElement("p");
+      标.className = "院感慨标";
+      标.textContent = "我的感慨";
+      感慨.appendChild(标);
+      var 段们 = 片.感慨们 || [];
+      if (!段们.length) {
+        var 空段 = document.createElement("p");
+        空段.className = "院感慨段 空";
+        空段.textContent = "（还没写感慨，等看完再补上～）";
+        感慨.appendChild(空段);
+      } else {
+        段们.forEach(function (文字) {
+          var 段 = document.createElement("p");
+          段.className = "院感慨段";
+          文字.split("\n").forEach(function (行, 序) {
+            if (序) 段.appendChild(document.createElement("br"));
+            段.appendChild(document.createTextNode(行));
+          });
+          感慨.appendChild(段);
+        });
+      }
+    }
 
     var 星们 = document.querySelectorAll("#星章 i");
     for (var 序 = 0; 序 < 星们.length; 序++) 星们[序].classList.toggle("亮", 序 < 片.推荐指数);

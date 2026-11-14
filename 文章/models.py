@@ -249,7 +249,14 @@ class 推荐视频(models.Model):
     )
     封面 = models.ImageField("封面", upload_to="视频封面/", blank=True, null=True)
     片单 = models.CharField("片单", max_length=20, blank=True, default="", help_text="比如：番剧、电影、MV、学习")
-    推荐语 = models.TextField("推荐语", blank=True, default="")
+    一句话 = models.CharField(
+        "一句话推荐", max_length=120, blank=True, default="",
+        help_text="卡片和电影票上显示的那一句，短一点。比如：看完第一集就知道，这是今年最温柔的番。",
+    )
+    推荐语 = models.TextField(
+        "我的感慨 / 推荐理由", blank=True, default="",
+        help_text="长一点的想法：为什么推荐、看到哪句被戳到了、适合什么时候看。可以分几段。",
+    )
     推荐指数 = models.PositiveSmallIntegerField("推荐指数", choices=推荐指数选项, default=4)
     片长 = models.CharField("片长", max_length=20, blank=True, default="", help_text="随便写，比如 1 小时 32 分")
     已上架 = models.BooleanField("放在片单里", default=True)
@@ -277,3 +284,20 @@ class 推荐视频(models.Model):
 
     def 来源(self):
         return "本地" if self.视频文件 else "B站"
+
+    def 短推荐(self):
+        """卡片和电影票上用的那一句：优先「一句话」，没填就从感慨里抠开头。"""
+        if self.一句话:
+            return self.一句话
+        if not self.推荐语:
+            return ""
+        一段 = self.推荐语.strip().split("\n")[0]
+        return 一段 if len(一段) <= 120 else 一段[:118] + "…"
+
+    def 感慨段落们(self):
+        """「我的感慨」按空行拆成段落，模板里好排。"""
+        import re
+
+        if not self.推荐语:
+            return []
+        return [段.strip() for 段 in re.split(r"\n\s*\n", self.推荐语.strip()) if 段.strip()]

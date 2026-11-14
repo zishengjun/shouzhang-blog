@@ -1066,6 +1066,88 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 /* 右栏短的时候（动态页）跟着滚动吸在顶上，月历一直看得见 */
 .帐粘住 { position: sticky; top: 26px; }
 
+/* ---------------------------------------------------------- 人生倒计时贴纸 */
+/* 一张微微歪着的贴纸，四根斜纹进度条用荧光笔的颜色，看起来像手画的 */
+.帐倒计时 {
+  transform: rotate(.8deg);
+  background:
+    radial-gradient(circle at 100% 0, rgba(246, 218, 110, .3), transparent 42%),
+    var(--帐卡纸);
+}
+
+.帐倒计时 .帐卡题 { margin-bottom: 6px; }
+
+.帐倒行 { padding: 6px 0 2px; }
+
+.帐倒文 {
+  margin: 0 0 4px;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: var(--帐墨浅);
+}
+
+.帐倒文 b {
+  font-family: var(--帐衬线);
+  font-size: 1.25em;
+  color: #2f78c4;      /* 蓝色钢笔水，和借书卡的数字一致 */
+  padding: 0 2px;
+}
+
+.帐倒轨 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 槽：浅灰底，条盖在上面（用绝对定位，宽度按百分比，不用负 margin 那种脆弱的写法） */
+.帐倒槽 {
+  position: relative;
+  flex: 1 1 auto;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(110, 90, 60, .12);
+  overflow: hidden;
+}
+
+.帐倒条 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--宽);
+  border-radius: 3px;
+  background: var(--条, #8fc8f0);
+  /* 斜纹：手指着色的感觉 */
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .55) 0 3px, transparent 3px 7px);
+  transition: width .8s var(--帐缓);
+}
+
+.帐倒条.档1 { --条: #7ec4f0; }
+.帐倒条.档2 { --条: #f5cf5b; }
+.帐倒条.档3 { --条: #f28b9c; }
+.帐倒条.档4 { --条: #7fc9a4; }
+
+.帐倒轨 i {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-family: var(--帐衬线);
+  font-size: 11.5px;
+  color: var(--帐墨淡);
+  white-space: nowrap;
+}
+
+.帐倒尾 {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1.5px dashed rgba(110, 90, 60, .25);
+  font-family: var(--帐楷);
+  font-size: 13px;
+  color: var(--帐墨淡);
+  text-align: right;
+}
+
+.帐倒尾 b { font-family: var(--帐衬线); font-size: 1.2em; color: var(--帐红); padding: 0 2px; }
+
 /* ============================================================ 我的动态 */
 /* ---------------------------------------------------------- 写作足迹 */
 .帐足迹 {

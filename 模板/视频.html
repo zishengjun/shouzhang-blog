@@ -5,8 +5,8 @@
 {% block 页面类型 %}手帐页 夜空侧栏 放映室页{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=8">
-<link rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=4">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=9">
+<link rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=5">
 {% endblock %}
 
 {% block 主区 %}
@@ -85,7 +85,17 @@
             <h2 class="院片名" id="片名">{{ 当前片.标题 }}</h2>
             <p class="院片信息" id="片信息">{{ 当前片.片单 }}{% if 当前片.片单 and 当前片.片长 %} · {% endif %}{{ 当前片.片长 }}</p>
             <p class="院星章" id="星章">推荐 {% for 星 in 星位 %}<i{% if 星 <= 当前片.推荐指数 %} class="亮"{% endif %}>★</i>{% endfor %}</p>
-            <p class="院推荐语" id="推荐语">{{ 当前片.推荐语 }}</p>
+            <p class="院推荐语" id="推荐语">{{ 当前片.短推荐 }}</p>
+
+            {% comment %}我的感慨：按空行分段，排成几行横线信纸的样子{% endcomment %}
+            <div class="院感慨" id="感慨">
+              <p class="院感慨标">我的感慨</p>
+              {% for 段 in 当前片.感慨段落们 %}
+              <p class="院感慨段">{{ 段|linebreaksbr }}</p>
+              {% empty %}
+              <p class="院感慨段 空">（还没写感慨，等看完再补上～）</p>
+              {% endfor %}
+            </div>
             {% else %}
             <h2 class="院片名">今天暂无放映</h2>
             <p class="院推荐语">片单还在整理，过几天再来看看吧～</p>
@@ -116,6 +126,7 @@
               <time class="室星">{{ 张.篇.get_推荐指数_display }}</time>
             </div>
             <h3 class="帐相题"><a href="?部={{ 张.篇.pk }}">{{ 张.篇.标题 }}</a></h3>
+            {% if 张.篇.短推荐 %}<p class="帐相摘">{{ 张.篇.短推荐 }}</p>{% endif %}
             <p class="帐相脚"><span>{{ 张.篇.片长|default:"随时可看" }}</span><span>{{ 张.篇.来源 }}</span></p>
           </div>
         </article>
@@ -168,5 +179,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script src="{% static '脚本/放映室.js' %}?v=3"></script>
+<script src="{% static '脚本/放映室.js' %}?v=4"></script>
 {% endblock %}
