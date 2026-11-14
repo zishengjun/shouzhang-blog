@@ -104,10 +104,23 @@ def 文章列表(请求):
     if 关键词:
         qs = qs.filter(Q(标题__icontains=关键词) | Q(正文__icontains=关键词) | Q(摘要__icontains=关键词))
     分页 = Paginator(qs, 12)
+    页对象 = 分页.get_page(请求.GET.get("页"))
     数据 = 带通用数据(
-        请求, {"页": 分页.get_page(请求.GET.get("页")), "关键词": 关键词}, 栏目="动态"
+        请求, {"页": 页对象, "关键词": 关键词}, 栏目="动态"
     )
     数据.update(右侧栏数据())
+
+    # 模板里第一篇要单独做成「头条」，网格从第二篇开始。
+    # 在视图里切好再交给模板，比在模板里用 forloop.first 跳过干净 ——
+    # 后者会留下空网格单元（踩过）。
+    列表 = list(页对象.object_list)
+    if 关键词:
+        数据["头条"] = None
+        数据["卡片列表"] = 列表
+    else:
+        数据["头条"] = 列表[0] if 列表 else None
+        数据["卡片列表"] = 列表[1:] if len(列表) > 1 else []
+
     return render(请求, "列表.html", 数据)
 
 
