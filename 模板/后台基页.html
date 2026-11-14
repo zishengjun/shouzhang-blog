@@ -1,10 +1,10 @@
-{% load static %}<!doctype html>
+{% load static %}{% load 头像 %}<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block 标题 %}写作后台{% endblock %} · {{ 站点名 }}</title>
-<link rel="icon" href="{% static '图/头像.png' %}">
+<link rel="icon" href="{% 头像 %}">
 <link rel="stylesheet" href="{% static '样式/后台.css' %}?v=2">
 <link rel="stylesheet" href="{% static '样式/后台汽水.css' %}?v=1">
 {% block 头部 %}{% endblock %}
@@ -36,7 +36,7 @@
       </svg>
     </a>
     <span class="顶人">
-      <img src="{% static '图/头像.png' %}" alt="">
+      <img src="{% 头像 %}" alt="">
       <span class="顶上圆"></span>
     </span>
     <a class="顶钮" href="{% url '后台退出' %}" title="退出登录">
@@ -52,7 +52,7 @@
   <!-- ============================ 侧栏 ============================ -->
   <aside class="后侧栏">
     <div class="站长">
-      <img class="站长头" src="{% static '图/头像.png' %}" alt="">
+      <img class="站长头" src="{% 头像 %}" alt="">
       <div class="站长文">
         <b>{{ request.user.username|default:"子书梦夏" }}</b>
         <span>正在写东西</span>

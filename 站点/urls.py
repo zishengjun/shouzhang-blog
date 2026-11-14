@@ -8,6 +8,7 @@ from django.views.static import serve
 
 import 文章.后台视图 as 后台
 import 文章.账号视图 as 账号
+import 文章.写作接口 as 写作接口
 import 文章.views as 视图
 
 urlpatterns = [
@@ -59,6 +60,14 @@ urlpatterns = [
     # SEO
     path("robots.txt", 视图.robots, name="robots"),
     path("sitemap.xml", 视图.sitemap, name="sitemap"),
+    # 给 AI / 外部程序用的写作接口（令牌鉴权，只开写入）
+    path("api/", 写作接口.说明, name="接口说明"),
+    path("api/文章/", 写作接口.文章接口, name="接口文章"),
+    path("api/歌曲/", 写作接口.歌曲接口, name="接口歌曲"),
+    path("api/视频/", 写作接口.视频接口, name="接口视频"),
+    path("api/标签/", 写作接口.标签接口, name="接口标签"),
+    path("api/留言/", 写作接口.留言接口, name="接口留言"),
+    path("api/图片/", 写作接口.图片接口, name="接口图片"),
 ]
 
 # 静态文件：自己发，不依赖 nginx 也不依赖 DEBUG

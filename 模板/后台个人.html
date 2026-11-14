@@ -1,5 +1,5 @@
 {% extends "后台基页.html" %}
-{% load static %}
+{% load static %}{% load 头像 %}
 {% block 标题 %}个人中心{% endblock %}
 
 {% block 主区 %}
@@ -14,11 +14,30 @@
 
 <div class="双栏" style="grid-template-columns:320px minmax(0,1fr);align-items:start">
   <div class="白卡" style="text-align:center">
-    <img src="{% static '图/头像.png' %}" alt=""
+    <img src="{% 头像 %}" alt="" id="头像预览"
          style="width:88px;height:88px;border-radius:50%;object-fit:cover;margin:6px auto 14px;
-                box-shadow:0 8px 24px rgba(139,124,246,.28)">
+                box-shadow:0 8px 24px rgba(31,134,199,.24)">
     <div style="font-size:17px;font-weight:700">{{ request.user.username }}</div>
     <div style="font-size:12.5px;color:#93a9b8;margin-top:3px">{{ request.user.email|default:"还没填邮箱" }}</div>
+
+    <form method="post" enctype="multipart/form-data" style="margin-top:16px">
+      {% csrf_token %}
+      <input type="hidden" name="动作" value="换头像">
+      <label class="按钮 次" style="cursor:pointer;width:100%">
+        换头像
+        <input type="file" name="头像" accept="image/*" required
+               style="display:none" onchange="this.form.submit()">
+      </label>
+      <p class="说明">png / jpg / webp / gif，20MB 以内。换完前台侧栏、后台顶栏一起变。</p>
+    </form>
+
+    {% if 能恢复默认头像 %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="动作" value="恢复头像">
+      <button class="按钮 次" type="submit" style="width:100%">用回默认头像</button>
+    </form>
+    {% endif %}
 
     <div style="display:flex;gap:14px;justify-content:center;margin-top:20px;
                 padding-top:18px;border-top:1px solid #e1eef5">

@@ -320,29 +320,19 @@ def 评论管理(请求):
 @要登录
 def 网站设置(请求):
     if 请求.method == "POST":
-        # 直接把 配置.py 里的几项改掉（写文件，改完立刻生效）
+        # 只改表单上这几项，其它项（头像、写作令牌、数据库……）原样保留。
+        # 之前是整份重写，每加一个新配置项都得同步改这里，忘了就被冲掉（踩过）。
         改 = 请求.POST
-        内容 = ['# -*- coding: utf-8 -*-', '"""博客的本地配置。由后台「网站设置」生成。"""', ""]
-        内容.append("站点名 = %r" % (改.get("站点名") or "子书梦夏的秘密基地"))
-        内容.append("站点副标题 = %r" % (改.get("站点副标题") or "因为热爱，所以才有动力"))
-        内容.append("站点域名 = %r" % (改.get("站点域名") or "zishumengxia.xyz"))
-        内容.append("一句话 = %r" % (改.get("一句话") or "风带来了故事的种子，时间使之发芽~"))
-        内容.append("备案号 = %r" % (改.get("备案号") or ""))
-        内容.append("")
-        内容.append("头像下字 = %r" % (改.get("头像下字") or "记录我的成长"))
-        内容.append("")
-        # 下面这些保持不变
-        内容.append("# 数据库（后台不改这些）")
-        内容.append('数据库 = {"引擎": "django.db.backends.mysql", "名字": "博客", "用户": "blog",')
-        内容.append('         "密码": "已从历史移除", "主机": "127.0.0.1", "端口": "3307"}')
-        内容.append("")
-        内容.append('管理员 = {"用户名": "zisheng", "密码": "已从历史移除", "邮箱": "zisheng@example.com"}')
-        内容.append('密钥 = %r' % 本机配置.密钥)
-        内容.append("")
-        内容.append('import os')
-        内容.append('根目录 = os.path.dirname(os.path.abspath(__file__))')
+        for 键, 默认 in [
+            ("站点名", "子书梦夏的秘密基地"),
+            ("站点副标题", "因为热爱，所以才有动力"),
+            ("站点域名", "zishumengxia.xyz"),
+            ("一句话", "风带来了故事的种子，时间使之发芽~"),
+            ("备案号", ""),
+            ("头像下字", "记录我的成长"),
+        ]:
+            _写配置项(键, (改.get(键) or 默认).strip())
 
-        open(本机配置.根目录 + "/配置.py", "w", encoding="utf-8").write("\n".join(内容) + "\n")
         messages.success(请求, "已保存。刷新前台就能看到。")
         return redirect("后台设置")
 
@@ -363,6 +353,28 @@ def 网站设置(请求):
 @要登录
 def 个人中心(请求):
     if 请求.method == "POST":
+        动作 = 请求.POST.get("动作") or ""
+
+        if 动作 == "换头像":
+            换, 说明 = _换头像(请求.FILES.get("头像"))
+            (messages.success if 换 else messages.error)(请求, 说明)
+            return redirect("后台个人")
+
+        if 动作 == "恢复头像":
+            旧 = (getattr(本机配置, "头像", "") or "").strip()
+            _写配置项("头像", "")
+            # 把上传的那张删掉，别留垃圾；默认静态图不删
+            if 旧:
+                全 = os.path.join(settings.MEDIA_ROOT, 旧.replace("/", os.sep))
+                if os.path.isfile(全):
+                    try:
+                        os.remove(全)
+                    except OSError:
+                        pass
+            messages.success(请求, "换回默认头像了。")
+            return redirect("后台个人")
+
+        # 没写动作 = 改密码（老表单没有这个隐藏字段，保持兼容）
         旧 = 请求.POST.get("旧密码") or ""
         新 = 请求.POST.get("新密码") or ""
         再 = 请求.POST.get("再输一次") or ""
@@ -386,9 +398,77 @@ def 个人中心(请求):
         {
             "我的文章数": 我的文章,
             "总数": 文章.objects.count(),
+            "能恢复默认头像": bool((getattr(本机配置, "头像", "") or "").strip()),
             "后台栏目": "个人",
         },
     )
+
+
+def _换头像(文件):
+    """把上传的图存成头像，并把路径写回 配置.py。返回 (成不成, 一句话)。"""
+    if not 文件:
+        return False, "没收到图片。"
+    if 文件.size > 图片上限:
+        return False, "图片太大了（上限 20MB）。"
+
+    名 = _安全文件名(文件.name)
+    扩展 = os.path.splitext(名)[1].lower()
+    if 扩展 not in 图片后缀:
+        return False, "只收图片（%s）。" % "、".join(sorted(图片后缀))
+    if not _看起来是图片(文件):
+        return False, "这个文件的内容不是图片（只看后缀判断不了）。"
+
+    目录 = os.path.join(settings.MEDIA_ROOT, "头像")
+    os.makedirs(目录, exist_ok=True)
+    # 固定叫「头像」，后缀跟着新图走：换头像时旧文件顺手删掉，不留一堆历史头像
+    目标名 = "头像" + 扩展
+    目标 = os.path.join(目录, 目标名)
+    with open(目标, "wb") as 写:
+        for 块 in 文件.chunks():
+            写.write(块)
+
+    # 换了后缀的话，把同名旧后缀的清掉
+    for 旧扩展 in 图片后缀:
+        if 旧扩展 != 扩展:
+            旧文件 = os.path.join(目录, "头像" + 旧扩展)
+            if os.path.isfile(旧文件):
+                try:
+                    os.remove(旧文件)
+                except OSError:
+                    pass
+
+    _写配置项("头像", "头像/" + 目标名)
+    return True, "头像换好了，刷新前台就能看到。"
+
+
+def _写配置项(键, 值):
+    """改 配置.py 里的某一项（只改这一行，别整份重写）。
+
+    为什么不用 网站设置 那段整份生成：那样每加一个配置项都要同步改两处，
+    早晚会忘（导出的配置里少了新项，保存一次就丢了）。这里只动目标行。
+    """
+    路径 = os.path.join(本机配置.根目录, "配置.py")
+    with open(路径, "r", encoding="utf-8") as 读:
+        行们 = 读.read().split("\n")
+
+    # 空值也写成空串，读回来才是 ""，不是「文件里没这一项」
+    新行 = "%s = %r" % (键, 值 or "")
+    找到 = False
+    for 序, 行 in enumerate(行们):
+        if 行.startswith(键 + " ") or 行.startswith(键 + "=") or 行.startswith(键 + "\t"):
+            行们[序] = 新行
+            找到 = True
+            break
+    if not 找到:
+        行们.append(新行)
+
+    with open(路径, "w", encoding="utf-8") as 写:
+        写.write("\n".join(行们))
+
+    # 本进程里立刻生效，不用等重启
+    import importlib
+
+    importlib.reload(本机配置)
 
 
 # ================================================================ 上传

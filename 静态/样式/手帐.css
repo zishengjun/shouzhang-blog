@@ -1774,6 +1774,48 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   box-shadow: var(--帐影);
 }
 
+/* 复制按钮：贴在右上角，平时半透明，鼠标移到代码块上才明显 */
+.复制码钮 {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 2;
+  padding: 3px 12px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  color: rgba(255, 255, 255, .72);
+  font-family: var(--帐楷);
+  font-size: 12.5px;
+  line-height: 1.7;
+  cursor: pointer;
+  opacity: .55;
+  transition: opacity .2s, background .2s, color .2s, border-color .2s;
+}
+
+.帐正文 .代码块:hover .复制码钮,
+.复制码钮:focus-visible { opacity: 1; }
+
+.复制码钮:hover {
+  background: rgba(255, 255, 255, .22);
+  color: #fff;
+  border-color: rgba(255, 255, 255, .5);
+}
+
+.复制码钮.成 {
+  opacity: 1;
+  background: rgba(120, 220, 160, .22);
+  border-color: rgba(120, 220, 160, .7);
+  color: #9df0bd;
+}
+
+.复制码钮.败 {
+  opacity: 1;
+  background: rgba(240, 120, 120, .22);
+  border-color: rgba(240, 120, 120, .7);
+  color: #ffb3b3;
+}
+
 .帐正文 .代码块::before {
   content: "代码";
   position: absolute;

@@ -2,6 +2,28 @@
 """所有页面共用的模板变量（侧栏、标题、页脚）。"""
 
 
+def 头像地址():
+    """头像的可用地址：后台传过就用上传的，否则退回静态默认图。
+
+    为什么放在这里：头像出现在 5 个模板里（前台侧栏、后台顶栏、后台侧栏、
+    个人中心、浏览器图标）。各处自己拼路径的话，一换头像就有地方漏改。
+    统一从这里出，模板里写 {{ 头像地址 }}。
+    """
+    import os
+
+    from django.conf import settings
+    from django.templatetags.static import static
+
+    import 配置 as 本机配置
+
+    存的 = (getattr(本机配置, "头像", "") or "").strip()
+    if 存的:
+        全 = os.path.join(settings.MEDIA_ROOT, 存的.replace("/", os.sep))
+        if os.path.isfile(全):
+            return settings.MEDIA_URL + 存的
+    return static("图/头像.png")
+
+
 def 站点信息(请求):
     import 配置 as 本机配置
 
@@ -11,6 +33,7 @@ def 站点信息(请求):
         "站点域名": 本机配置.站点域名,
         "一句话": 本机配置.一句话,
         "备案号": 本机配置.备案号,
+        "头像地址": 头像地址(),
     }
 
     # 代码块配色：Pygments 生成的，一次算好缓存在模块里

@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static %}{% load 头像 %}<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f7fbff">
 <title>{% block 标题 %}{{ 站点名 }}{% endblock %}</title>
 <meta name="description" content="{% block 描述 %}{{ 一句话 }}{% endblock %}">
-<link rel="icon" href="{% static '图/头像.png' %}">
+<link rel="icon" href="{% 头像 %}">
 <link rel="preload" as="image" href="{% static '图/背景.jpg' %}">
 <link rel="stylesheet" href="{% static '样式/基础.css' %}">
 <link rel="stylesheet" href="{% static '样式/布局.css' %}">
@@ -37,7 +37,7 @@
           <div class="云 云-c"></div>
         </div>
         <div class="头像框">
-          <img class="头像" src="{% static '图/头像.png' %}" alt="头像">
+          <img class="头像" src="{% 头像 %}" alt="头像">
         </div>
         <p class="头像下字">{{ 头像下字|default:"记录我的成长" }}</p>
       </div>
