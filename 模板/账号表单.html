@@ -27,6 +27,7 @@
     <p class="登录副">站长登录后直接进写作后台；访客登录后可以留言和点赞。</p>
     {% endif %}
 
+    {% if 被限流 %}<p class="登录错">{{ 被限流 }}</p>{% endif %}
     {% if 错误 %}<p class="登录错">{{ 错误 }}</p>{% endif %}
 
     <form method="post" action="{% if 标题 == '注册' %}{% url '注册' %}{% else %}{% url '登录' %}{% endif %}">

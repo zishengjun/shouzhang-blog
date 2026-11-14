@@ -18,8 +18,17 @@ import 配置 as 本机配置
 SECRET_KEY = 本机配置.密钥
 DEBUG = os.environ.get("博客调试", "0") == "1"
 
-# 走 frp 隧道，Host 由云服务器转发
-ALLOWED_HOSTS = ["*"]
+# 走 frp 隧道，Host 由云服务器转发。
+# 线上三个真实入口 + 本地调试才需要，不写 "*"：
+# 任意 Host 都接受的话，缓存投毒 / 钓鱼链接这类事会更容易做。
+ALLOWED_HOSTS = [
+    "zishumengxia.xyz",
+    "www.zishumengxia.xyz",
+    "47.107.31.94",
+    "127.0.0.1",
+    "localhost",
+]
+# 自己加了新域名就补一行在这里，否则访问会被 400 挡掉
 
 CSRF_TRUSTED_ORIGINS = [
     "https://zishumengxia.xyz",
@@ -127,9 +136,52 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 
 MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
 
+# 缓存：登录/注册/留言的限流计数放在这里。
+# 用进程内内存缓存就够（两个实例各自计数，个人站不会因为「分实例算」而被绕过 ——
+# 攻击者面对的是每个实例各自的 8 次上限，不是 16 次）。
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "博客限流",
+        "TIMEOUT": 3600,
+    }
+}
+
 # 会话有效期：半个月不用就重新登录
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 15
 SESSION_SAVE_EVERY_REQUEST = True
+
+# ---------------------------------------------------------------- 安全相关
+# 默认都在。单独拎出来是因为「本地用 http、线上用 https」得分开对待。
+
+# 会话 cookie 别让 JS 读到（挡 XSS 偷 cookie）
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = False   # 前端要读 csrftoken 才能放进请求头，这个必须 False
+
+# SameSite=Lax：跨站 POST 不带 cookie，等于多一层 CSRF 防线
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+
+# Secure 只在「本次请求确实走 https」时才要求。
+# 写死 True 会让本地 http://127.0.0.1:8090 登录不了（浏览器不会存这种 cookie）；
+# 写死 False 又会让线上的 cookie 能被明文链路偷走。
+# 用环境变量控制：线上启动脚本里设 博客走HTTPS=1。
+_走HTTPS = os.environ.get("博客走HTTPS", "0") == "1"
+SESSION_COOKIE_SECURE = _走HTTPS
+CSRF_COOKIE_SECURE = _走HTTPS
+
+# 反代过来的 https 要认得出来（nginx / frp 给 X-Forwarded-Proto 时）
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# 只允许本站被 iframe 同源嵌入，别处嵌不了（点劫持）
+X_FRAME_OPTIONS = "DENY"
+
+# 别让浏览器猜内容类型（挡住「把 .png 当 HTML 执行」那一类）
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+
+# MIME / 上传：限制单个请求最多多大，避免一个畸形请求把内存吃光
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 
 # 站内搜索用 LIKE，不需要全文索引
 

@@ -608,6 +608,16 @@ def 提交留言(请求, 别名):
         messages.error(请求, "昵称和内容都要填。")
         return redirect(对象.网址() + "#留言簿")
 
+    # 留言限流：同 IP 10 分钟最多 10 条。
+    # 就算全都要审核，也不能让脚本一分钟灌几百条把后台撑爆。
+    from . import 限流
+
+    能, 等 = 限流.还能试吗("留言", 请求, 10, 600)
+    if not 能:
+        messages.error(请求, "留言太频繁了，歇 %d 分钟再来吧。" % max(1, 等 // 60))
+        return redirect(对象.网址() + "#留言簿")
+    限流.数一下("留言", 请求, 10, 600)
+
     是站长 = bool(作者 and 作者.is_staff)
     留言.objects.create(
         文章=对象,

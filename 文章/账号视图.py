@@ -20,6 +20,12 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .models import 点赞, 留言, 文章
+from . import 限流
+
+# 限流参数（桶名, 上限, 窗口秒）。想放宽/收紧就改这里。
+登录上限, 登录窗口 = 8, 600        # 同 IP 10 分钟最多失败 8 次
+注册上限, 注册窗口 = 5, 3600       # 同 IP 1 小时最多 5 个账号
+留言上限, 留言窗口 = 10, 600       # 同 IP 10 分钟最多 10 条留言
 
 # 用户名只允许这些：字母、数字、下划线、汉字，2~20 位。
 # 别放开成任意字符 —— 用户名会出现在留言、URL 里，逗号和斜杠都会惹麻烦。
@@ -74,6 +80,19 @@ def 注册(请求):
     填的 = {"username": "", "email": ""}
 
     if 请求.method == "POST":
+        # 注册限流：同 IP 一小时最多 5 个账号。
+        # 这里先「计数」再「判断」——不管这次注册成不成功都算一次尝试。
+        # 只统计成功的话，脚本可以拿重复用户名反复试，限流等于没有（踩过）。
+        能, 等 = 限流.数一下("注册", 请求, 注册上限, 注册窗口)
+        if not 能:
+            return render(请求, "账号表单.html", _补通用(请求, {
+                "错误们": {},
+                "填的": 填的,
+                "下一步": 下一步,
+                "标题": "注册",
+                "被限流": "注册太频繁了，请等 %d 分钟再试。" % max(1, 等 // 60),
+            }))
+
         填的["username"] = (请求.POST.get("username") or "").strip()
         填的["email"] = (请求.POST.get("email") or "").strip()
         密码 = 请求.POST.get("password") or ""
@@ -118,13 +137,24 @@ def 登录页(请求):
     用户名 = ""
 
     if 请求.method == "POST":
+        # 先看封没封：没到上限才允许尝试。
+        # 不挡的话，撞库脚本一晚上就能把「zisheng」的密码穷举出来。
+        能, 等 = 限流.还能试吗("登录", 请求, 登录上限, 登录窗口)
+        if not 能:
+            数据 = {"用户名": (请求.POST.get("username") or "").strip(), "下一步": 下一步,
+                    "标题": "登录", "被限流": "密码错太多次了，请等 %d 分钟再试。"
+                    % max(1, 等 // 60)}
+            return render(请求, "账号表单.html", _补通用(请求, 数据))
+
         用户名 = (请求.POST.get("username") or "").strip()
         用户 = authenticate(请求, username=用户名, password=请求.POST.get("password") or "")
         if 用户 is None:
+            限流.数一下("登录", 请求, 登录上限, 登录窗口)   # 只记失败
             错误 = "用户名或密码不对，再试一次。"
         elif not 用户.is_active:
             错误 = "这个账号被停用了。"
         else:
+            限流.清零("登录", 请求)                          # 成功就清空计数
             登录(请求, 用户)
             return redirect(去哪(用户, 下一步))
 
