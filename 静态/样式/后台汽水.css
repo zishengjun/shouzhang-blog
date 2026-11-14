@@ -312,6 +312,17 @@ body.后台 {
 .表单行 .文件控件 a { color: var(--主深); }
 .表单行 .文件控件 input[type="checkbox"] { width: 15px; height: 15px; }
 
+/* 安利表单里「自动获取网站图标」那一行：按钮和说明并排，别把表单撑高 */
+.抓图标行 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.抓图标行 .说明 { margin: 0; font-size: 12.5px; }
+
 .表单错 { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: #d3405c; }
 
 .表单总错 {

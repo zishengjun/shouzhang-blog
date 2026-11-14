@@ -6,7 +6,7 @@
 
 {% block 头部 %}
 <!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=17">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=18">
 {% endblock %}
 
 {% block 脚本 %}
@@ -189,7 +189,17 @@
       <nav class="帐翻页" aria-label="翻页">
         {% if 页.has_previous %}<a class="帐翻" href="{{ 上页串 }}">‹ 往前翻</a>
         {% else %}<span class="帐翻 灰">‹ 往前翻</span>{% endif %}
-        <span class="帐页数">第<b>{{ 页.number }}</b>页 / 共 {{ 页.paginator.num_pages }} 页</span>
+
+        {% comment %}页码：1 … 4 5 [6] 7 … 12，省略号只是断开处的占位{% endcomment %}
+        <span class="帐页码们">
+          {% for 项 in 页码们 %}
+            {% if 项.号 %}
+              {% if 项.当前 %}<span class="帐页码 当前" aria-current="page">{{ 项.号 }}</span>
+              {% else %}<a class="帐页码" href="{{ 项.串 }}">{{ 项.号 }}</a>{% endif %}
+            {% else %}<span class="帐页码 省略">…</span>{% endif %}
+          {% endfor %}
+        </span>
+
         {% if 页.has_next %}<a class="帐翻" href="{{ 下页串 }}">往后翻 ›</a>
         {% else %}<span class="帐翻 灰">往后翻 ›</span>{% endif %}
       </nav>

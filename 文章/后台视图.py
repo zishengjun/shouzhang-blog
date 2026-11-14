@@ -561,8 +561,14 @@ def 网站设置(请求):
             ("一句话", "风带来了故事的种子，时间使之发芽~"),
             ("备案号", ""),
             ("头像下字", "记录我的成长"),
+            # 「关于这个站」页的正文也能在这儿改：副题一行，正文写 Markdown
+            ("关于副题", "与众期待，共同成长 —— 写给路过这里的你。"),
         ]:
             _写配置项(键, (改.get(键) or 默认).strip())
+
+        # 正文允许留空（留空就回到模板里的默认那封信），所以不给默认值，
+        # 而且不能 strip 掉 —— 保留用户写的首尾空行，Markdown 靠它分段。
+        _写配置项("关于正文", 改.get("关于正文") or "")
 
         messages.success(请求, "已保存。刷新前台就能看到。")
         return redirect("后台设置")
@@ -575,6 +581,8 @@ def 网站设置(请求):
             "一句话": 本机配置.一句话,
             "备案号": 本机配置.备案号,
             "头像下字": getattr(本机配置, "头像下字", "记录我的成长"),
+            "关于副题": getattr(本机配置, "关于副题", ""),
+            "关于正文": getattr(本机配置, "关于正文", ""),
         },
         "后台栏目": "设置",
     }
@@ -742,23 +750,143 @@ def _看起来是图片(文件):
     文件.seek(0)
     头 = 文件.read(32)
     文件.seek(0)
+    return _按文件头认图(头) is not None
 
+
+def _按文件头认图(头):
+    """认文件头，返回该用什么后缀存；认不出返回 None。
+
+    上传和「自动抓网站图标」共用这一套，两边判定标准必须一致。
+    """
     特征 = [
-        b"\x89PNG\r\n\x1a\n",  # PNG
-        b"\xff\xd8\xff",  # JPEG
-        b"GIF87a",  # GIF
-        b"GIF89a",
-        b"BM",  # BMP
+        (b"\x89PNG\r\n\x1a\n", ".png"),
+        (b"\xff\xd8\xff", ".jpg"),
+        (b"GIF87a", ".gif"),
+        (b"GIF89a", ".gif"),
+        (b"BM", ".bmp"),
+        (b"\x00\x00\x01\x00", ".ico"),  # Windows 图标，浏览器都认
+        (b"\x00\x00\x02\x00", ".ico"),  # 光标文件，同族，一起当图标
     ]
-    if any(头.startswith(x) for x in 特征):
-        return True
+    for 魔数, 后缀 in 特征:
+        if 头.startswith(魔数):
+            return 后缀
     # WebP: RIFF....WEBP
     if 头[:4] == b"RIFF" and 头[8:12] == b"WEBP":
-        return True
+        return ".webp"
     # AVIF / HEIC：ftyp 盒子
     if 头[4:8] == b"ftyp":
-        return True
-    return False
+        return ".avif"
+    return None
+
+
+# ---------------------------------------------------------------- 抓网站图标
+# 这些主机名 / 网段是「内网」，不许抓：不然填个 127.0.0.1 就能让服务器
+# 替人去探内网服务（SSRF）。这是自用站，风险不大，但顺手挡掉更省心。
+_内网主机 = re.compile(
+    r"^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|169\.254\.|"
+    r"172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|.*\.local$)",
+    re.IGNORECASE,
+)
+图标上限 = 1024 * 1024  # 抓回来的图标最多 1MB，再大就不是图标了
+
+
+def _抓网站图标(地址):
+    """去目标网站抓它的图标，存进 上传/安利/。返回 (相对路径 or None, 一句话)。
+
+    两种找法，按优先级：
+      1. 读首页 HTML，找 <link rel="icon"> / apple-touch-icon —— 现代站点都在这里写明
+      2. 退回老规矩 /favicon.ico ——二十年前的做法，现在还有一大半站管用
+
+    抓不到、是 SVG、或者不是图片内容，都老实返回失败，让前台退回首字贴纸。
+    """
+    from urllib.parse import urljoin, urlparse
+
+    import urllib.request
+
+    地址 = (地址 or "").strip()
+    if not 地址:
+        return None, "先填网址，才知道去哪儿抓图标。"
+    if not 地址.startswith(("http://", "https://")):
+        地址 = "https://" + 地址
+
+    解析 = urlparse(地址)
+    if 解析.scheme not in ("http", "https") or not 解析.netloc:
+        return None, "这个网址看不懂，填个完整的试试。"
+    if _内网主机.match(解析.hostname or ""):
+        return None, "内网地址不给抓（本机、局域网都不行）。"
+
+    请求头 = {"User-Agent": "Mozilla/5.0 (compatible; blog-icon-fetcher/1.0)"}
+    # User-Agent 一类的 HTTP 头只能是 latin-1，写中文会当场 UnicodeEncodeError（踩过）。
+    # 这里一律用纯英文，别为了好看塞中文进去。
+
+    def 下载(网址):
+        try:
+            响应 = urllib.request.urlopen(
+                urllib.request.Request(网址, headers=请求头), timeout=8
+            )
+            数据 = 响应.read(图标上限 + 1)
+        except Exception:
+            return None
+        if not 数据 or len(数据) > 图标上限:
+            return None
+        return 数据
+
+    # 1. 先去首页找 <link rel="...icon...">
+    候选 = []
+    try:
+        响应 = urllib.request.urlopen(
+            urllib.request.Request(地址, headers=请求头), timeout=8
+        )
+        网页 = 响应.read(400_000)
+        编码 = 响应.headers.get_content_charset() or "utf-8"
+        文本 = 网页.decode(编码, errors="ignore")
+        # 不用 HTML 解析器：只要找出所有 <link ...>，挑 rel 里有 icon 的
+        for 标签 in re.findall(r"<link\b[^>]*>", 文本, flags=re.IGNORECASE):
+            if not re.search(r'rel\s*=\s*["\']?[^"\'>]*icon', 标签, re.IGNORECASE):
+                continue
+            命中 = re.search(r'href\s*=\s*["\']([^"\']+)["\']', 标签, re.IGNORECASE)
+            if 命中:
+                候选.append(urljoin(地址, 命中.group(1).strip()))
+        # apple-touch-icon 往往是大图，放前面优先用
+        候选.sort(key=lambda u: 0 if "apple-touch-icon" in u else 1)
+    except Exception:
+        pass  # 首页打不开也没事，还有 /favicon.ico 这条退路
+
+    候选.append(urljoin(地址, "/favicon.ico"))
+
+    见过 = set()
+    for 图址 in 候选:
+        if 图址 in 见过:
+            continue
+        见过.add(图址)
+        if 图址.lower().split("?")[0].endswith(".svg"):
+            continue  # SVG 不收：本质是 XML，能内嵌脚本，上传目录又是公开可读的
+        数据 = 下载(图址)
+        if not 数据:
+            continue
+        后缀 = _按文件头认图(数据[:32])
+        if not 后缀:
+            continue
+
+        # 文件名用域名，同一个站再抓一次就覆盖自己那一个，不留满地垃圾
+        主名 = _安全文件名((解析.hostname or "图标").replace(".", "_"))[:40] or "图标"
+        目录 = os.path.join(settings.MEDIA_ROOT, "安利")
+        os.makedirs(目录, exist_ok=True)
+        文件名 = 主名 + 后缀
+        with open(os.path.join(目录, 文件名), "wb") as 写:
+            写.write(数据)
+        # 换后缀了就把旧后缀那份清掉（比如先从 .ico 抓到 .png）
+        for 旧后缀 in 图片后缀 | {".ico"}:
+            if 旧后缀 != 后缀:
+                旧路径 = os.path.join(目录, 主名 + 旧后缀)
+                if os.path.isfile(旧路径):
+                    try:
+                        os.remove(旧路径)
+                    except OSError:
+                        pass
+        return "安利/" + 文件名, "图标抓到了。"
+
+    return None, "没抓到这个站的图标（它可能只给了 SVG，或者挡了外部请求），手动传一张也行。"
 
 
 def _落盘(文件, 子目录, 上限):
@@ -1104,7 +1232,22 @@ def _媒体编辑(请求, 种, 编号=None):
         表单 = 说明书["表单"](请求.POST, 请求.FILES, instance=对象)
         if 表单.is_valid():
             对象 = 表单.save()
+            已传图 = bool(请求.FILES.get("封面"))
+            抓说明 = ""
+            # 安利：没传图的时候，要么用户点了「自动获取图标」，要么保存时顺手补一张。
+            两样都要 = 种 == "安" and not 已传图
+            if 两样都要:
+                手动抓 = 请求.POST.get("抓图标") == "1"
+                # 「保存时自动补」只补从来没图的那条，别把用户挑好的图冲掉
+                该补 = 手动抓 or not (对象.封面 and 对象.封面.name)
+                if 该补:
+                    相对路径, 抓说明 = _抓网站图标(对象.地址)
+                    if 相对路径:
+                        对象.封面 = 相对路径
+                        对象.save(update_fields=["封面"])
             messages.success(请求, "「%s」已保存" % getattr(对象, 说明书["标题字段"]))
+            if 抓说明:
+                (messages.success if 对象.封面 else messages.warning)(请求, 抓说明)
             if 请求.POST.get("继续") == "1":
                 return redirect(说明书["编辑路由"], 编号=对象.pk)
             return _回列表(说明书, getattr(对象, 分栏字段) if 分栏字段 else None)

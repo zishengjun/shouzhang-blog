@@ -5,13 +5,16 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=17">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=18">
 {% endblock %}
 
 {% block 主区 %}
 {% comment %}
 关于 = 夹在手帐最后的一封信。
 侧栏不再单独放「关于」，入口是首页右下角那句「与众期待，共同成长！」。
+
+正文现在能在后台「网站设置 → 关于这个站」里改（配置.关于正文，写 Markdown）。
+后台填过就用后台那份；没填过，就显示下面这段写死的默认信，页面不会开天窗。
 {% endcomment %}
 <div class="帐纸">
   <header class="帐页眉">
@@ -21,7 +24,7 @@
         <span>{{ 今日|date:"Y.m.d" }} · {{ 今日星期 }}</span>
       </p>
       <h1 class="帐大题"><span class="帐荧光">关于这个站</span></h1>
-      <p class="帐副题">与众期待，共同成长 —— 写给路过这里的你。</p>
+      <p class="帐副题">{{ 关于副题|default:"与众期待，共同成长 —— 写给路过这里的你。" }}</p>
     </div>
   </header>
 
@@ -29,6 +32,10 @@
     <span class="帐胶带 樱粉 帐关于左胶"></span>
     <span class="帐胶带 薄荷 帐关于右胶"></span>
 
+    {% if 关于正文HTML %}
+    {# 后台写的那份。渲染出来是 HTML（Markdown 转的），不要再套段落标签 #}
+    <div class="帐关于正文">{{ 关于正文HTML|safe }}</div>
+    {% else %}
     <p class="帐信抬头">见字如面：</p>
 
     <p>你好，我是<b>子书梦夏</b>。这里是我的个人博客 —— 写点学习笔记、生活琐事，和自己做的小东西。
@@ -49,6 +56,7 @@
 
     <h2>找我</h2>
     <p>在任意一篇文章底下留言就能找到我；想交换友链，去侧栏的 <a href="{% url '安利' %}#友链">安利</a> 页看看那张名片。</p>
+    {% endif %}
 
     <p class="帐信落款">—— 子书梦夏<br><small>{{ 站点域名 }}{% if 备案号 %} · {{ 备案号 }}{% endif %}</small></p>
     <span class="帐方章">梦夏亲笔</span>

@@ -872,6 +872,50 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 .帐页数 { color: var(--帐墨浅); }
 .帐页数 b { font-family: var(--帐衬线); font-size: 20px; color: var(--帐红); padding: 0 3px; }
 
+/* 页码按钮：一枚枚小方纸片，当前页用红笔圈出来 */
+.帐页码们 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.帐页码 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 7px;
+  background: var(--帐卡纸);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+  color: var(--帐墨浅);
+  font-family: var(--帐衬线);
+  font-size: 15px;
+  transition: transform .22s var(--帐缓), color .2s, background .2s;
+}
+
+.帐页码:hover { transform: translateY(-2px); color: var(--帐红); }
+
+/* 当前页：像用红笔圈住，不跟随悬停跳动 */
+.帐页码.当前 {
+  background: var(--帐红);
+  color: #fff;
+  font-weight: 700;
+  transform: none;
+  cursor: default;
+}
+
+.帐页码.省略 {
+  min-width: 18px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--帐墨淡);
+  letter-spacing: 1px;
+}
+
 /* ============================================================ 空白页 */
 .帐空 {
   position: relative;
@@ -2878,6 +2922,45 @@ body.手帐页 .主区 ::selection { background: rgba(255, 210, 90, .62); color:
 .帐信抬头 { font-family: var(--帐楷); font-size: 18px; }
 .帐信落款 { margin-top: 34px !important; text-align: right; font-family: var(--帐楷); font-size: 17px; }
 .帐信落款 small { font-family: var(--帐衬线); font-size: 12px; color: var(--帐墨淡); }
+
+/* 后台写的正文（Markdown 渲染出来的 HTML）。行距跟着 34px 的横线走，
+   段落之间留一整行（34px）刚好落在线上，看着像换行另起一段的手写体。 */
+.帐关于正文 h1,
+.帐关于正文 h2,
+.帐关于正文 h3 { margin: 34px 0 0; font-family: var(--帐楷); font-size: 20px; line-height: 34px; }
+.帐关于正文 h1 { font-size: 23px; }
+.帐关于正文 h3 { font-size: 17.5px; }
+.帐关于正文 h2::before,
+.帐关于正文 h1::before { content: "✦ "; color: var(--帐金); }
+.帐关于正文 p + p { margin-top: 34px; }
+.帐关于正文 ul,
+.帐关于正文 ol { margin: 0; padding-left: 1.5em; }
+.帐关于正文 li { line-height: 34px; }
+.帐关于正文 li::marker { color: var(--帐金); }
+.帐关于正文 blockquote {
+  margin: 14px 0 0;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--帐红浅, #e3a3a3);
+  color: var(--帐墨浅);
+  font-family: var(--帐楷);
+}
+.帐关于正文 code {
+  padding: 1px 5px;
+  background: #f3ece0;
+  border-radius: 3px;
+  font-size: .92em;
+}
+.帐关于正文 pre {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  background: #2e2a27;
+  border-radius: 4px;
+  overflow-x: auto;
+  line-height: 1.7;
+}
+.帐关于正文 pre code { padding: 0; background: none; color: #e8e2d7; }
+.帐关于正文 img { max-width: 100%; height: auto; border-radius: 3px; }
+.帐关于正文 hr { margin: 34px 0; border: 0; border-top: 1px dashed var(--帐线, #d8ccb4); }
 .帐关于信 .帐方章 { right: 28px; bottom: 34px; }
 
 /* ============================================================ 手机竖屏（v16）

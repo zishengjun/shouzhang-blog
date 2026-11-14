@@ -32,7 +32,16 @@
             <label class="表单标">{{ 字段 }}{{ 字段.label }}</label>
             {% else %}
             <label class="表单标" for="{{ 字段.id_for_label }}">{{ 字段.label }}{% if 字段.field.required %} <span style="color:#f0607e">*</span>{% endif %}</label>
-            {% if 字段.field.widget.input_type == 'file' %}<div class="文件控件">{{ 字段 }}</div>{% else %}{{ 字段 }}{% endif %}
+            {% if 字段.field.widget.input_type == 'file' %}
+            <div class="文件控件">{{ 字段 }}</div>
+            {% if 种 == '安' and 字段.name == '封面' %}
+            {% comment %}安利：可以先按网址把对方网站的图标抓回来，省得手动存图再传{% endcomment %}
+            <div class="抓图标行">
+              <button class="按钮 次" type="submit" name="抓图标" value="1">🔍 自动获取网站图标</button>
+              <span class="说明">保存时会照着「网址」去抓，抓不到就还用手动传的图。</span>
+            </div>
+            {% endif %}
+            {% else %}{{ 字段 }}{% endif %}
             {% endif %}
             {% if 字段.help_text %}<p class="说明">{{ 字段.help_text }}</p>{% endif %}
             {% if 字段.errors %}<ul class="表单错">{% for 错 in 字段.errors %}<li>{{ 错 }}</li>{% endfor %}</ul>{% endif %}
