@@ -160,10 +160,18 @@ class 友链(models.Model):
 
 
 class 留言(models.Model):
-    """文章底下的留言。默认要审核：个人站点不做反垃圾会被灌爆。"""
+    """文章底下的留言。默认要审核：个人站点不做反垃圾会被灌爆。
+
+    登录后再留言，会把账号记在「作者」上：站点主人（staff）留的言直接算通过，
+    不用自己审自己；昵称也默认取账号名，省得每次手打。
+    """
 
     文章 = models.ForeignKey(
         文章, verbose_name="文章", on_delete=models.CASCADE, related_name="留言集"
+    )
+    作者 = models.ForeignKey(
+        User, verbose_name="账号", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="留言集", help_text="登录后留言才有；匿名留言为空",
     )
     昵称 = models.CharField("昵称", max_length=40)
     邮箱 = models.EmailField("邮箱", blank=True, default="")
@@ -178,6 +186,31 @@ class 留言(models.Model):
 
     def __str__(self):
         return "%s 在《%s》" % (self.昵称, self.文章.标题)
+
+
+class 点赞(models.Model):
+    """一个人对一篇文章只能赞一次；再点就是取消（直接删掉这行）。
+
+    为什么按账号而不是按 IP / cookie：数字要可信。这个站是个人博客，
+    登录过的朋友点一下赞就够了，刷出来的数字没意义。
+    """
+
+    文章 = models.ForeignKey(
+        文章, verbose_name="文章", on_delete=models.CASCADE, related_name="点赞集"
+    )
+    用户 = models.ForeignKey(User, verbose_name="账号", on_delete=models.CASCADE, related_name="点赞集")
+    时间 = models.DateTimeField("时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "点赞"
+        ordering = ["-时间"]
+        # 数据库层面挡住重复：并发连点也只会有这一行
+        constraints = [
+            models.UniqueConstraint(fields=["文章", "用户"], name="一人一篇只赞一次"),
+        ]
+
+    def __str__(self):
+        return "%s 赞了《%s》" % (self.用户.username, self.文章.标题)
 
 
 # ================================================================ 音乐台 / 放映室

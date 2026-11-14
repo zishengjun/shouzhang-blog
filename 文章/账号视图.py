@@ -1,0 +1,214 @@
+# -*- coding: utf-8 -*-
+"""访客账号：注册、登录、我的账户、点赞。
+
+权限只有两种，用 Django 自带的 is_staff 区分，不另建角色表：
+  · 站长（is_staff=True）：登录后底部直接进 /写/ 写作后台
+  · 访客（普通账号）：能留言、能点赞，进「我的账户」看自己的东西，进不了 /写/
+
+为什么不给访客开一个「评论管理」：评论审核、改站点设置这些一旦放开，
+任何一个注册用户都能清空你的博客。前台只需要「能互动」。
+"""
+import re
+
+from django.contrib import messages
+from django.contrib.auth import authenticate, login as 登录, logout as 退出
+from django.contrib.auth.models import User
+from django.db import IntegrityError
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from .models import 点赞, 留言, 文章
+
+# 用户名只允许这些：字母、数字、下划线、汉字，2~20 位。
+# 别放开成任意字符 —— 用户名会出现在留言、URL 里，逗号和斜杠都会惹麻烦。
+_用户名式 = re.compile(r"^[\w\u4e00-\u9fa5]{2,20}$")
+
+
+def 安全下一步(值, 默认=""):
+    """只允许站内路径，避免 ?下一步=https://坏站点 把人带走（开放重定向）。
+
+    默认返回空串而不是某个页面：调用方靠「空串」判断「用户没有指定去处」，
+    从而按身份分流（站长进后台、访客进我的账户）。如果这里塞一个默认页，
+    站长登录也会被送到访客页 —— 踩过。
+    """
+    值 = (值 or "").strip()
+    if 值.startswith("/") and not 值.startswith("//") and not 值.startswith("/\\"):
+        return 值
+    return 默认
+
+
+def 去哪(用户, 下一步=""):
+    """登录成功后按身份分流：站长进写作后台，访客回他刚才在的地方。
+
+    跳转一律用 URL 名字（reverse），别写死 "/我的/" —— 中文路径在重定向头里
+    会被百分号编码，测试和日志里对不上，也不利于换部署前缀。
+    """
+    if 下一步:
+        return 下一步
+    return reverse("后台首页") if 用户.is_staff else reverse("我的账户")
+
+
+def _补通用(请求, 数据):
+    """登录 / 注册 / 我的账户也要通用数据（侧栏导航、「请求」变量），
+    否则侧栏是空的、模板里 {{ 请求.user }} 取不到东西。
+
+    views 会 import 本模块吗？不会 —— 是本模块在函数里 import views，
+    这样不会形成循环导入。
+    """
+    from .views import 带通用数据, 今日手帐抬头
+
+    数据 = 带通用数据(请求, 数据, 栏目=数据.get("栏目", ""))
+    数据.update(今日手帐抬头())
+    return 数据
+
+
+# ================================================================ 注册
+def 注册(请求):
+    if 请求.user.is_authenticated:
+        return redirect(去哪(请求.user))
+
+    下一步 = 安全下一步(请求.GET.get("下一步") or 请求.POST.get("下一步"), reverse("我的账户"))
+    错误们 = {}
+    填的 = {"username": "", "email": ""}
+
+    if 请求.method == "POST":
+        填的["username"] = (请求.POST.get("username") or "").strip()
+        填的["email"] = (请求.POST.get("email") or "").strip()
+        密码 = 请求.POST.get("password") or ""
+        再输 = 请求.POST.get("password2") or ""
+
+        if not _用户名式.match(填的["username"]):
+            错误们["username"] = "用户名 2~20 位，只能用字母、数字、下划线或汉字。"
+        elif User.objects.filter(username__iexact=填的["username"]).exists():
+            错误们["username"] = "这个用户名已经有人用了，换一个吧。"
+        if len(密码) < 8:
+            错误们["password"] = "密码至少 8 位。"
+        elif 密码 != 再输:
+            错误们["password"] = "两次输入的密码不一样。"
+        if 填的["email"] and "@" not in 填的["email"]:
+            错误们["email"] = "邮箱格式看着不对（也可以留空）。"
+
+        if not 错误们:
+            try:
+                新用户 = User.objects.create_user(
+                    username=填的["username"], email=填的["email"], password=密码
+                )
+            except IntegrityError:
+                # 两个人同时抢同一个名字，数据库唯一约束兜底
+                错误们["username"] = "这个用户名已经有人用了，换一个吧。"
+            else:
+                # 注册完直接登进去，省得再打一遍密码
+                登录(请求, authenticate(请求, username=填的["username"], password=密码))
+                messages.success(请求, "欢迎！账号建好啦，以后用这个登录就能留言和点赞。")
+                return redirect(下一步)
+
+    数据 = {"错误们": 错误们, "填的": 填的, "下一步": 下一步, "标题": "注册"}
+    return render(请求, "账号表单.html", _补通用(请求, 数据))
+
+
+# ================================================================ 登录（站长和访客同一个入口）
+def 登录页(请求):
+    if 请求.user.is_authenticated:
+        return redirect(去哪(请求.user))
+
+    下一步 = 安全下一步(请求.GET.get("下一步") or 请求.POST.get("下一步"))
+    错误 = ""
+    用户名 = ""
+
+    if 请求.method == "POST":
+        用户名 = (请求.POST.get("username") or "").strip()
+        用户 = authenticate(请求, username=用户名, password=请求.POST.get("password") or "")
+        if 用户 is None:
+            错误 = "用户名或密码不对，再试一次。"
+        elif not 用户.is_active:
+            错误 = "这个账号被停用了。"
+        else:
+            登录(请求, 用户)
+            return redirect(去哪(用户, 下一步))
+
+    数据 = {"错误": 错误, "用户名": 用户名, "下一步": 下一步, "标题": "登录"}
+    return render(请求, "账号表单.html", _补通用(请求, 数据))
+
+
+def 退出登录(请求):
+    退出(请求)
+    messages.success(请求, "已经退出了，随时回来。")
+    return redirect("/")
+
+
+# ================================================================ 我的账户
+def 我的账户(请求):
+    """访客登录后看到的地方：自己的留言、点过的赞、改密码。
+
+    站长也会看到这里（比如从留言区点进来），页面上多一个「去写作后台」的入口。
+    """
+    if not 请求.user.is_authenticated:
+        return redirect(reverse("登录") + "?下一步=" + reverse("我的账户"))
+
+    改了密码 = False
+    if 请求.method == "POST":
+        旧 = 请求.POST.get("旧密码") or ""
+        新 = 请求.POST.get("新密码") or ""
+        再 = 请求.POST.get("再输一次") or ""
+        if not 请求.user.check_password(旧):
+            messages.error(请求, "旧密码不对")
+        elif len(新) < 8:
+            messages.error(请求, "新密码至少 8 位")
+        elif 新 != 再:
+            messages.error(请求, "两次输入不一样")
+        else:
+            请求.user.set_password(新)
+            请求.user.save()
+            # 改完密码当前会话会失效，得重新登一次，不然刷新就被踢出去
+            登录(请求, 请求.user)
+            messages.success(请求, "密码改好了")
+            改了密码 = True
+        if not 改了密码:
+            return redirect(reverse("我的账户"))
+
+    我的留言 = (
+        留言.objects.filter(作者=请求.user).select_related("文章").order_by("-创建时间")
+    )
+    我的点赞 = (
+        点赞.objects.filter(用户=请求.user).select_related("文章", "文章__分类").order_by("-时间")
+    )
+    数据 = {
+        "我的留言": 我的留言,
+        "我的点赞": 我的点赞,
+        "留言数": 我的留言.count(),
+        "点赞数": 我的点赞.count(),
+        "待审数": 我的留言.filter(已通过=False).count(),
+        "标题": "我的账户",
+    }
+    return render(请求, "我的账户.html", _补通用(请求, dict(数据, 栏目="我的账户")))
+
+
+# ================================================================ 点赞
+@require_POST
+def 点赞按钮(请求, 别名):
+    """点一下赞，再点一下取消。只收 AJAX（返回 JSON），不做整页刷新。
+
+    并发连点靠数据库的「一人一篇只赞一次」约束兜底
+    （get_or_create 在 Competition 时会抛 IntegrityError，这里接住当已赞处理）。
+    """
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"ok": False, "未登录": True, "去": reverse("登录")},
+            status=401,
+        )
+
+    对象 = get_object_or_404(文章, 别名=别名, 已发布=True)
+    已有 = 点赞.objects.filter(文章=对象, 用户=请求.user).first()
+    if 已有:
+        已有.delete()
+        已赞 = False
+    else:
+        try:
+            点赞.objects.create(文章=对象, 用户=请求.user)
+        except IntegrityError:
+            pass  # 同时点了两下，另一条已经建好，当作已赞
+        已赞 = True
+
+    return JsonResponse({"ok": True, "已赞": 已赞, "赞数": 对象.点赞集.count()})

@@ -32,6 +32,9 @@ def 带通用数据(请求, 数据, 栏目=""):
     请求._当前栏目 = 栏目
     数据.setdefault("前缀", 取前缀(请求))
     数据.setdefault("栏目", 栏目)
+    # 模板里统一用「请求.user」判断身份。Django 只提供 request / user 这两个名字，
+    # 不提供中文的「请求」，所以这里显式塞进去 —— 侧栏底部要按身份换链接。
+    数据.setdefault("请求", 请求)
     return 数据
 
 
@@ -394,6 +397,10 @@ def 文章页(请求, 别名):
     # 正文只渲染一次：模板要用，目录也要从里面抽，别让 Markdown 跑两遍
     正文网页 = 对象.正文网页()
 
+    # 点赞：总数 + 当前这个人赞过没有（没登录就只显示总数）
+    点赞集 = 对象.点赞集.all()
+    我赞过 = 请求.user.is_authenticated and 点赞集.filter(用户=请求.user).exists()
+
     数据 = 带通用数据(
         请求,
         {
@@ -405,6 +412,8 @@ def 文章页(请求, 别名):
             "留言集": 对象.留言集.filter(已通过=True),
             "上一篇": 对象.上一篇(),
             "下一篇": 对象.下一篇(),
+            "赞数": 点赞集.count(),
+            "我赞过": 我赞过,
         },
         # 文章是「我的主页」里翻开的一页，侧栏书签停在「我的主页」
         栏目="主页",
@@ -588,19 +597,32 @@ def 提交留言(请求, 别名):
     内容 = (请求.POST.get("内容") or "").strip()[:2000]
     邮箱 = (请求.POST.get("邮箱") or "").strip()[:200]
 
+    # 登录过的访客：昵称默认取账号名；站长自己的留言直接通过，不用自己审自己
+    作者 = 请求.user if 请求.user.is_authenticated else None
+    if 作者 and not 昵称:
+        昵称 = 作者.username
+    if 作者 and not 邮箱:
+        邮箱 = 作者.email or ""
+
     if not 昵称 or not 内容:
         messages.error(请求, "昵称和内容都要填。")
         return redirect(对象.网址() + "#留言簿")
 
+    是站长 = bool(作者 and 作者.is_staff)
     留言.objects.create(
         文章=对象,
+        作者=作者,
         昵称=昵称,
         邮箱=邮箱,
         内容=内容,
-        已通过=False,
+        # 站长发言不用审；访客的照旧等审核，挡垃圾评论
+        已通过=是站长,
         来源IP=_取IP(请求),
     )
-    messages.success(请求, "留言收到了，等我看过就会显示出来。")
+    if 是站长:
+        messages.success(请求, "留言已经贴上墙了。")
+    else:
+        messages.success(请求, "留言收到了，等我看过就会显示出来。")
     return redirect(对象.网址() + "#留言簿")
 
 

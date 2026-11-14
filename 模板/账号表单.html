@@ -1,0 +1,72 @@
+{% extends "基页.html" %}
+{% load static %}
+
+{% block 标题 %}{{ 标题 }} · {{ 站点名 }}{% endblock %}
+{% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
+
+{% block 头部 %}
+{% comment %}账号.css 用了手帐.css 里的变量（--帐红 等），必须先加载手帐.css{% endcomment %}
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=10">
+<link rel="stylesheet" href="{% static '样式/账号.css' %}?v=1">
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+登录 / 注册共用这一张卡（视图里传「标题」区分）。
+站长登录后直接进 /写/ 写作后台，访客登录后回自己刚才在的页面或「我的账户」。
+{% endcomment %}
+<section class="登录区">
+  <div class="登录卡 帐登录卡">
+    <span class="帐胶带 薄荷"></span>
+
+    {% if 标题 == "注册" %}
+    <h1 class="登录题">注册一个账号</h1>
+    <p class="登录副">登录之后就能留言、给文章点赞。<b>看文章永远不用登录。</b></p>
+    {% else %}
+    <h1 class="登录题">登录</h1>
+    <p class="登录副">站长登录后直接进写作后台；访客登录后可以留言和点赞。</p>
+    {% endif %}
+
+    {% if 错误 %}<p class="登录错">{{ 错误 }}</p>{% endif %}
+
+    <form method="post" action="{% if 标题 == '注册' %}{% url '注册' %}{% else %}{% url '登录' %}{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="下一步" value="{{ 下一步 }}">
+
+      <label class="登录标" for="账号名">用户名</label>
+      <input class="登录框{% if 错误们.username %} 错{% endif %}" id="账号名" type="text" name="username"
+             value="{% if 填的 %}{{ 填的.username }}{% else %}{{ 用户名 }}{% endif %}" autocomplete="username" required autofocus>
+      {% if 错误们.username %}<p class="表单错">{{ 错误们.username }}</p>{% endif %}
+
+      {% if 标题 == "注册" %}
+      <label class="登录标" for="邮箱">邮箱（可不填）</label>
+      <input class="登录框{% if 错误们.email %} 错{% endif %}" id="邮箱" type="email" name="email"
+             value="{{ 填的.email }}" autocomplete="email" placeholder="留空也能用，填了方便我认出你">
+      {% if 错误们.email %}<p class="表单错">{{ 错误们.email }}</p>{% endif %}
+      {% endif %}
+
+      <label class="登录标" for="密码">密码</label>
+      <input class="登录框{% if 错误们.password %} 错{% endif %}" id="密码" type="password" name="password"
+             autocomplete="{% if 标题 == '注册' %}new-password{% else %}current-password{% endif %}" required
+             {% if 标题 == "注册" %}placeholder="至少 8 位"{% endif %}>
+      {% if 错误们.password %}<p class="表单错">{{ 错误们.password }}</p>{% endif %}
+
+      {% if 标题 == "注册" %}
+      <label class="登录标" for="再输">再输一次密码</label>
+      <input class="登录框" id="再输" type="password" name="password2" autocomplete="new-password" required>
+      {% endif %}
+
+      <button class="登录钮" type="submit">{% if 标题 == "注册" %}注册并登录{% else %}进去{% endif %}</button>
+    </form>
+
+    <p class="登录脚">
+      {% if 标题 == "注册" %}
+      已经有账号了？<a href="{% url '登录' %}{% if 下一步 %}?下一步={{ 下一步|urlencode }}{% endif %}">去登录</a>
+      {% else %}
+      还没有账号？<a href="{% url '注册' %}{% if 下一步 %}?下一步={{ 下一步|urlencode }}{% endif %}">注册一个</a>
+      {% endif %}
+      · <a href="{% url '首页' %}">← 回首页</a>
+    </p>
+  </div>
+</section>
+{% endblock %}

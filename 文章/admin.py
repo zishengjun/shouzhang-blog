@@ -7,7 +7,7 @@ Django 的 admin 是白送的：模型注册一下就有列表、搜索、筛选
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import 分类, 友链, 推荐视频, 歌曲, 留言, 文章, 标签
+from .models import 分类, 友链, 点赞, 推荐视频, 歌曲, 留言, 文章, 标签
 
 
 class 标签内联(admin.TabularInline):
@@ -86,16 +86,27 @@ class 友链后台(admin.ModelAdmin):
 
 @admin.register(留言)
 class 留言后台(admin.ModelAdmin):
-    list_display = ("昵称", "文章", "内容摘要", "已通过", "创建时间")
+    list_display = ("昵称", "作者", "文章", "内容摘要", "已通过", "创建时间")
     list_filter = ("已通过", "创建时间")
     list_editable = ("已通过",)
-    search_fields = ("昵称", "内容")
+    search_fields = ("昵称", "内容", "作者__username")
     readonly_fields = ("创建时间", "来源IP")
+    list_select_related = ("作者", "文章")
 
     def 内容摘要(self, 对象):
         return 对象.内容[:40] + ("…" if len(对象.内容) > 40 else "")
 
     内容摘要.short_description = "内容"
+
+
+@admin.register(点赞)
+class 点赞后台(admin.ModelAdmin):
+    """谁赞了哪篇。只想看数字的话，文章页上就有。"""
+
+    list_display = ("用户", "文章", "时间")
+    list_filter = ("时间",)
+    search_fields = ("用户__username", "文章__标题")
+    list_select_related = ("用户", "文章")
 
 
 @admin.register(歌曲)

@@ -3,11 +3,11 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.contrib.auth import views as 认证视图
 from django.urls import path, re_path
 from django.views.static import serve
 
 import 文章.后台视图 as 后台
+import 文章.账号视图 as 账号
 import 文章.views as 视图
 
 urlpatterns = [
@@ -24,6 +24,12 @@ urlpatterns = [
     path("分类/<str:别名>/", 视图.分类页, name="分类页"),
     path("标签/<str:别名>/", 视图.标签页, name="标签页"),
     path("文章/<str:别名>/留言/", 视图.提交留言, name="提交留言"),
+    path("文章/<str:别名>/点赞/", 账号.点赞按钮, name="点赞"),
+    # 访客账号：注册 / 登录 / 我的账户 / 退出（站长和访客同一个登录入口）
+    path("登录/", 账号.登录页, name="登录"),
+    path("注册/", 账号.注册, name="注册"),
+    path("我的/", 账号.我的账户, name="我的账户"),
+    path("退出/", 账号.退出登录, name="退出"),
     # 自己做的写作后台（和前台同风格），入口 /写/
     path("写/登录/", 后台.后台登录, name="后台登录"),
     path("写/退出/", 后台.后台退出, name="后台退出"),
@@ -50,13 +56,6 @@ urlpatterns = [
     path("写/视频/<int:编号>/", 后台.编辑视频, name="后台视频改"),
     # Django admin 还留着（/后台/），两者并存
     path("后台/", admin.site.urls),
-    # 登录 / 退出
-    path(
-        "登录/",
-        认证视图.LoginView.as_view(template_name="登录.html"),
-        name="登录",
-    ),
-    path("退出/", 认证视图.LogoutView.as_view(), name="退出"),
     # SEO
     path("robots.txt", 视图.robots, name="robots"),
     path("sitemap.xml", 视图.sitemap, name="sitemap"),

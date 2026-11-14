@@ -1,0 +1,196 @@
+/* ============================================================
+   访客账号 —— 登录 / 注册 / 我的账户 / 点赞按钮
+   ------------------------------------------------------------
+   和手帐同一套纸页语言：登录卡是一张贴纸，点赞按钮是一张
+   可以按下去的小便签，赞过之后变成樱粉色。
+   依赖 手帐.css 的变量和组件（.帐卡 / .帐空 / .帐贴纸 / .登录卡 等）。
+   ============================================================ */
+
+/* ============================================================ 登录 / 注册 */
+.帐登录卡 {
+  position: relative;
+  border-radius: 4px;
+  background: var(--帐卡纸);
+  box-shadow: var(--帐影大);
+  transform: rotate(-.8deg);
+  font-family: var(--帐楷);
+}
+
+.帐登录卡 > .帐胶带 { left: 50%; top: -12px; width: 96px; transform: translateX(-50%) rotate(-3deg); }
+
+.帐登录卡 .登录题 {
+  font-family: var(--帐楷);
+  font-size: 26px;
+  letter-spacing: .04em;
+  text-align: center;
+}
+
+.帐登录卡 .登录副 {
+  line-height: 1.8;
+  text-align: center;
+}
+
+.帐登录卡 .登录副 b { color: var(--帐红); }
+
+.帐登录卡 .登录标 { font-family: var(--帐楷); font-size: 14px; }
+
+.帐登录卡 .登录框 {
+  border: none;
+  border-bottom: 1.5px dashed rgba(110, 90, 60, .4);
+  border-radius: 0;
+  background: transparent;
+  padding: 0 2px;
+  height: 38px;
+  transition: border-color .2s;
+}
+
+.帐登录卡 .登录框:focus {
+  border-bottom-color: var(--帐红);
+  box-shadow: none;
+}
+
+.帐登录卡 .登录框.错 { border-bottom-color: var(--帐红); background: rgba(207, 79, 57, .05); }
+
+.帐登录卡 .表单错 { margin: 4px 0 0; color: var(--帐红); }
+
+.帐登录卡 .登录钮 {
+  margin-top: 24px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #ffc2cf, var(--帐红));
+  font-family: var(--帐楷);
+  font-size: 16px;
+  letter-spacing: .2em;
+  box-shadow: 0 10px 20px -10px rgba(207, 79, 57, .9);
+}
+
+.帐登录卡 .登录钮:hover { filter: brightness(1.05); transform: translateY(-1px); }
+
+.帐登录卡 .登录脚 { font-family: var(--帐楷); }
+.帐登录卡 .登录脚 a { color: var(--帐红); border-bottom: 1px solid currentColor; }
+
+/* ============================================================ 我的账户 */
+.个人留言脚 {
+  margin: 8px 0 0;
+  font-family: var(--帐楷);
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.个人留言脚 a { color: var(--帐墨浅); border-bottom: 1px dashed currentColor; }
+.个人留言脚 a:hover { color: var(--帐红); }
+
+/* 我赞过的卡片：沿用拍立得，但不用胶带倾斜那么多 */
+.赞卡 { transform: rotate(-1deg); }
+.赞卡 .帐相片 { background: var(--帐纸深) center / cover; }
+.赞卡:nth-child(2n) { transform: rotate(1deg); }
+
+/* 右侧改密码 */
+.改密表单 { display: flex; flex-direction: column; gap: 2px; }
+
+.改密表单 .表单标 {
+  font-family: var(--帐楷);
+  font-size: 13px;
+  color: var(--帐墨浅);
+  margin: 8px 0 2px;
+}
+
+.改密表单 .登录框 {
+  border: none;
+  border-bottom: 1.5px dashed rgba(110, 90, 60, .4);
+  border-radius: 0;
+  background: transparent;
+  padding: 0 2px;
+  height: 34px;
+}
+
+.改密表单 .登录框:focus { border-bottom-color: var(--帐红); box-shadow: none; }
+
+.改密钮 { margin-top: 14px; align-self: flex-end; width: 44px; height: 44px; font-family: var(--帐楷); }
+
+/* ============================================================ 点赞按钮 */
+.帐点赞区 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 26px 0 0;
+}
+
+.赞钮 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 20px 9px 16px;
+  border: 2px solid rgba(207, 79, 57, .35);
+  border-radius: 999px;
+  background: var(--帐卡纸);
+  font-family: var(--帐楷);
+  font-size: 16px;
+  color: var(--帐墨);
+  cursor: pointer;
+  box-shadow: 0 6px 14px -8px rgba(70, 50, 20, .55);
+  transition: transform .2s var(--帐缓), border-color .2s, background .2s, color .2s;
+}
+
+.赞钮:hover { transform: translateY(-2px); border-color: var(--帐红); color: var(--帐红); }
+.赞钮:active { transform: scale(.96); }
+
+.赞心 { font-size: 17px; color: rgba(207, 79, 57, .45); transition: color .2s; }
+
+.赞数 {
+  min-width: 1.6em;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(110, 90, 60, .1);
+  font-family: var(--帐衬线);
+  font-size: 14px;
+  color: var(--帐墨浅);
+  text-align: center;
+}
+
+/* 赞过：整颗变樱粉，心是实心的 */
+.赞钮.赞过 {
+  border-color: var(--帐红);
+  background: linear-gradient(180deg, #fff0f3, #ffdde4);
+  color: var(--帐红);
+}
+
+.赞钮.赞过 .赞心 { color: var(--帐红); }
+.赞钮.赞过 .赞数 { background: rgba(207, 79, 57, .16); color: var(--帐红); }
+
+/* 点赞时心跳一下 */
+.赞心.跳 { animation: 赞心跳 .5s var(--帐缓); }
+
+@keyframes 赞心跳 {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.45); }
+  60% { transform: scale(.92); }
+  100% { transform: scale(1); }
+}
+
+.赞说明 {
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: var(--帐墨淡);
+}
+
+.赞说明 a { color: var(--帐红); border-bottom: 1px solid currentColor; }
+
+/* ============================================================ 侧栏底部：次要链接淡一点 */
+.侧栏小字.淡 { opacity: .62; }
+.侧栏小字.淡:hover { opacity: 1; }
+
+/* ============================================================ 窄屏 */
+@container 帐纸 (max-width: 560px) {
+  .帐登录卡 { transform: none; padding: 30px 22px 24px; }
+  .帐点赞区 { gap: 10px; }
+  .赞说明 { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .赞心.跳 { animation: none; }
+}

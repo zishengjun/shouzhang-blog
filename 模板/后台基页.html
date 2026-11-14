@@ -54,7 +54,7 @@
     <div class="站长">
       <img class="站长头" src="{% static '图/头像.png' %}" alt="">
       <div class="站长文">
-        <b>{{ 请求.user.username|default:"子书梦夏" }}</b>
+        <b>{{ request.user.username|default:"子书梦夏" }}</b>
         <span>正在写东西</span>
       </div>
     </div>

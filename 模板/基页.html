@@ -55,8 +55,23 @@
         {% endfor %}
       </nav>
 
+      {% comment %}
+      侧栏底部按身份换一行：
+        · 站长（is_staff）→ 写作后台
+        · 登录的访客 → 我的账户 / 退出
+        · 没登录 → 登录 / 注册（登录过的人里只有站长能进 /写/）
+      {% endcomment %}
       <div class="侧栏底">
+        {% if 请求.user.is_staff %}
         <a class="侧栏小字" href="{% url '后台首页' %}">写作后台</a>
+        <a class="侧栏小字 淡" href="{% url '我的账户' %}">我的账户</a>
+        {% elif 请求.user.is_authenticated %}
+        <a class="侧栏小字" href="{% url '我的账户' %}">我的账户</a>
+        <a class="侧栏小字 淡" href="{% url '退出' %}">退出登录</a>
+        {% else %}
+        <a class="侧栏小字" href="{% url '登录' %}">登录</a>
+        <a class="侧栏小字 淡" href="{% url '注册' %}">注册账号</a>
+        {% endif %}
       </div>
     </aside>
 

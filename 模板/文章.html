@@ -6,7 +6,8 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=8">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=10">
+<link rel="stylesheet" href="{% static '样式/账号.css' %}?v=1">
 {% endblock %}
 
 {% block 主区 %}
@@ -76,6 +77,28 @@
         </div>
 
         <p class="帐稿完">— 这一页写完了 —</p>
+
+        {% comment %}
+        点赞：一个人只能赞一次，再点就是取消。
+        没登录的人点了会被带去登录页，登完自动回到这篇文章。
+        {% endcomment %}
+        <div class="帐点赞区">
+          <button class="赞钮{% if 我赞过 %} 赞过{% endif %}" type="button"
+                  data-网址="{% url '点赞' 文章.别名 %}"
+                  data-登录="{% url '登录' %}?下一步={{ 请求.path|urlencode }}"
+                  aria-pressed="{% if 我赞过 %}true{% else %}false{% endif %}">
+            <span class="赞心">❤</span>
+            <span class="赞字">{% if 我赞过 %}已赞{% else %}点赞{% endif %}</span>
+            <span class="赞数">{{ 赞数 }}</span>
+          </button>
+          <span class="赞说明">
+            {% if 请求.user.is_authenticated %}
+            谢谢你的喜欢
+            {% else %}
+            <a href="{% url '登录' %}?下一步={{ 请求.path|urlencode }}">登录</a>后可以点赞，看文章不用登录
+            {% endif %}
+          </span>
+        </div>
 
         {% if 文章.标签.all %}
         <div class="帐稿标签">
@@ -206,4 +229,52 @@
 })();
 </script>
 {% endif %}
+
+<script>
+// 点赞：只发一次 POST，按返回的「已赞 / 赞数」改界面。
+// 没登录时后端返回 401，前端把人带去登录页，登完回到这篇文章。
+(function () {
+  var 钮 = document.querySelector(".赞钮");
+  if (!钮) return;
+
+  var 心 = 钮.querySelector(".赞心");
+  var 字 = 钮.querySelector(".赞字");
+  var 数 = 钮.querySelector(".赞数");
+
+  function 画(已赞, 赞数) {
+    钮.classList.toggle("赞过", 已赞);
+    钮.setAttribute("aria-pressed", 已赞 ? "true" : "false");
+    字.textContent = 已赞 ? "已赞" : "点赞";
+    if (typeof 赞数 === "number") 数.textContent = 赞数;
+  }
+
+  钮.addEventListener("click", function () {
+    if (钮.dataset.忙) return;
+    钮.dataset.忙 = "1";
+    fetch(钮.dataset.网址, {
+      method: "POST",
+      headers: { "X-CSRFToken": (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "", "X-Requested-With": "fetch" },
+      credentials: "same-origin",
+    })
+      .then(function (回) {
+        if (回.status === 401) {
+          window.location.href = 钮.dataset.登录;
+          return null;
+        }
+        return 回.json();
+      })
+      .then(function (数据) {
+        if (!数据) return;
+        画(数据.已赞, 数据.赞数);
+        if (数据.已赞) {
+          心.classList.remove("跳");
+          void 心.offsetWidth;   // 强制重排，动画才能重放
+          心.classList.add("跳");
+        }
+      })
+      .catch(function () { /* 网断了就算了，别弹窗打扰 */ })
+      .then(function () { delete 钮.dataset.忙; });
+  });
+})();
+</script>
 {% endblock %}
