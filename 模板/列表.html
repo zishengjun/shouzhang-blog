@@ -6,7 +6,7 @@
 
 {% block 头部 %}
 <!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=18">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=20">
 {% endblock %}
 
 {% block 脚本 %}
@@ -202,7 +202,23 @@
 
         {% if 页.has_next %}<a class="帐翻" href="{{ 下页串 }}">往后翻 ›</a>
         {% else %}<span class="帐翻 灰">往后翻 ›</span>{% endif %}
+
+        {% comment %}
+        跳到第几页：输入页码按回车（或点「跳」）直接过去。
+        筛选条件靠隐藏 input 带过去，不能用 action="?类=x" ——
+        表单提交会把 action 里的查询串整个丢掉。
+        {% endcomment %}
+        <form class="帐跳页" method="get" action="">
+          {% for 项 in 跳转字段们 %}<input type="hidden" name="{{ 项.名 }}" value="{{ 项.值 }}">{% endfor %}
+          <label>跳到
+            <input type="number" name="页" min="1" max="{{ 页.paginator.num_pages }}"
+                   value="{{ 页.number }}" inputmode="numeric" aria-label="跳到第几页">
+            页
+          </label>
+          <button type="submit">跳</button>
+        </form>
       </nav>
+      {% if 跳页提示 %}<p class="帐跳页提示">{{ 跳页提示 }}</p>{% endif %}
       {% endif %}
     </div>
 

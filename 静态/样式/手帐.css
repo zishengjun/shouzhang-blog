@@ -840,7 +840,8 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  flex-wrap: wrap;   /* 多了「跳到第几页」以后，窄屏要能换行 */
+  gap: 14px 22px;
   margin-top: 54px;
   font-family: var(--帐楷);
   font-size: 15.5px;
@@ -915,6 +916,88 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   color: var(--帐墨淡);
   letter-spacing: 1px;
 }
+
+/* 跳到第几页：一枚小纸条，中间一个能直接敲数字的格子 */
+.帐跳页 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: var(--帐墨浅);
+}
+
+.帐跳页 label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: text;
+}
+
+.帐跳页 input {
+  width: 58px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px dashed var(--帐线, #d8ccb4);
+  border-radius: 3px;
+  background: var(--帐卡纸);
+  color: var(--帐墨);
+  font-family: var(--帐衬线);
+  font-size: 15px;
+  text-align: center;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.帐跳页 input:focus {
+  outline: none;
+  border-color: var(--帐红);
+  border-style: solid;
+  box-shadow: 0 0 0 3px rgba(207, 79, 57, .12);
+}
+
+/* 上下小箭头在窄格子里太挤，敲数字用不着 */
+.帐跳页 input::-webkit-outer-spin-button,
+.帐跳页 input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.帐跳页 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+.帐跳页 button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--帐红);
+  box-shadow: 0 2px 5px rgba(207, 79, 57, .3);
+  color: #fff;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  letter-spacing: .1em;
+  cursor: pointer;
+  transition: transform .22s var(--帐缓), box-shadow .2s, filter .2s;
+}
+
+.帐跳页 button:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(207, 79, 57, .38); filter: brightness(1.06); }
+.帐跳页 button:active { transform: translateY(0); }
+
+/* 窄屏：翻页条本来会换行，跳页框也让它自己占一行 */
+@media (max-width: 720px) {
+  .帐跳页 { width: 100%; justify-content: center; margin-top: 4px; }
+}
+
+/* 「一共只有 2 页」这种跳页提示，贴在翻页条下面一行小字 */
+.帐跳页提示 {
+  margin: 12px 0 0;
+  text-align: center;
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  color: var(--帐墨浅);
+}
+
+.帐跳页提示::before { content: "✎ "; color: var(--帐金); }
 
 /* ============================================================ 空白页 */
 .帐空 {

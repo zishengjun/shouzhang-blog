@@ -5,7 +5,7 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=18">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=20">
 <link rel="stylesheet" href="{% static '样式/账号.css' %}?v=2">
 {% endblock %}
 
@@ -93,7 +93,17 @@
 
     {% if 页.has_next %}<a class="帐翻" href="?页={{ 页.next_page_number }}">往后翻 ›</a>
     {% else %}<span class="帐翻 灰">往后翻 ›</span>{% endif %}
+
+    <form class="帐跳页" method="get" action="">
+      <label>跳到
+        <input type="number" name="页" min="1" max="{{ 页.paginator.num_pages }}"
+               value="{{ 页.number }}" inputmode="numeric" aria-label="跳到第几页">
+        页
+      </label>
+      <button type="submit">跳</button>
+    </form>
   </nav>
+  {% if 跳页提示 %}<p class="帐跳页提示">{{ 跳页提示 }}</p>{% endif %}
   {% endif %}
 
   {% else %}
