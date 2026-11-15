@@ -1820,6 +1820,48 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 
 .帐正文 p { margin: 0 0 1.15em; }
 
+/* ============================================================ 文章里的演示框
+   旧站文章常写「一段源码 + 一份完整演示页」。源码走代码块显示，
+   演示页由 站点/工具.py 的 _演示想() 包成 iframe，在这里定样式。
+   iframe 是隔离上下文的：演示里的 Bootstrap 样式进不来，本站样式也进不去。 */
+.演示框外 {
+  margin: 1.6em 0;
+  padding: 0;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(120, 105, 80, .16), 0 6px 18px rgba(90, 70, 40, .1);
+  overflow: hidden;
+}
+
+/* 小标题：「可以直接点着玩」，让人知道下面是能操作的，不是又一段源码 */
+.演示框题 {
+  margin: 0;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, #fdf7e9, #f8efdc);
+  border-bottom: 1px dashed rgba(160, 140, 105, .38);
+  font-family: var(--帐楷);
+  font-size: 13px;
+  letter-spacing: .06em;
+  color: #8a7550;
+}
+
+/* 高度由模板内联 style 按演示内容预估（见 站点/工具.py 的 _预估演示高度）。
+   这里只管外观；overflow 也交给 iframe 自己的 scrolling="no"，
+   免得出现一条孤立的小滚动条 —— 那比多留几像素白边难看得多。 */
+.演示框 {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: #fff;
+}
+
+/* 窄屏：演示框缩一点边距，尽量把宽度还给演示内容 */
+@media (max-width: 720px) {
+  .演示框外 { margin: 1.2em 0; border-radius: 4px; }
+}
+
+
 /* 二级标题：红色中文序号「一、二、三」+ 荧光笔 */
 .帐正文 h2 {
   counter-increment: 帐节;

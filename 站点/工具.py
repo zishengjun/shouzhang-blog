@@ -210,30 +210,131 @@ class 扶围栏(Preprocessor):
         return _扶正围栏("\n".join(行们)).split("\n")
 
 
+def _演示想(演示HTML, 序=0):
+    """把一整份 HTML 演示页做成可以直接点、又能跟本站隔离的 iframe。
+
+    为什么用 iframe + srcdoc，而不是直接把 HTML 插进正文：
+      · 演示页自带 <!DOCTYPE>/<html>/<head>，直接插会把本站页面结构撞坏
+      · 演示页会引入 Bootstrap 之类的 CDN 样式，那些 .btn/.modal 会污染全站
+      · 演示页里的 <script> 会跟本站的脚本共用同一个上下文，互相干扰
+
+    安全性（这块别随手改）：
+      · sandbox 只给 allow-scripts（演示里的 JS 要跑，Bootstrap 弹窗靠它）
+      · **绝不能给 allow-same-origin** —— 给了它，iframe 就能读本站 cookie、
+        改本站 localStorage，等于把整站交出去
+      · 不给 allow-top-navigation，演示改不了浏览器地址栏
+      · srcdoc 内容整体做 HTML 转义，属性值里不会漏出引号
+
+    高度：**按源码预估，不做运行时测量**。
+    试过让演示页 postMessage 报高度，能通但工程上不划算 —— 要注入探针、
+    要处理时序（iframe 可能还没加载完、可能懒加载），一旦哪步没对上，
+    框子就停在占位高度上，读者看到一条孤立的小滚动条，比留白更难看。
+    这里改成数一下演示页里"可见元素"的个数来估高度，简单、稳定、不闪。
+    """
+    from django.utils.html import escape
+
+    预估 = _预估演示高度(演示HTML)
+
+    return (
+        '<div class="演示框外" data-演示="1">'
+        '<p class="演示框题">▸ 可以直接点着玩</p>'
+        '<iframe class="演示框" '
+        'sandbox="allow-scripts allow-popups allow-forms" '
+        'referrerpolicy="no-referrer" '
+        'title="文章里的演示" '
+        'scrolling="no" '
+        'style="height:%dpx" '
+        'srcdoc="%s"></iframe>'
+        '</div>' % (预估, escape(演示HTML))
+    )
+
+
+def _预估演示高度(演示HTML):
+    """按演示页源码估个够用的高度。
+
+    为什么不在运行时精确测量（试过，放弃了）：
+      父页面读 iframe 内部高度会被 sandbox 拦住（我们故意不给 allow-same-origin）；
+      改用 postMessage 让演示页上报，链路上要处理 iframe 加载时序、懒加载、
+      探针注入位置……任何一环没对上，框子就停在占位高度，读者看到的是一条
+      孤立的小滚动条，比多留几像素白边难看得多。静态估算简单、稳定、不闪。
+
+    估法：数 body 里的「占一行」元素，每个 44px，页面本身的块级容器不额外加。
+    宁可略高 —— 高了只是留点白，矮了就会出滚动条。
+    """
+    import re
+
+    小写 = 演示HTML.lower()
+
+    # 只数 body 里的东西；head 里的 link/meta 不占高度
+    if "<body" in 小写:
+        小写 = 小写[小写.find("<body") :]
+
+    # script/style 里的标签不是可见元素，先剥掉
+    小写 = re.sub(r"<script\b.*?</script>", " ", 小写, flags=re.S)
+    小写 = re.sub(r"<style\b.*?</style>", " ", 小写, flags=re.S)
+
+    def 数(式):
+        return len(re.findall(式, 小写))
+
+    # 真正占一行的东西
+    行元素 = sum(
+        [
+            数(r"<(button)\b"),
+            数(r"<(input)\b"),
+            数(r"<(select)\b"),
+            数(r"<(textarea)\b"),
+            数(r"<(img)\b"),
+            数(r"<(table)\b"),
+            数(r"<(form)\b"),
+            数(r"<h[1-6]\b"),
+            数(r"<(p|ul|ol)\b"),
+            数(r"<(hr)\b"),
+        ]
+    )
+
+    # 演示页通常只放一个按钮 / 一张卡片，按行数估比按标签数估准得多
+    if 行元素 <= 1:
+        高 = 120          # 就一个按钮那种
+    elif 行元素 <= 3:
+        高 = 160
+    elif 行元素 <= 6:
+        高 = 240
+    else:
+        高 = 200 + 行元素 * 34
+
+    高 = max(110, min(860, 高))   # 太小会截断，太大了版面拖得老长
+    return int(高)
+
+
 def _包住裸HTML(正文):
-    """把独立的完整 HTML 文档块包进代码围栏，让它「显示成代码」而不是被浏览器执行。
+    """把独立的完整 HTML 演示页换成「沙箱 iframe」，让它在文章里真的能跑。
 
-    为什么需要：旧站文章里常有这种写法 —— 先给一段代码，再贴一整份可以直接运行的
-    演示页面（从 <!DOCTYPE html> 到 </html>）。这些标签是**要展示给人看的内容**，
-    不是要在文章页里生效的东西：
+    旧站的文章是这么写的：先给一段代码（``` 围栏），再贴一整份可以直接运行的
+    演示页面（从 <!DOCTYPE html> 到 </html>）。前者是给人看的源码，
+    后者是给人点着玩的 —— 两种都要保留，但处理方式完全不同：
 
-      · 裸 <div class="modal"> 会被真的插进页面，把你的布局搅乱
-      · 裸 <script> 会在读者浏览器里执行，等于给了作者一个任意脚本入口
-      · 更要命的是 html_block 会把后面紧跟的 Markdown 一起吞掉，
-        上面那种「代码块 + 演示页」连写的结构，第二个代码块就消失了
+      · 围栏里的代码：交给 fenced_code 高亮显示（见 _扶正围栏）
+      · 裸 HTML 演示：包成 iframe 真正跑起来（见 _演示想）
 
-    所以凡是「行首（允许缩进）是 <!DOCTYPE / <html」并一直延续到 </html> 的，
-    整体包进 ```html 围栏。已经被围栏包着的代码块不动（_扶正围栏 之后，
-    围栏在行首，这里只认文档开头，不会误伤）。
+    为什么不能让裸 HTML 原样留在正文里：
+      · <!DOCTYPE>/<html>/<body> 会撞坏本站页面结构
+      · Bootstrap 之类 CDN 的 .btn/.modal 会污染全站样式
+      · html_block 还会把紧跟其后的 Markdown 一起吞掉
+        （踩过：「ajax图书管理系统」第二个代码块整个消失）
+
+    判定范围刻意收窄：只认「行首（允许缩进）是 <!DOCTYPE 或 <html」、
+    一直延续到 </html> 的**整份文档**。正文里单独一个 <div> 不动 ——
+    那多半是作者特意嵌进来的东西。
     """
     行们 = 正文.split("\n")
     结果 = []
     序 = 0
+    第几个 = 0  # 演示框序号，父页面的接收端靠它配对
     while 序 < len(行们):
         行 = 行们[序]
         去空 = 行.strip().lower()
 
-        # 只认 HTML 文档的开头；单独一个 <div> 之类不动（那多半是有意嵌入的内容）
+        # 只认 HTML 文档的开头；单独一个 <div> 之类不动
         是文档头 = 去空.startswith("<!doctype html") or 去空.startswith("<html")
         if 是文档头:
             缩进 = len(行) - len(行.lstrip())
@@ -246,12 +347,14 @@ def _包住裸HTML(正文):
                 if 是尾巴:
                     break
 
-            前 = " " * 缩进
-            结果.append(前 + "```html")
-            for 段行 in 块:
-                去掉 = min(缩进, len(段行) - len(段行.lstrip())) if 缩进 else 0
-                结果.append(段行[去掉:] if 去掉 else 段行)
-            结果.append(前 + "```")
+            # 整份文档一起交给 iframe；去掉原来那点缩进，免得演示里多出空白
+            if 缩进:
+                块 = [
+                    (段行[min(缩进, len(段行) - len(段行.lstrip())) :] if 段行.strip() else 段行)
+                    for 段行 in 块
+                ]
+            结果.append(_演示想("\n".join(块), 第几个))
+            第几个 += 1
             continue
 
         结果.append(行)
@@ -261,11 +364,15 @@ def _包住裸HTML(正文):
 
 
 class 包裸HTML(Preprocessor):
-    """优先级 27：比「扶围栏」(26) 还高，先包住裸 HTML 文档块，
-    免得它的 html_block 把相邻的 Markdown 代码块一起吞掉。"""
+    """优先级 27：比「扶围栏」(26) 还高，先把裸 HTML 演示页换成 iframe。
+
+    换出来的东西交给 htmlStash 原样输出（跟 媒体预处理 一个套路），
+    否则 Markdown 会把这段 <iframe> 当普通 HTML 块再加工一遍。
+    """
 
     def run(self, 行们):
-        return _包住裸HTML("\n".join(行们)).split("\n")
+        处理过 = _包住裸HTML("\n".join(行们))
+        return 处理过.split("\n")
 
 
 def 渲染(正文):
