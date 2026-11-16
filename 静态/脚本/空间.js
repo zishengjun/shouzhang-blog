@@ -197,6 +197,7 @@
   function 排一排() {
     var 列 = 签们();
     var 应用序 = 0;
+
     列.forEach(function (签) {
       if (签 !== 店签) {
         签.style.setProperty("--序", 应用序);
@@ -208,7 +209,47 @@
         纸.style.setProperty("--斜", 斜度们[序 % 斜度们.length] + "deg");
       }
     });
+
     if (袋份数) 袋份数.textContent = 应用序;
+
+    // 手机上签排是可以横向滚的，但签是 position:absolute，
+    // 绝对定位的元素不会把父容器撑宽 —— 滚动条根本不会出现。
+    // 所以这里给签排塞一个「跑道」元素，按最右那枚签的右边缘把宽度撑出来。
+    摆跑道(应用序);
+  }
+
+  var 跑道 = null;
+
+  function 摆跑道(几个应用签) {
+    if (!签排) return;
+
+    // 只在「签排真的能滚」的手机布局里需要；电脑上不需要，塞了也无害（宽度 0）
+    var 需要 = 几个应用签 > 0;
+    if (!需要) {
+      if (跑道 && 跑道.parentNode) 跑道.remove();
+      跑道 = null;
+      return;
+    }
+
+    if (!跑道) {
+      跑道 = document.createElement("span");
+      跑道.className = "签跑道";
+      // 纯占位，不显示、不参与点击
+      跑道.setAttribute("aria-hidden", "true");
+    }
+    if (跑道.parentNode !== 签排) 签排.insertBefore(跑道, 签排.firstChild);
+
+    // 读出签的实际尺寸（--签宽 在不同断点不一样，直接量最准）
+    var 一枚 = 签排.querySelector(".签:not(.店签)");
+    var 宽 = 一枚 ? 一枚.getBoundingClientRect().width : 92;
+    var 间 = parseFloat(getComputedStyle(签排).getPropertyValue("--签间") || "5") || 5;
+    var 起 = parseFloat(getComputedStyle(签排).getPropertyValue("--签起") || "8") || 8;
+
+    // 最后一枚的右边缘 = 起 + (n-1)*(宽+间) + 宽，再留一点右边距
+    var 总宽 = 起 + 几个应用签 * (宽 + 间) + 8;
+    跑道.style.width = Math.round(总宽) + "px";
+    // 高度给 1px 就行，它只负责撑宽
+    跑道.style.height = "1px";
   }
 
   function 填袋正(键) {
@@ -552,35 +593,45 @@
   签排.addEventListener("pointermove", function (事) {
     if (!撕 || 事.pointerId !== 撕.指针) return;
 
-    // 只认往上拖：往下拖不理（免得和「点一下抽出来」打架）
+    // 往上拖、往右拖都算撕。
+    // 为什么加"往右"：手机上签排横着排，往右拖是顺着签的方向，
+     // 比往上更顺手（往上容易顶到浏览器顶栏）；而且不少人第一反应就是往旁边撕。
+    // 往下、往左不认 —— 那和「点一下抽出来」容易混，也不符合撕东西的方向感。
     var 上 = Math.max(0, 撕.起y - 事.clientY);
-    撕.偏移 = 上;
+    var 右 = Math.max(0, 事.clientX - 撕.起x);
+    var 力度 = Math.max(上, 右);
+
+    撕.偏移 = 力度;
+    撕.方向 = 右 > 上 ? "右" : "上";
 
     var 纸 = 找纸(撕.键);
-    var 比例 = Math.min(1, 上 / 撕掉距离);
+    var 比例 = Math.min(1, 力度 / 撕掉距离);
 
-    // 签已经在页面最顶上了（签排顶 = 袋子台顶），再往上拖就会跑到屏幕外、
+    // 签已经在页面最顶上了（签排顶 = 袋子台顶），往上拖会跑到屏幕外、
     // 被浏览器顶栏吃掉 —— 实测拖到 80px 时签基本看不见了，用户不知道自己拎着什么。
-    // 所以改成：签原地「拎起来」不动位置，改用放大 + 转 + 变红表达，
-    // 让纸往上顶（--扯）来表现"纸被扯出来"这件事。
-    撕.签.style.setProperty("--撕转", (比例 * -7) + "deg");
+    // 所以签原地「拎起来」不动位置，用放大 + 转 + 变红表达；
+    // 往右拖时额外让签往右偏一点（那里有空间，偏出去才像被抽走）。
+    var 右偏 = 撕.方向 === "右" ? Math.min(右, 撕掉距离) * 0.55 : 0;
+    撕.签.style.setProperty("--撕转", (比例 * (撕.方向 === "右" ? 6 : -7)) + "deg");
     撕.签.style.setProperty("--撕淡", (1 - 比例 * 0.25));
     撕.签.style.setProperty("--撕大", (1 + 比例 * 0.12).toFixed(3));
     撕.签.style.setProperty("--撕影", (比例 * 16).toFixed(1) + "px");
+    撕.签.style.setProperty("--撕偏", 右偏.toFixed(1) + "px");
 
-    // 纸跟着往上带，像被扯起来
+    // 纸跟着带一点，像被扯起来
     if (纸) {
-      纸.style.setProperty("--扯", (比例 * 10) + "px");
-      纸.classList.toggle("要撕", 上 >= 撕掉距离);
+      纸.style.setProperty("--扯", (比例 * (撕.方向 === "右" ? 4 : 10)) + "px");
+      纸.style.setProperty("--扯横", (撕.方向 === "右" ? 比例 * 8 : 0) + "px");
+      纸.classList.toggle("要撕", 力度 >= 撕掉距离);
     }
 
     // 越过阈值：给个明确的提示
-    var 刚够 = 上 >= 撕掉距离 && !撕.已够;
-    撕.已够 = 上 >= 撕掉距离;
+    var 刚够 = 力度 >= 撕掉距离 && !撕.已够;
+    撕.已够 = 力度 >= 撕掉距离;
     撕.签.classList.toggle("够撕", 撕.已够);
     if (刚够) 说("松手就撕下来了");
 
-    if (上 > 6) 事.preventDefault();
+    if (力度 > 6) 事.preventDefault();
   }, { passive: false });
 
   function 结束撕(事, 撕不撕) {
@@ -593,10 +644,14 @@
     那.签.style.removeProperty("--撕淡");
     那.签.style.removeProperty("--撕大");
     那.签.style.removeProperty("--撕影");
+    那.签.style.removeProperty("--撕偏");
     签排.style.removeProperty("--撕");
 
     var 纸 = 找纸(那.键);
-    if (纸) 纸.style.removeProperty("--扯");
+    if (纸) {
+      纸.style.removeProperty("--扯");
+      纸.style.removeProperty("--扯横");
+    }
 
     try { 那.签.releasePointerCapture(那.指针); } catch (错) { /* 忽略 */ }
 
@@ -967,6 +1022,9 @@
       });
     }
 
+    // 手机上那个循环键也要跟着变：文字写「下一档是什么」最直观
+    刷循环键(档);
+
     var 全屏中 = !!document.fullscreenElement;
     if (档 === 2 && !全屏中 && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(function () { /* 不给就算了 */ });
@@ -976,6 +1034,28 @@
 
     if (!安静 && 档 < 2) 说(档名们[档]);
   }
+
+  // 手机上的循环键：显示"下一档会变成什么"，点一下就过去
+  // 三档在手机上并排放不下（袋面被档案签/印章/绕线扣占满，实测三处都压住东西），
+  // 所以合并成一个键：袋里 → 铺满 → 整本 → 袋里。
+  var 循环键字 = ["铺满", "整本", "收起"];
+
+  function 刷循环键(档) {
+    var 字 = document.getElementById("铺一字");
+    if (字) 字.textContent = 循环键字[档] || "展开";
+    if (循环键) 循环键.classList.toggle("到整本", 档 === 2);
+  }
+
+  var 循环键 = document.getElementById("铺一");
+  if (循环键) {
+    循环键.addEventListener("click", function () {
+      设档((当前档() + 1) % 3);
+      var 纸 = 纸叠.querySelector(".纸.当前");
+      if (纸) 交焦点(纸);
+    });
+  }
+  // 初始文案跟上（默认档 0 → 显示「铺满」）
+  刷循环键(当前档());
 
   if (铺开) {
     铺开.addEventListener("click", function (事) {

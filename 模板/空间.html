@@ -7,7 +7,7 @@
 
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=63">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=66">
 {% endblock %}
 
 {% block 主区 %}
@@ -56,6 +56,15 @@
       {% comment %}
       纸铺多大，三档：袋里（平时）/ 铺满（袋子收走，纸铺满右边）/ 整本（侧栏也收走 + 浏览器全屏）。
       Esc 退一档。
+      {% endcomment %}
+      {% comment %}
+      纸铺多大，三档：袋里（平时）/ 铺满（袋子收走，纸铺满右边）/ 整本（侧栏也收走 + 浏览器全屏）。
+      Esc 退一档。
+
+      电脑上：三个按钮并排，一眼看到有哪些档。
+      手机上：袋面被档案签 + 换纸印章 + 绕线扣占满，三档放哪儿都压住东西（实测三处都不行），
+              所以只留一个 .铺一 循环键：点一下 袋里 → 铺满 → 整本 → 袋里。
+              它放在袋面第二行，和「正抽着」并排。
       {% endcomment %}
       <div class="铺开" id="铺开" role="group" aria-label="纸铺多大">
         <button class="铺档 当前" type="button" data-档="0" aria-pressed="true" title="插在袋里">
@@ -192,6 +201,17 @@
         <p class="空间注" id="空间注">点上面的签换一张 · 在袋子上滚滚轮也行</p>
       </div>
 
+      {% comment %}
+      手机上那个循环键（电脑端 CSS 隐藏）。
+      必须在 .袋面 里面：袋面 z-index 20，纸叠没设 z-index，
+      放在纸叠里的按钮会被袋皮整个盖住 —— 看得见，但 elementFromPoint 命中的是 .袋皮，点不到（实测）。
+      {% endcomment %}
+      <button class="铺一" type="button" id="铺一" title="点一下换一档：袋里 → 铺满 → 整本"
+              aria-label="换一档铺开方式">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 9v4h4 M13 7V3H9 M3 13l4-4 M13 3L9 7"/></svg>
+        <span class="铺一字" id="铺一字">展开</span>
+      </button>
+
       <div class="袋右">
         <button class="印章" type="button" id="标换纸" title="换一种纸的底色">
           <span>换纸</span>
@@ -221,5 +241,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/空间.js' %}?v=54"></script>
+<script data-页面脚本 src="{% static '脚本/空间.js' %}?v=56"></script>
 {% endblock %}

@@ -81,7 +81,9 @@ try:
     print("  ", 触)
     t = json.loads(触)
     断言(t["签的touchAction"] == "none", "★ 签设了 touch-action:none（浏览器不再抢手势）")
-    断言(t["排的touchAction"] == "none", "签排也是 none")
+    # 签排要能横向滚动，所以是 pan-x（不是 none）；
+    # 但每枚签自己是 none，所以撕纸手势在签上优先 —— 这正是想要的分工。
+    断言(t["排的touchAction"] == "pan-x", "签排是 pan-x（可横向滚）")
 
     print("\n=== 二、手指按住签往上划 ===")
     位 = json.loads(调.求值("""(function(){
