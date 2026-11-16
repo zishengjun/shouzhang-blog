@@ -6,9 +6,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block 标题 %}写作后台{% endblock %} · {{ 站点名 }}</title>
 <link rel="icon" href="{% 头像 %}">
+<link rel="preload" as="image" href="{% static '鼠标/箭头.cur' %}">
+<link rel="preload" as="image" href="{% static '鼠标/钢笔.cur' %}">
+<link rel="preload" as="image" href="{% static '鼠标/墨水.cur' %}">
 <link rel="stylesheet" href="{% static '样式/后台.css' %}?v=6">
 <link rel="stylesheet" href="{% static '样式/后台汽水.css' %}?v=10">
-<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=4">
+<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
 {% block 头部 %}{% endblock %}
 </head>
 <body class="后台">

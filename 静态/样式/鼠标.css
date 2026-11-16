@@ -30,6 +30,7 @@
   :root {
     --光标箭头: url("../鼠标/箭头.cur");
     --光标钢笔: url("../鼠标/钢笔.cur");
+    --光标墨水: url("../鼠标/墨水.cur");
   }
 
   /* ---- 平时 */
@@ -55,7 +56,7 @@
   html :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"],
   input[type="password"], input[type="number"], input[type="url"], input[type="tel"],
   textarea, [contenteditable="true"], [contenteditable=""], .CodeMirror-lines) * {
-    cursor: text !important;
+    cursor: url("../鼠标/墨水.cur"), text !important;
   }
 }
 

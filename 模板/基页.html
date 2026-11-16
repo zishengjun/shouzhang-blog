@@ -8,6 +8,11 @@
 <title>{% block 标题 %}{{ 站点名 }}{% endblock %}</title>
 <meta name="description" content="{% block 描述 %}{{ 一句话 }}{% endblock %}">
 <link rel="icon" href="{% 头像 %}">
+{% comment %}预取三个光标：跟 HTML 一起开始下载，早于任何样式表。跳转时光标越早到手，
+「还没解码完、先画系统光标」的那一小段就越短。{% endcomment %}
+<link rel="preload" as="image" href="{% static '鼠标/箭头.cur' %}">
+<link rel="preload" as="image" href="{% static '鼠标/钢笔.cur' %}">
+<link rel="preload" as="image" href="{% static '鼠标/墨水.cur' %}">
 <link rel="preload" as="image" href="{% static '图/背景.jpg' %}">
 <link rel="stylesheet" href="{% static '样式/基础.css' %}">
 <link rel="stylesheet" href="{% static '样式/布局.css' %}?v=4">
@@ -16,7 +21,7 @@
 <link rel="stylesheet" href="{% static '样式/组件.css' %}">
 <link rel="stylesheet" href="{% static '样式/转屏.css' %}">
 <link rel="stylesheet" href="{% static '样式/书.css' %}?v=4">
-<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=4">
+<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
 {% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
 <script src="{% static '脚本/书.js' %}?v=2"></script>
 {% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}

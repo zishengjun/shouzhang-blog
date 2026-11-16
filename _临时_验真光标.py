@@ -4,7 +4,7 @@
 怎么验证「浏览器此刻用的是谁的鼠标」：
     读不到系统光标，只能验证我们这边：
       1. html 上的 cursor 值确实是 url(...箭头.cur)，且 .cur 能真的取到（状态 200 + image/x-icon）
-      2. 第 2 号光标是钢笔，输入框是 text
+      2. 第 2 号光标是钢笔，输入框是墨水 I 形（墨水.cur）
       3. 按住、右键、拖选以后 cursor 值**没变**（这正是以前 SVG 方案掉链子的地方：
          SVG 方案靠 JS 藏光标；现在不做任何 JS 接管，值本来就该一直不变）
       4. 没有残留的「藏光标」类 —— 说明已经不靠 JS 顶了
@@ -96,7 +96,7 @@ try:
 
     输入 = 调.求值("""(function(){var e=document.querySelector('input[type=search],input[type=text],input:not([type]),textarea');
       return e ? getComputedStyle(e).cursor : 'NOINPUT';})()""")
-    断言(输入 == "text" or 输入 == "NOINPUT", "输入框保留系统 I 形：%s" % 输入)
+    断言(输入 == "NOINPUT" or "墨水.cur" in urllib.parse.unquote(输入), "输入框是墨水 I 形：%s" % 输入)
 
     # 3. 按住 / 右键 / 拖选：值必须一直是同一个（.cur 不会被浏览器丢掉）
     基 = 光标(调)

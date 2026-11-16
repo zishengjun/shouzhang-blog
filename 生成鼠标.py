@@ -105,6 +105,20 @@ def 四角星(中x, 中y, 半径, 色):
 )
 
 
+# ---------------------------------------------------------------- 打字：墨水 I 形
+# 两头是弯弯的笔锋，像钢笔写的「工」字。热点在正中 (16,16)。
+# 为什么热点在正中而不是尖角：I 形光标是在字里点位置用的，取中心更符合直觉。
+I形路径 = "M11.5 5.5c2.5 0 4.5.8 4.5 3 0-2.2 2-3 4.5-3 M16 8.5v15 M11.5 26.5c2.5 0 4.5-.8 4.5-3 0 2.2 2 3 4.5 3"
+墨水I = (
+    "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>"
+    + "<path d='%s' fill='none' stroke='%s' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/>" % (I形路径, 奶)
+    + "<path d='%s' fill='none' stroke='%s' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/>" % (I形路径, 夜)
+    + 四角星(22.6, 12.2, 1.6, 金)
+    + "</svg>"
+)
+墨水尖x, 墨水尖y = 16, 16
+
+
 # ---------------------------------------------------------------- 把 SVG 画成 PNG
 def 画成图(svg, 尺寸=32, 放大=8):
     """放大画再缩回来：直接 32px 画边缘会很脏。返回 PIL Image（RGBA）。"""
@@ -179,9 +193,9 @@ def 写cur(路径, 图, 尖x, 尖y):
         文件.write(目录 + 项 + 数据)
 
 
-def 出光标(名, svg):
+def 出光标(名, svg, 尖x=None, 尖y=None):
     路径 = os.path.join(光目录, 名 + ".cur")
-    写cur(路径, 画成图(svg), 热x, 热y)
+    写cur(路径, 画成图(svg), 热x if 尖x is None else 尖x, 热y if 尖y is None else 尖y)
     print("  写好", 路径, os.path.getsize(路径), "字节")
     return 路径
 
@@ -190,6 +204,7 @@ def 出光标(名, svg):
 print("生成光标文件：")
 出光标("箭头", 箭头)
 出光标("钢笔", 钢笔)
+出光标("墨水", 墨水I, 墨水尖x, 墨水尖y)
 
 能点的 = (
     "a[href], button:not(:disabled), [role=\"button\"], [role=\"tab\"], summary, label[for], select,\n"
@@ -235,6 +250,7 @@ print("生成光标文件：")
   :root {
     --光标箭头: url("../鼠标/箭头.cur");
     --光标钢笔: url("../鼠标/钢笔.cur");
+    --光标墨水: url("../鼠标/墨水.cur");
   }
 
   /* ---- 平时 */
@@ -252,7 +268,7 @@ print("生成光标文件：")
   /* ---- 打字（放最后：label 里包着输入框时，输入框按打字算） */
   html :is(%(打字的)s),
   html :is(%(打字的)s) * {
-    cursor: text !important;
+    cursor: %(墨水)s !important;
   }
 }
 
@@ -341,6 +357,7 @@ html.藏光标 * {
 """ % {
     "箭头": 'url("../鼠标/箭头.cur"), auto',
     "钢笔": 'url("../鼠标/钢笔.cur"), pointer',
+    "墨水": 'url("../鼠标/墨水.cur"), text',
     "能点的": 能点的,
     "打字的": 打字的,
 }
@@ -349,13 +366,13 @@ with open(输出, "w", encoding="utf-8", newline="\n") as 文件:
     文件.write(内容)
 print("写好了", 输出, len(内容), "字")
 
-# 顺手出一张预览页（两个光标放大，两种底色）
+# 顺手出一张预览页（三个光标放大，两种底色）
 预览 = os.path.join(目录, "备份", "_截图", "_鼠标预览.html")
 os.makedirs(os.path.dirname(预览), exist_ok=True)
 格们 = "".join(
     '<div style="background:%s;padding:16px"><img src="%s" width="128" height="128"></div>'
     % (底, "data:image/svg+xml," + urllib.parse.quote(图, safe=" '=:/.,-()"))
-    for 图 in (箭头, 钢笔) for 底 in ("#fffdf7", "#1d2547")
+    for 图 in (箭头, 钢笔, 墨水I) for 底 in ("#fffdf7", "#1d2547")
 )
 with open(预览, "w", encoding="utf-8") as 文件:
     文件.write('<body style="margin:0;background:#f6f0e3;display:flex;gap:24px;padding:24px">%s</body>' % 格们)

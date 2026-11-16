@@ -83,11 +83,23 @@ urlpatterns = [
 # 静态文件：自己发，不依赖 nginx 也不依赖 DEBUG
 # 为什么不用 staticfiles 自带的：那个只在 DEBUG=True 下生效，
 # 而线上是 DEBUG=False，它会静默 404。
+#
+# 为什么 .cur 单独一个视图：鼠标光标是每个新页面都要重新解码一遍的东西，
+# 每次导航都得先把它拿到手，拿不到的那几十毫秒里浏览器就画系统光标 ——
+# 表现就是「跳转那一下鼠标变回自己的」。给它一个长缓存（一年 + immutable），
+# 浏览器就一直留着它，不用每次重新下载 / 重新验证。
+# 改了图形要换文件名或加 ?v=，否则浏览器不会来拿新的。
+def 静态视图(请求, path):
+    回应 = serve(请求, path, document_root=settings.STATICFILES_DIRS[0])
+    if path.lower().endswith(".cur"):
+        回应["Cache-Control"] = "public, max-age=31536000, immutable"
+    return 回应
+
+
 urlpatterns += [
     re_path(
         r"^静态/(?P<path>.*)$",
-        serve,
-        {"document_root": settings.STATICFILES_DIRS[0]},
+        静态视图,
     ),
 ]
 

@@ -38,12 +38,13 @@ def 鼠标样式():
     """<head> 最前面那一段内联光标样式。"""
     箭头 = static("鼠标/箭头.cur")
     钢笔 = static("鼠标/钢笔.cur")
+    墨水 = static("鼠标/墨水.cur")
     # 必须 mark_safe：simple_tag 的返回值默认会被转义，一段 <style> 会变成页面上的文字
     return mark_safe(
         "<style>@media (hover:hover) and (pointer:fine){"
         "html,html *{cursor:url('%s'),auto!important}"
         "html :is(%s),html :is(%s) *{cursor:url('%s'),pointer!important}"
-        "html :is(%s),html :is(%s) *{cursor:text!important}"
+        "html :is(%s),html :is(%s) *{cursor:url('%s'),text!important}"
         "}</style>"
-        % (箭头, 能点的, 能点的, 钢笔, 打字的, 打字的)
+        % (箭头, 能点的, 能点的, 钢笔, 打字的, 打字的, 墨水)
     )
