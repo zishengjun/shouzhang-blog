@@ -118,19 +118,20 @@ finally:
     关(进程, 目录)
 
 # ================================================================ 二、鼠标
+# 现在是 .cur 方案：箭头.cur 平时、钢笔.cur 能点的、输入框系统 I 形
 光标脚本 = """(function(){
   function 取(e){return e?getComputedStyle(e).cursor:'';}
-  // 整页所有元素里，还有几个是系统光标（不是 url(...) 开头）—— 这就是「来回跳」的来源
+  // 整页所有元素里，还有几个是系统光标（不是 .cur 开头）—— 这就是「来回跳」的来源
   var 系统的 = [].slice.call(document.querySelectorAll('body, body *')).filter(function(e){
-    return 取(e).indexOf('url(') !== 0;
+    var v = 取(e); return v.indexOf('.cur') < 0 && v !== 'text';
   }).map(function(e){return e.tagName.toLowerCase()+'.'+[].slice.call(e.classList).join('.')+' → '+取(e)});
   var 框 = document.querySelector('input[type=text],input[type=search],input:not([type]),input[type=password],textarea');
   return JSON.stringify({
-    根:取(document.documentElement).slice(0,40),
-    链: 取(document.querySelector('a[href]')).indexOf('rotate(-45')>=0,
-    钮: 取(document.querySelector('button:not(:disabled)')).indexOf('rotate(-45')>=0,
-    钮里的字: 取(document.querySelector('button:not(:disabled) *')).indexOf('rotate(-45')>=0,
-    框: 框 ? /,\\s*text$/.test(取(框)) : null,
+    根:取(document.documentElement).slice(0,120),
+    链: decodeURIComponent(取(document.querySelector('a[href]'))).indexOf('钢笔.cur') >= 0,
+    钮: decodeURIComponent(取(document.querySelector('button:not(:disabled)'))).indexOf('钢笔.cur') >= 0,
+    钮里的字: decodeURIComponent(取(document.querySelector('button:not(:disabled) *'))).indexOf('钢笔.cur') >= 0,
+    框: 框 ? /^text$/.test(取(框).trim()) : null,
     系统光标数: 系统的.length,
     系统光标例: 系统的.slice(0,5)
   });})()"""
@@ -147,12 +148,12 @@ for 名, 地址 in (
     try:
         况 = json.loads(调.求值(光标脚本))
         print(名, 况)
-        断言(况["根"].startswith('url("data:image/svg+xml'), "%s：平时是星月箭头" % 名)
+        断言("箭头.cur" in urllib.parse.unquote(况["根"]), "%s：平时是星月箭头（.cur）" % 名)
         断言(况["系统光标数"] == 0, "%s：整页没有一处会变回系统光标（%d 处）" % (名, 况["系统光标数"]))
         if 名 != "贪吃蛇" and not 名.endswith("贪吃蛇"):
-            断言(况["链"] or 况["钮"], "%s：能点的地方是钢笔尖" % 名)
+            断言(况["链"] or 况["钮"], "%s：能点的地方是钢笔尖（.cur）" % 名)
         if 况["框"] is not None:
-            断言(况["框"], "%s：输入框是墨水 I 形（系统 I 形只做兜底）" % 名)
+            断言(况["框"], "%s：输入框是系统 I 形（打字更准）" % 名)
     finally:
         关(进程, 目录)
 
@@ -161,8 +162,8 @@ for 名, 地址 in (
 try:
     调.求值("document.getElementById('签-商店').click(); 1")
     time.sleep(0.8)
-    灰钮 = 调.求值("getComputedStyle(document.querySelector('.货钮.装过')).cursor")
-    断言((灰钮 or "").startswith('url("data:image/svg+xml') and "rotate(-45" not in 灰钮,
+    灰钮 = urllib.parse.unquote(调.求值("getComputedStyle(document.querySelector('.货钮.装过')).cursor") or "")
+    断言("箭头.cur" in 灰钮,
          "商店里的灰按钮：是星月箭头（不是系统箭头，也不是钢笔尖 —— 点不了）")
     # 鼠标动效：点一下盖章、侧栏里移动放萤火虫
     调.命令("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 700, "y": 400})

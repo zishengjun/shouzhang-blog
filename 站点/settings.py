@@ -121,6 +121,14 @@ MEDIA_URL = "上传/"
 MEDIA_ROOT = 基础目录 / "上传"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# 自定义鼠标用的 .cur 是「Windows 光标文件」，Python 的 mimetypes 不认识它，
+# 开发服务器会按 application/octet-stream 发，有的浏览器就不肯当光标解码了。
+# 注册成 image/x-icon：这是 .cur 实际使用的 MIME（和 .ico 同一族），Chrome / Edge / Firefox 都认。
+# 线上走 nginx 的话，那边也要有对应配置（见交接说明「部署」一节）。
+import mimetypes as _mimetypes  # noqa: E402
+
+_mimetypes.add_type("image/x-icon", ".cur")
+
 # 登录相关：写作后台在 /写/，admin 在 /后台/，两者并存
 # 注意：admin 自己会在 /后台/login/ 处理未登录，
 # 这里配的 LOGIN_URL 是给「要登录的普通视图」用的。
