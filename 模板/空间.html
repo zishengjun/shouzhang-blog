@@ -7,7 +7,7 @@
 
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=61">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=63">
 {% endblock %}
 
 {% block 主区 %}
@@ -95,6 +95,57 @@
             <div class="商头">
               <h2 class="商题">空间商店</h2>
               <p class="商说">挑几样装进袋子里，装好的会多出一枚索引签，点它就能抽出来。</p>
+
+              {% comment %}
+              怎么用：一段循环播放的 SVG 演示，代替一堆文字说明。
+              三拍循环：签被提起来 → 往上拖出撕口 → 松手撕掉、纸落进袋里。
+              为什么用 SVG 不用 GIF/视频：
+                · 矢量，多大屏幕都清楚，也不会糊
+                · 几 KB，一个 <svg> 就够，不用额外请求
+                · 颜色能直接吃手帐的 CSS 变量（--帐红 等），换主题它跟着变
+                · 纯 CSS 动画驱动，不跑 JS，页面不卡
+              下面「装进袋子」「撕下来」两个动作各配一句，图文对得上。
+              {% endcomment %}
+              <figure class="商图" aria-labelledby="商图说">
+                {% comment %}
+                画布 260×130。上方故意留出 40px 空白：签会被"拎起来"往上飘，
+                不留空间的话它会飘出画布被裁掉（第一版就裁掉了）。
+                袋身放在下半部分，像袋口在纸面下方。
+                {% endcomment %}
+                <svg viewBox="0 0 260 130" role="img" aria-label="演示：签往上拖，松手就撕掉">
+                  <!-- 袋身（下半部分） -->
+                  <path class="图袋" d="M14 86 H246 V124 a3 3 0 0 1-3 3 H17 a3 3 0 0 1-3-3 Z" />
+                  <!-- 袋口那道折 -->
+                  <path class="图袋口" d="M14 86 H246" />
+
+                  <!-- 纸（在袋里那张） -->
+                  <rect class="图纸" x="34" y="58" width="192" height="40" rx="2" />
+
+                  <!-- 签：会被提起来的那一枚 -->
+                  <g class="图签组">
+                    <path class="图签" d="M48 58 h58 a4 4 0 0 1 4 4 v20 h-66 V62 a4 4 0 0 1 4-4 Z" />
+                    <circle class="图签点" cx="61" cy="70" r="5.5" />
+                    <rect class="图签字" x="72" y="67" width="30" height="5.5" rx="2.7" />
+                    <!-- 撕口锯齿：只在"撕"那一拍出现 -->
+                    <path class="图撕口" d="M44 82 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4"
+                          fill="none" />
+                  </g>
+
+                  <!-- 手指：一个圆圈，从上往下按到签上再往上拖 -->
+                  <g class="图手指组">
+                    <circle class="图手指" cx="70" cy="70" r="10" />
+                    <circle class="图手指心" cx="70" cy="70" r="4" />
+                  </g>
+
+                  <!-- 往上拖的箭头 -->
+                  <g class="图箭头组">
+                    <path class="图箭头" d="M110 74 V38 M110 38 l-7 8 M110 38 l7 8" fill="none" />
+                  </g>
+                </svg>
+                <figcaption class="商图说" id="商图说">
+                  装进袋子 → 点签抽出来玩 → <b>按住签往上拖、松手就是撕掉</b>
+                </figcaption>
+              </figure>
             </div>
             <div class="货架">
               {% for 应用 in 货架应用 %}
