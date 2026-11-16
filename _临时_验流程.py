@@ -108,7 +108,7 @@ try:
     断言("贪吃蛇" in 里, "抽出来以后真的加载了")
     print("  截图:", 截图("流程2_装上贪吃蛇"))
 
-    print("\n=== 四、撕掉它：纸要消失、签要收走 ===")
+    print("\n=== 四、撕掉它：纸和签都要没（卸载）===")
     # 撕纸：按住签往上拖够距离再松手
     位 = json.loads(调.求值("""(function(){
       var 签 = document.getElementById('签-贪吃蛇');
@@ -131,28 +131,30 @@ try:
     鼠("mouseReleased", 位["x"], 位["y"] - 80, "left", 0)
     time.sleep(1.6)
     后 = json.loads(调.求值("""(function(){
-      var 纸 = document.getElementById('纸-贪吃蛇');
-      var 签 = document.getElementById('签-贪吃蛇');
       return JSON.stringify({
-        纸显示: 纸 ? getComputedStyle(纸).display : '无',
-        签hidden: 签 ? 签.hidden : '无',
+        纸还在: !!document.getElementById('纸-贪吃蛇'),
+        签还在: !!document.getElementById('签-贪吃蛇'),
         当前纸: document.querySelectorAll('.纸.当前').length,
         袋正: (document.getElementById('袋正')||{}).textContent
       });})()"""))
     print("  ", 后)
-    断言(后["纸显示"] == "none", "★ 纸真的消失了（不是留一张白纸）")
-    断言(后["签hidden"] is True, "★ 签也收走了")
+    断言(后["纸还在"] is False, "★ 纸真的没了（撕掉 = 卸载，不是留一张白纸）")
+    断言(后["签还在"] is False, "★ 签也一起删了")
     断言("空间商店" in (后["袋正"] or ""), "自动回到空间商店")
     print("  截图:", 截图("流程3_关掉以后"))
 
-    print("\n=== 五、商店里还能再装回来吗（记录应还在）===")
+    print("\n=== 五、商店里能重新装回来（撕掉 = 卸载的出口）===")
     print("  按钮:", 商店按钮())
-    断言("已在袋里" in 商店按钮(), "记录还在：关掉 ≠ 卸载")
+    断言("装进袋子" in 商店按钮(), "★ 商店里变回「装进袋子」（这就是重新打开的入口）")
 
-    调.求值("(function(){var t=document.getElementById('签-贪吃蛇'); if(t){t.hidden=false; t.click();} return 1})()")
-    time.sleep(2)
-    再 = 调.求值("document.getElementById('纸-贪吃蛇').classList.contains('当前')")
-    断言(再 is True, "再抽出来能重新打开")
+    调.求值("""(function(){
+      var b = document.querySelector('[data-装="贪吃蛇"]');
+      if (b) b.click(); return 1;})()""")
+    time.sleep(2.5)
+    再 = json.loads(调.求值("""(function(){
+      var 纸 = document.getElementById('纸-贪吃蛇');
+      return JSON.stringify({纸在: !!纸, 当前: 纸 ? 纸.classList.contains('当前') : false});})()"""))
+    断言(再["纸在"] is True and 再["当前"] is True, "★ 重装以后又能打开")
 finally:
     进程.kill()
     time.sleep(0.4)

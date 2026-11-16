@@ -127,26 +127,24 @@ try:
     鼠("mouseReleased", 位["x"], 位["y"] - 80, "left", 0)
     time.sleep(1.5)
 
-    后 = 况()
-    print("  ", 后)
-    断言(后["纸显示"] == "none", "★ 纸被撕掉、收进袋里了")
-    断言(后["签hidden"] is True, "★ 签也收走了")
-    断言(后["签显示"] == "none", "签真的看不见（不是只设了个属性）")
-
-    # iframe 里的文档应该被销毁
-    里 = 调.求值("""(function(){
-      var f = document.querySelector('#纸-贪吃蛇 iframe');
-      if (!f) return '没有 iframe';
-      return JSON.stringify({src: f.getAttribute('src') || '(已摘掉)',
-        计数: (function(){ try { return f.contentWindow.__x === undefined ? '文档已重置' : '还在'; }
-                          catch(e){ return '文档已重置'; } })()});})()""")
-    print("  iframe:", 里)
-    断言("(已摘掉)" in 里, "应用真的被停掉（src 摘掉了）")
+    # 撕掉 = 卸载：纸和签的 DOM 都被删了
+    没了 = json.loads(调.求值("""(function(){
+      return JSON.stringify({
+        纸还在: !!document.getElementById('纸-贪吃蛇'),
+        签还在: !!document.getElementById('签-贪吃蛇'),
+        已装: localStorage.getItem('空间.已装') || '[]'
+      });})()"""))
+    print("  ", 没了)
+    断言(没了["纸还在"] is False, "★ 纸的 DOM 被删掉了（撕掉 = 卸载）")
+    断言(没了["签还在"] is False, "★ 签的 DOM 也被删掉了")
+    断言("贪吃蛇" not in (没了["已装"] or ""), "★ 「已装」记录里也删掉了（切走再回来不会复活）")
 
     print("\n=== 四、拖不够距离 → 不该撕掉 ===")
-    # 先重新抽出来
-    调.求值("(function(){var t=document.getElementById('签-贪吃蛇'); if(t){t.hidden=false; t.click();} return 1})()")
-    time.sleep(2)
+    # 撕掉是卸载，签已经没了：先从商店重新装回来
+    调.求值("""(function(){
+      var b = document.querySelector('[data-装="贪吃蛇"]');
+      if (b) b.click(); return 1;})()""")
+    time.sleep(2.5)
     位2 = json.loads(调.求值("""(function(){
       var 签 = document.getElementById('签-贪吃蛇');
       var r = 签.getBoundingClientRect();
@@ -161,10 +159,12 @@ try:
     鼠("mouseReleased", 位2["x"], 位2["y"] - 24, "left", 0)
     time.sleep(1)
 
-    没撕 = 况()
+    没撕 = json.loads(调.求值("""(function(){
+      return JSON.stringify({纸还在: !!document.getElementById('纸-贪吃蛇'),
+                             签还在: !!document.getElementById('签-贪吃蛇')});})()"""))
     print("  ", 没撕)
-    断言(没撕["纸显示"] != "none", "★ 拖不够距离：纸还在（不会误撕）")
-    断言(没撕["签hidden"] is False, "签回到原位")
+    断言(没撕["纸还在"] is True, "★ 拖不够距离：纸还在（不会误撕）")
+    断言(没撕["签还在"] is True, "签回到原位")
 finally:
     进程.kill()
     time.sleep(0.4)

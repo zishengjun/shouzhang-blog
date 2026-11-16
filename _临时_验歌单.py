@@ -256,6 +256,24 @@ finally:
         歌.save(update_fields=["心情"])
     print("（试用的心情已改回：%r）" % 原心情)
 
+# ---- 后台「歌单管理」：419 首都在一张表里，能搜、能改排序
+from django.contrib.auth.models import User  # noqa: E402
+from django.test import Client  # noqa: E402
+
+后台客 = Client(HTTP_HOST="127.0.0.1")
+后台客.force_login(User.objects.filter(is_staff=True).first())
+回 = 后台客.get("/写/歌单/")
+断言(回.status_code == 200, "后台歌单管理 200", 回.status_code)
+网页 = 回.content.decode("utf-8", "replace")
+断言(网页.count("媒体缩略") == 419, "后台列表把 419 首都列出来了", 网页.count("媒体缩略"))
+断言("共 <b>419</b>" in 网页 or "共 <b>419</b>\n" in 网页, "统计上写着共 419 首")
+回 = 后台客.get("/写/歌单/?找=" + urllib.parse.quote("朋友"))
+断言(回.status_code == 200 and "周华健" in 回.content.decode("utf-8", "replace"),
+     "后台能按歌名搜到")
+回 = 后台客.get("/写/歌单/?找=" + urllib.parse.quote("周华健"))
+断言("没找到" in 回.content.decode("utf-8", "replace"),
+     "按歌手搜是搜不到的（后台搜索只匹配歌名，原有行为，没被这次改动波及）")
+
 print("-" * 60)
 print("通过 %d，失败 %d" % (总通过, 失败))
 sys.exit(0 if 失败 == 0 else 1)
