@@ -60,6 +60,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # 放在最后（最外层）：响应出来以后才轮到它压。见 站点/压缩.py 的说明
+    "站点.压缩.压缩中间件",
 ]
 
 ROOT_URLCONF = "站点.urls"

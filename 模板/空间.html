@@ -7,7 +7,7 @@
 
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=43">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=44">
 {% endblock %}
 
 {% block 主区 %}
@@ -103,6 +103,8 @@
                 <div class="货文">
                   <h3 class="货名">{{ 应用.名 }}</h3>
                   <p class="货说">{{ 应用.说明 }}</p>
+                  {% comment %}下载进度条：点「装进袋子」先把这个应用拉到本地，拉的过程中显示在这里{% endcomment %}
+                  <span class="货进" aria-live="polite"></span>
                 </div>
                 <button class="货钮" type="button" data-装="{{ 应用.键 }}">装进袋子</button>
               </article>
@@ -162,8 +164,11 @@
 </div>
 
 {{ 应用们|json_script:"空间应用数据" }}
+{% comment %}把两个接口地址交给 空间.js（带 /zisheng 前缀，所以必须走 {% templatetag openblock %} url {% templatetag closeblock %} 而不是写死）{% endcomment %}
+<script type="application/json" id="空间接口地址">{"已装": "{% url '空间已装' %}", "装了": "{% url '空间装了' %}"}</script>
+<script>window.__空间地址 = JSON.parse(document.getElementById("空间接口地址").textContent);</script>
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/空间.js' %}?v=43"></script>
+<script data-页面脚本 src="{% static '脚本/空间.js' %}?v=44"></script>
 {% endblock %}

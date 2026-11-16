@@ -523,3 +523,38 @@ class 推荐视频(models.Model):
         if not self.推荐语:
             return []
         return [段.strip() for 段 in re.split(r"\n\s*\n", self.推荐语.strip()) if 段.strip()]
+
+
+# ================================================================ 网站空间：装进袋子的记录
+class 空间安装(models.Model):
+    """谁把哪个应用装进了自己的袋子。
+
+    为什么要存数据库，而不是像以前只丢在 localStorage 里：
+        localStorage 只认「这台设备的这个浏览器」—— 清一次缓存、换个浏览器、
+        换台电脑，装过的东西就全没了。用户点是「装进袋子」，心里想的是「我装了这个」，
+        换台机器还在，才和这个词相称。
+
+    为什么同时保留 localStorage：
+        没登录的访客也能玩。登录了就把本地的合并进来（前端在登录后的第一次
+        GET 里比对，把本地多出来的 POST 上来）。所以这里只存「登录用户」的。
+
+    存的是「应用键」而不是外键：
+        应用本身定义在 文章/views.py 的 空间应用表 里（一个 Python 列表，不是表）。
+        键是那个列表里的唯一标识，改列表、加应用都不用动数据库结构。
+    """
+
+    用户 = models.ForeignKey(User, verbose_name="账号", on_delete=models.CASCADE,
+                             related_name="空间安装集")
+    应用键 = models.CharField("应用键", max_length=40)
+    时间 = models.DateTimeField("装上的时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "空间安装"
+        ordering = ["时间"]
+        # 同一个人同一个应用只记一行：并发连点也只会有这一条
+        constraints = [
+            models.UniqueConstraint(fields=["用户", "应用键"], name="一人装一个应用一次"),
+        ]
+
+    def __str__(self):
+        return "%s 装了 %s" % (self.用户.username, self.应用键)

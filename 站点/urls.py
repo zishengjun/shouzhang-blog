@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """路由表。"""
+import os
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -33,6 +35,9 @@ urlpatterns = [
     path("注册/", 账号.注册, name="注册"),
     path("我的/", 账号.我的账户, name="我的账户"),
     path("我的/签到/", 账号.签到按钮, name="签到"),
+    # 网站空间「装进袋子」：登录用户记到账号里，换设备也在
+    path("空间/已装/", 账号.空间已装, name="空间已装"),
+    path("空间/装了/", 账号.空间装了, name="空间装了"),
     path("退出/", 账号.退出登录, name="退出"),
     # 自己做的写作后台（和前台同风格），入口 /写/
     path("写/登录/", 后台.后台登录, name="后台登录"),
@@ -89,11 +94,58 @@ urlpatterns = [
 # 表现就是「跳转那一下鼠标变回自己的」。给它一个长缓存（一年 + immutable），
 # 浏览器就一直留着它，不用每次重新下载 / 重新验证。
 # 改了图形要换文件名或加 ?v=，否则浏览器不会来拿新的。
+#
+# 为什么在这里就压 gzip，而不是交给 站点/压缩.py 那个中间件：
+#   serve() 返回的是 FileResponse，内容是「边读文件边发」的迭代器。
+#   中间件在外层能改响应头，但内容那时候还没产出，读到的一半已经发出去了。
+#   所以得在这个视图里先把文件整个读进来、压好、再一次性发出去。
+#   静态文件都是几十 KB 的小东西，这样最省事也最快（而且压过的字节有缓存）。
 def 静态视图(请求, path):
-    回应 = serve(请求, path, document_root=settings.STATICFILES_DIRS[0])
-    if path.lower().endswith(".cur"):
+    from 站点.压缩 import 可压缩Path, 压缩字节
+
+    根 = str(settings.STATICFILES_DIRS[0])
+    全路径 = os.path.normpath(os.path.join(根, path.replace("/", os.sep)))
+
+    # 越界检查：别让人用 ../ 摸到项目根目录外面去
+    if not 全路径.startswith(os.path.normpath(根) + os.sep):
+        return serve(请求, path, document_root=根)
+
+    后缀 = os.path.splitext(path)[1].lower()
+    接受压缩 = "gzip" in (请求.META.get("HTTP_ACCEPT_ENCODING") or "").lower()
+
+    if 接受压缩 and 可压缩Path(全路径) and os.path.isfile(全路径):
+        try:
+            原始 = open(全路径, "rb").read()
+            压好 = 压缩字节(全路径, 原始)
+            if 压好 is not None:
+                from django.http import HttpResponse
+                from mimetypes import guess_type
+
+                out = HttpResponse(压好, content_type=guess_type(全路径)[0] or "application/octet-stream")
+                out["Content-Encoding"] = "gzip"
+                out["Content-Length"] = str(len(压好))
+                out["Vary"] = "Accept-Encoding"
+                out["Cache-Control"] = "public, max-age=31536000, immutable" \
+                    if 后缀 == ".cur" else "public, max-age=604800"
+                _加修改时间(out, 全路径)
+                return out
+        except Exception:
+            pass   # 压不了就走原来的 serve，页面不受影响
+
+    回应 = serve(请求, path, document_root=根)
+    if 后缀 == ".cur":
         回应["Cache-Control"] = "public, max-age=31536000, immutable"
     return 回应
+
+
+def _加修改时间(回应, 全路径):
+    """带上 Last-Modified：浏览器下次能发 If-Modified-Since，省一次完整下载。"""
+    from django.utils.http import http_date
+
+    try:
+        回应["Last-Modified"] = http_date(os.path.getmtime(全路径))
+    except Exception:
+        pass
 
 
 urlpatterns += [

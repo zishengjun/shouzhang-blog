@@ -13,7 +13,11 @@
 <link rel="preload" as="image" href="{% static '鼠标/箭头.cur' %}">
 <link rel="preload" as="image" href="{% static '鼠标/钢笔.cur' %}">
 <link rel="preload" as="image" href="{% static '鼠标/墨水.cur' %}">
-<link rel="preload" as="image" href="{% static '图/背景.jpg' %}">
+{% comment %}
+封面大图（819 KB）不在这里 preload：
+  它只有首页那个 .首屏图 用得上。挂在基页等于让每个页面都下一张根本用不到的 819 KB ——
+  实测打开 /文章/ 光这一张就占了全部 1313 KB 的六成。现在挪到 首页.html 的 头部 块里。
+{% endcomment %}
 <link rel="stylesheet" href="{% static '样式/基础.css' %}">
 <link rel="stylesheet" href="{% static '样式/布局.css' %}?v=4">
 <link rel="stylesheet" href="{% static '样式/首屏.css' %}?v=4">

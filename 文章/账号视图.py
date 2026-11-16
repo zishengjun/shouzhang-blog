@@ -298,3 +298,74 @@ def 点赞按钮(请求, 别名):
         已赞 = True
 
     return JsonResponse({"ok": True, "已赞": 已赞, "赞数": 对象.点赞集.count()})
+
+
+# ================================================================ 网站空间：装进袋子
+# 两个接口，给 静态/脚本/空间.js 用：
+#   GET  /空间/已装/     —— 这个账号装了哪些（没登录就返回空表，前端继续用 localStorage）
+#   POST /空间/装了/     —— 装上 / 卸下（没登录返回 401，前端只存本地）
+#
+# 为什么需要 GET：登录以后要把「本机 localStorage 里那些」和「账号里的」合并。
+#   前端拿账号的表跟本地的比，本地多出来的逐个 POST 上来。
+#   反过来（账号有、本地没有）直接补进本地列表就行，不用发请求。
+#
+# 为什么按「应用键」存、不建外键：应用清单是 文章/views.py 里的一个 Python 列表
+#   （空间应用表），不是数据库表。键就是那个列表里的唯一标识。
+
+
+def 合法应用键(键):
+    """只接受清单里真有的键，挡掉乱塞的字符串（最多 40 字，和模型的字段一样长）。"""
+    from .views import 空间应用表
+
+    if not isinstance(键, str) or not 键 or len(键) > 40:
+        return None
+    for 应用 in 空间应用表:
+        if 应用["键"] == 键:
+            return 键
+    return None
+
+
+def 空间已装(请求):
+    """这个账号装了哪些应用。没登录返回空表（前端会退回 localStorage）。"""
+    from .models import 空间安装
+
+    if not 请求.user.is_authenticated:
+        return JsonResponse({"ok": True, "登录": False, "已装": []})
+
+    已装 = list(
+        空间安装.objects.filter(用户=请求.user).values_list("应用键", flat=True)
+    )
+    return JsonResponse({"ok": True, "登录": True, "已装": 已装})
+
+
+@require_POST
+def 空间装了(请求):
+    """装上 / 卸下。
+
+    参数：键（应用键）、动作 = 装 / 卸
+    并发连点靠数据库的「一人装一个应用一次」约束兜底（IntegrityError 当已装处理）。
+    """
+    from .models import 空间安装
+
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"ok": False, "未登录": True, "去": reverse("登录")}, status=401
+        )
+
+    键 = 合法应用键(请求.POST.get("键"))
+    if not 键:
+        return JsonResponse({"ok": False, "错": "没有这个应用"}, status=400)
+
+    动作 = 请求.POST.get("动作") or "装"
+
+    if 动作 == "卸":
+        空间安装.objects.filter(用户=请求.user, 应用键=键).delete()
+        装上 = False
+    else:
+        try:
+            空间安装.objects.get_or_create(用户=请求.user, 应用键=键)
+        except IntegrityError:
+            pass  # 同时来了两下，另一条已经建好，当作已装
+        装上 = True
+
+    return JsonResponse({"ok": True, "装上": 装上, "键": 键})

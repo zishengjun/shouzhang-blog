@@ -89,6 +89,81 @@
     }
   }
 
+  // ---------------- 和账号同步
+  // 存两处的理由：
+  //   localStorage 保底（没登录也能玩、断网也能玩）
+  //   账号里存一份（换浏览器 / 换电脑 / 清缓存都还在）
+  // 登录以后进这一页：先取账号里的，跟本地合并 —— 谁有谁没有，双向补齐。
+  //   账号有、本地没有 → 补进本地
+  //   本地有、账号没有 → POST 上去
+  // 地址用模板给的（带 /zisheng 前缀），不自己拼。
+  var 址_已装 = (window.__空间地址 || {}).已装 || "";
+  var 址_装了 = (window.__空间地址 || {}).装了 || "";
+  var 登录着 = false;
+
+  function 同步到账号(键, 动作) {
+    if (!登录着 || !址_装了 || !window.fetch) return;
+    try {
+      var 体 = new URLSearchParams();
+      体.set("键", 键);
+      体.set("动作", 动作);
+      fetch(址_装了, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": 令牌(), "Content-Type": "application/x-www-form-urlencoded" },
+        body: 体.toString(),
+      }).catch(function () { /* 网络不通就只留本地那份，下次进来再合并 */ });
+    } catch (错) { /* 同上 */ }
+  }
+
+  // Django 的表单接口要 CSRF 令牌。页面里没有藏 input，就到 cookie 里取。
+  function 令牌() {
+    var 名 = "csrftoken=";
+    var 段们 = (document.cookie || "").split(";");
+    for (var 序 = 0; 序 < 段们.length; 序++) {
+      var 段 = 段们[序].trim();
+      if (段.indexOf(名) === 0) return decodeURIComponent(段.slice(名.length));
+    }
+    return "";
+  }
+
+  // 进来先跟账号对一次账
+  function 对账() {
+    if (!址_已装 || !window.fetch) return;
+    fetch(址_已装, { credentials: "same-origin" })
+      .then(function (回) { return 回.ok ? 回.json() : null; })
+      .then(function (果) {
+        if (!果 || !果.登录) return;          // 没登录：只留本地那份
+        登录着 = true;
+
+        var 本地 = 读已装();
+        var 账号 = Array.isArray(果.已装) ? 果.已装 : [];
+        var 变了 = false;
+
+        // 账号有、本地没有 → 补进来
+        账号.forEach(function (键) {
+          if (本地.indexOf(键) < 0) { 本地.push(键); 变了 = true; }
+        });
+        写存(存键_已装, JSON.stringify(本地));
+
+        // 本地有、账号没有 → 传上去
+        本地.forEach(function (键) {
+          if (账号.indexOf(键) < 0) 同步到账号(键, "装");
+        });
+
+        // 补进来的那些要画成标签页（不然只在数据里，看不见）
+        if (变了) {
+          本地.forEach(function (键) {
+            var 应用 = 找应用(键);
+            if (应用 && !应用.自带 && 应用.地址) 装进(应用, false);
+          });
+          排一排();
+          刷货架();
+        }
+      })
+      .catch(function () { /* 取不到就算了，本地那份照常用 */ });
+  }
+
   // ---------------- 时钟
   function 走钟() {
     if (!钟) return;
@@ -400,6 +475,99 @@
     if (!找纸(应用.键)) 画纸(应用);
   }
 
+  // ---------------- 装进袋子 = 先下载，下好了才算装上
+  // 为什么现在才下载：商店里的应用有些很大（几猫3A 是 1.4 MB）。
+  // 以前是「抽出来时才给 iframe 设 src」，等于用户点开一片白等着。
+  // 现在点「装进袋子」就先把这个文件整个拉到浏览器缓存里，拉的过程给一条进度条；
+  // 拉完再挂标签页 —— 之后抽出来就是秒开（文件已经在缓存里）。
+  //
+  // 进度用 fetch + 读流实现（XHR 也行，fetch 更好读）：
+  //   Content-Length 有 → 按字节算百分比
+  //   没有（gzip 分块传输常见）→ 按「已收 K 字节」走一个不确定进度，不假装知道百分比
+  function 下载应用(应用, 进度回调) {
+    return new Promise(function (成, 败) {
+      if (!window.fetch || !window.AbortController) { 成(); return; }
+
+      var 控制器 = new AbortController();
+      应用._下载中 = 控制器;
+
+      fetch(应用.地址, { credentials: "same-origin", signal: 控制器.signal })
+        .then(function (回) {
+          if (!回.ok) throw new Error("HTTP " + 回.status);
+
+          var 总 = parseInt(回.headers.get("Content-Length") || "0", 10);
+          var 有总长 = 总 > 0;
+
+          if (!回.body || !回.body.getReader) {
+            // 老浏览器读不了流：只能等它下完
+            进度回调(有总长 ? 1 : null, 0, 总);
+            return 回.blob();
+          }
+
+          var 读 = 回.body.getReader();
+          var 收到 = 0;
+          var 块们 = [];
+
+          function 下一块() {
+            return 读.read().then(function (果) {
+              if (果.done) return;
+              块们.push(果.value);
+              收到 += 果.value.length;
+              进度回调(有总长 ? 收到 / 总 : null, 收到, 总);
+              return 下一块();
+            });
+          }
+
+          return 下一块().then(function () {
+            return new Blob(块们);
+          });
+        })
+        .then(function () {
+          应用._下载中 = null;
+          成();
+        })
+        .catch(function (错) {
+          应用._下载中 = null;
+          if (错 && 错.name === "AbortError") { 败({ 取消: true }); return; }
+          败({ 错: 错 });
+        });
+    });
+  }
+
+  // 商店里那张卡片上的进度条（模板里有 <span class="货进">）
+  function 刷卡片进度(键, 比例, 已收, 总长, 状态) {
+    var 卡 = 店纸.querySelector('.货[data-应用="' + CSS.escape(键) + '"]');
+    if (!卡) return;
+    var 条 = 卡.querySelector(".货进");
+    if (!条) return;
+
+    if (状态 === "完") {
+      卡.classList.remove("在装");
+      条.removeAttribute("style");
+      条.textContent = "";
+      return;
+    }
+    if (状态 === "败") {
+      卡.classList.remove("在装");
+      条.style.setProperty("--比", "0%");
+      条.textContent = "下载失败，再点一次试试";
+      return;
+    }
+
+    卡.classList.add("在装");
+    if (比例 === null) {
+      // 不知道总长：走一条来回扫的光带，并报已收多少
+      条.style.setProperty("--比", "100%");
+      条.classList.add("不定");
+      条.textContent = "下载中 " + Math.round(已收 / 1024) + " KB";
+    } else {
+      条.classList.remove("不定");
+      条.style.setProperty("--比", Math.round(比例 * 100) + "%");
+      条.textContent = Math.round(比例 * 100) + "%" +
+        (总长 ? "（" + Math.round(总长 / 1024) + " KB）" : "");
+    }
+  }
+
   // ---------------- 商店
   // 三种状态分开：已装 / 还没做 / 可装。混着写会互相盖（踩过）。
   function 刷货架() {
@@ -421,7 +589,7 @@
 
   店纸.addEventListener("click", function (事) {
     var 钮 = 事.target.closest("[data-装]");
-    if (!钮 || 钮.disabled) return;
+    if (!钮) return;
 
     var 应用 = 找应用(钮.dataset.装);
     if (!应用) return;
@@ -430,15 +598,48 @@
       return;
     }
 
-    var 已装 = 读已装();
-    if (已装.indexOf(应用.键) < 0) 已装.push(应用.键);
-    写存(存键_已装, JSON.stringify(已装));
+    // 已经在下了：再点一下当作取消（大文件用户可能反悔）
+    if (应用._下载中) {
+      应用._下载中.abort();
+      应用._下载中 = null;
+      刷卡片进度(应用.键, 0, 0, 0, "败");
+      说("不装了");
+      return;
+    }
+    if (钮.disabled) return;
 
-    装进(应用, true);
-    排一排();
-    刷货架();
-    抽(应用.键);
-    说("「" + 应用.名 + "」装进袋子了");
+    钮.disabled = true;
+    钮.textContent = "下载中…";
+    刷卡片进度(应用.键, 0, 0, 0, "始");
+
+    下载应用(应用, function (比例, 已收, 总长) {
+      刷卡片进度(应用.键, 比例, 已收, 总长, "中");
+    }).then(function () {
+      // 下载成功 → 才算装上
+      刷卡片进度(应用.键, 0, 0, 0, "完");
+
+      var 已装 = 读已装();
+      if (已装.indexOf(应用.键) < 0) 已装.push(应用.键);
+      写存(存键_已装, JSON.stringify(已装));
+
+      装进(应用, true);
+      排一排();
+      刷货架();
+      抽(应用.键);
+      说("「" + 应用.名 + "」装进袋子了");
+
+      // 登录了就同时记到账号里（失败不影响本地：下次进页面会再合并一次）
+      同步到账号(应用.键, "装");
+    }).catch(function (果) {
+      刷卡片进度(应用.键, 0, 0, 0, 果 && 果.取消 ? "完" : "败");
+      钮.disabled = false;
+      刷货架();
+      if (果 && 果.取消) {
+        说("不装了");
+      } else {
+        说("「" + 应用.名 + "」下载失败，再点一次试试");
+      }
+    });
   });
 
   // ---------------- 换纸
@@ -565,4 +766,8 @@
   标签状态(起始键);
   填袋正(起始键);
   装地址(找纸(起始键));
+
+  // 最后跟账号对一次账（异步，不挡上面的首屏）：
+  // 登了录就把两边补齐，没登录只留本机那份。
+  对账();
 })();

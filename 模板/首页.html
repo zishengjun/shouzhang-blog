@@ -7,6 +7,8 @@
 {% block 头部 %}
 <!-- 只借用手帐样式里的「夜空侧栏」，和我的主页同一套侧栏；封面大图不受影响 -->
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
+{% comment %}封面大图的 preload 只放在这里：只有首页真的用得上它（基页里挂过，等于每页白下 819 KB）{% endcomment %}
+<link rel="preload" as="image" href="{% static '图/背景.jpg' %}">
 {% endblock %}
 
 {% block 主区 %}
