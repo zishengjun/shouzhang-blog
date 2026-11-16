@@ -483,6 +483,48 @@
   var 撕掉距离 = 56;                  // 拖过这么多就算撕掉（px）
   var 撕了标记 = 0;
 
+  // ---------------- 「签能撕」这件事得让人知道
+  // 问题：撕纸是个隐藏手势，第一次来的人不会想到「往上拖一根签」。
+  //
+  // 教训：一开始我是去改袋面那行小字（空间注），但那条文案会被
+  // 「装进袋子了」「撕下来了」这些即时反馈覆盖 —— 而新访客几乎必然是先点
+  // 「装进袋子」，教学瞬间就被顶掉了，等于白做。
+  //
+  // 所以改成两条互不抢位置的：
+  //   1. 签顶飘一道虚线（.教撕），持续几秒自己消失 —— 暗示"能往上提"
+  //   2. 袋面加一行独立的教师签名（.空间教），不占用 空间注
+  var 存键_教过 = "空间.教过撕纸";
+
+  教一次怎么撕();
+
+  function 教一次怎么撕() {
+    if (读存(存键_教过) === "1") return;      // 教过了，别烦人
+    写存(存键_教过, "1");
+
+    // 等页面稳定一点再加，免得和首屏动画撞
+    setTimeout(function () {
+      签们().forEach(function (签) {
+        if (!签.hidden) 签.classList.add("教撕");
+      });
+
+      // 独立的教师签名：不复用 空间注，所以不会被操作反馈覆盖
+      var 教 = document.createElement("p");
+      教.className = "空间教";
+      教.textContent = "顺手：按住签往上拖一下，松手就是撕掉它";
+      var 盒子 = document.querySelector(".袋中");
+      if (盒子) 盒子.appendChild(教);
+
+      // 8 秒后自己收走，不长期占地方
+      setTimeout(function () {
+        签们().forEach(function (签) { 签.classList.remove("教撕"); });
+        if (教 && 教.parentNode) {
+          教.classList.add("走");
+          setTimeout(function () { 教.remove(); }, 400);
+        }
+      }, 8000);
+    }, 1400);
+  }
+
   签排.addEventListener("pointerdown", function (事) {
     if (事.button !== 0 && 事.pointerType === "mouse") return;
 
