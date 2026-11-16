@@ -80,7 +80,17 @@
     });
     台.dataset.当前 = String(歌.编号);
     if (window.history && history.replaceState) {
-      history.replaceState(null, "", "?首=" + 歌.编号);
+      // 只换 ?首=，把 页= / 心情= 这些原样留着：
+      // 换歌以后刷新还是这首，但心情筛选和翻到第几页不该被这一步清掉。
+      // 不用 URLSearchParams —— 它会把中文参数名（心情=?心情=）也转成百分号编码，
+      // 地址栏变成 ?%E9%A6%96=28 这种看不懂的样子，没必要。
+      var 留下 = location.search.replace(/^[?]/, "").split("&").filter(function (对) {
+        if (!对) return false;
+        var 键 = 对.split("=")[0];
+        return 键 !== "首" && 键 !== encodeURIComponent("首");
+      });
+      留下.push("首=" + encodeURIComponent(歌.编号));
+      history.replaceState(null, "", "?" + 留下.join("&"));
     }
   }
 
@@ -167,17 +177,9 @@
     if (音频.duration) 音频.currentTime = 进度条.value / 1000 * 音频.duration;
   });
 
-  // ---- 按心情筛歌单：上面的索引贴和右边的目录是同一组开关，点哪个都一起亮
-  var 心情签们 = Array.prototype.slice.call(document.querySelectorAll("button[data-心情]"));
-  心情签们.forEach(function (签) {
-    签.addEventListener("click", function () {
-      var 选的 = 签.dataset.心情;
-      心情签们.forEach(function (别的) { 别的.classList.toggle("当前", 别的.dataset.心情 === 选的); });
-      磁带们.forEach(function (带) {
-        带.hidden = !!选的 && 带.dataset.心情 !== 选的;
-      });
-    });
-  });
+  // ---- 按心情筛歌单：现在是服务端筛的（?心情=），这里不再藏卡片。
+  //      歌单四百多首、一页只铺 24 张，在浏览器里 hidden 只能藏掉当前这一页，
+  //      翻到下一页又全冒出来 —— 那是假筛选。索引贴和目录都已经是链接了。
 
   // 空格键 = 播放 / 暂停（输入框里打字时不抢）
   // 守卫：这个脚本会随 SPA 换页重跑（书页.js 每次重插页面脚本），

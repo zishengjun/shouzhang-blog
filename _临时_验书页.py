@@ -116,6 +116,10 @@ try:
     # 3. 进网站空间：页面级脚本要真的跑起来
     点导航(调, "网站空间")
     time.sleep(1.6)
+    调.求值("""(function(){
+      var b = document.querySelector('[data-装="贪吃蛇"]');
+      if (b) b.click(); return 1;})()""")
+    time.sleep(2.5)
     断言(调.求值("decodeURIComponent(location.pathname)") == "/空间/", "进了 /空间/")
     断言(调.求值("!!document.getElementById('空间')") is True, "空间页的 DOM 在")
     脚本活了 = 调.求值("(document.querySelectorAll('.签').length) >= 2")

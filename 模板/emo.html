@@ -13,11 +13,13 @@
 {% comment %}
 emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」一样：
   · 页眉：日期行 + 楷体大标题 + 红色邮戳（几首歌）
-  · 索引贴：按心情筛（不刷新页面）
+  · 索引贴：按心情筛（?心情=，服务端筛，筛完再分页）
   · 头条：一张大拍立得里贴着一张彩胶唱片，右边是歌名、那天想说的话、播放按钮
-  · 拍立得墙：所有歌，胶带贴着；点哪张放哪首（没 JS 时是 ?首= 链接，照样能用）
+  · 拍立得墙：每页 24 首，胶带贴着；点哪张放哪首（没 JS 时是 ?首= 链接，照样能用）
+  · 翻页：?页=N，保留当前心情
   · 右侧档案：借书卡（歌单统计）、心情目录、便利贴小提示
 歌在 /写/ 后台的「歌单管理」里加：网易云 ID 或本地音频二选一。
+整单搬进来用 导入歌单.py（走网易云公开接口批量导，见脚本头部说明）。
 {% endcomment %}
 <div class="帐纸 台纸" data-状态="停" data-当前="{{ 当前歌.pk|default:'' }}">
 
@@ -48,10 +50,15 @@ emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」�
   </header>
 
   <!-- ============================================================ 索引贴：心情 -->
+  {% comment %}
+  心情索引是**服务端**筛的（?心情=）。歌单四百多首、一页只铺 24 张，
+  在浏览器里藏卡片只能藏掉当前这一页，翻到第 5 页又全冒出来 —— 那是假筛选。
+  所以筛完再分页，链接上同时带着心情和页码。
+  {% endcomment %}
   <nav class="帐索引" aria-label="按心情筛选">
-    <button class="帐索引贴 当前" type="button" data-心情="">全部 <i>{{ 歌们|length }}</i></button>
+    <a class="帐索引贴{% if not 当前心情 %} 当前{% endif %}" href="?">全部 <i>{{ 歌们|length }}</i></a>
     {% for 心情 in 心情们 %}
-    <button class="帐索引贴" type="button" data-心情="{{ 心情.名 }}">{{ 心情.名 }} <i>{{ 心情.数 }}</i></button>
+    <a class="帐索引贴{% if 当前心情 == 心情.名 %} 当前{% endif %}" href="?心情={{ 心情.名|urlencode }}">{{ 心情.名 }} <i>{{ 心情.数 }}</i></a>
     {% endfor %}
   </nav>
 
@@ -114,15 +121,17 @@ emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」�
       </article>
 
       <!-- ======================================================== 拍立得墙：歌单 -->
-      {% if 歌们 %}
-      <h2 class="帐墙题"><span>歌单里还夹着</span><b>{{ 歌们|length }}</b><span>首</span></h2>
+      {% if 本页歌 %}
+      <h2 class="帐墙题"><span>歌单里还夹着</span><b>{{ 本页歌|length }}</b><span>首{% if 页.paginator.num_pages > 1 %}（第 {{ 页.number }} / {{ 页.paginator.num_pages }} 页）{% endif %}</span></h2>
       <div class="帐墙">
         {% for 张 in 歌拍立得 %}
         <article class="帐拍立得 歌卡 {{ 张.胶带位置 }}{% if 当前歌 and 张.篇.pk == 当前歌.pk %} 当前{% endif %}" style="--倾角:{{ 张.倾角 }}" data-编号="{{ 张.篇.pk }}" data-心情="{{ 张.篇.心情 }}">
           <span class="帐胶带 {{ 张.胶带色 }}"></span>
           <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
-          <a class="帐相片 室相" href="?首={{ 张.篇.pk }}" aria-label="放《{{ 张.篇.歌名 }}》"{% if 张.篇.封面 %} style="background:url('{{ 张.篇.封面.url }}') center / cover"{% endif %}>
-            {% if not 张.篇.封面 %}🎵{% endif %}
+          <a class="帐相片 室相" href="?首={{ 张.篇.pk }}{{ 墙尾串 }}" aria-label="放《{{ 张.篇.歌名 }}》">
+            {% comment %}用 <img loading="lazy"> 而不是背景图：背景图没法延迟加载，一页 24 张会一次性全拉{% endcomment %}
+            {% if 张.篇.封面 %}<img src="{{ 张.篇.封面.url }}" alt="" loading="lazy">
+            {% else %}🎵{% endif %}
             <span class="室播贴">▶</span>
           </a>
           <div class="帐相注">
@@ -130,11 +139,37 @@ emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」�
               {% if 张.篇.心情 %}<span class="帐分类签">{{ 张.篇.心情 }}</span>{% else %}<span></span>{% endif %}
               <time>{{ 张.篇.来源 }}</time>
             </div>
-            <h3 class="帐相题"><a href="?首={{ 张.篇.pk }}">{{ 张.篇.歌名 }}</a></h3>
+            <h3 class="帐相题"><a href="?首={{ 张.篇.pk }}{{ 墙尾串 }}">{{ 张.篇.歌名 }}</a></h3>
             <p class="帐相脚"><span>{{ 张.篇.歌手|default:"不知名的歌手" }}</span></p>
           </div>
         </article>
         {% endfor %}
+      </div>
+
+      <!-- ======================================================== 翻页 -->
+      {% if 页.paginator.num_pages > 1 %}
+      <nav class="帐翻页" aria-label="翻页">
+        {% if 页.has_previous %}<a class="帐翻" href="{{ 上页串 }}">‹ 往前翻</a>
+        {% else %}<span class="帐翻 灰">‹ 往前翻</span>{% endif %}
+
+        <span class="帐页码们">
+          {% for 项 in 页码们 %}
+            {% if 项.号 %}
+              {% if 项.当前 %}<span class="帐页码 当前" aria-current="page">{{ 项.号 }}</span>
+              {% else %}<a class="帐页码" href="{{ 项.串 }}">{{ 项.号 }}</a>{% endif %}
+            {% else %}<span class="帐页码 省略">…</span>{% endif %}
+          {% endfor %}
+        </span>
+
+        {% if 页.has_next %}<a class="帐翻" href="{{ 下页串 }}">往后翻 ›</a>
+        {% else %}<span class="帐翻 灰">往后翻 ›</span>{% endif %}
+      </nav>
+      {% endif %}
+      {% elif 当前心情 %}
+      <div class="帐空">
+        <span class="帐胶带 柠檬"></span>
+        <p>「{{ 当前心情 }}」这一档还没夹歌</p>
+        <small>这首歌的心情可以在后台「歌单管理」里改，或者 <a href="?">看全部 {{ 歌们|length }} 首</a></small>
       </div>
       {% else %}
       <div class="帐空">
@@ -164,8 +199,9 @@ emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」�
         <span class="帐胶带 天蓝"></span>
         <h2 class="帐卡题">心情目录 <small>moods</small></h2>
         {% for 心情 in 心情们 %}
-        <button class="帐目录行" type="button" data-心情="{{ 心情.名 }}"><span>{{ 心情.名 }}</span><i>{{ 心情.数 }} 首</i></button>
+        <a class="帐目录行{% if 当前心情 == 心情.名 %} 当前{% endif %}" href="?心情={{ 心情.名|urlencode }}"><span>{{ 心情.名 }}</span><i>{{ 心情.数 }} 首</i></a>
         {% endfor %}
+        {% if 当前心情 %}<a class="帐目录行" href="?"><span>看全部</span><i>{{ 歌们|length }} 首</i></a>{% endif %}
       </section>
       {% endif %}
 
@@ -183,5 +219,5 @@ emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」�
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/音乐台.js' %}?v=3"></script>
+<script data-页面脚本 src="{% static '脚本/音乐台.js' %}?v=4"></script>
 {% endblock %}

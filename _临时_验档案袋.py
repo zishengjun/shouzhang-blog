@@ -94,6 +94,11 @@ def 断言(条件, 说明):
 # ---------------------------------------------------------------- 电脑
 进程, 目录, 调 = 开("http://127.0.0.1:8094/%E7%A9%BA%E9%97%B4/", 1440, 900)
 try:
+    # 贪吃蛇不再自带：先从商店装上，再往下测
+    调.求值("""(function(){
+      var b = document.querySelector('[data-装="贪吃蛇"]');
+      if (b) b.click(); return 1;})()""")
+    time.sleep(2.5)
     状态 = json.loads(调.求值(状态脚本))
     print(状态)
     断言(状态["当前签"] == "贪吃蛇" and 状态["当前纸数"] == 1, "默认抽出贪吃蛇，且只有一张当前纸")
@@ -136,6 +141,11 @@ finally:
 # ---------------------------------------------------------------- /zisheng 前缀入口
 进程, 目录, 调 = 开("http://127.0.0.1:8090/zisheng/%E7%A9%BA%E9%97%B4/", 1366, 768)
 try:
+    # 贪吃蛇不再自带：先从商店装上
+    调.求值("""(function(){
+      var b = document.querySelector('[data-装="贪吃蛇"]');
+      if (b) b.click(); return 1;})()""")
+    time.sleep(2.5)
     状态 = json.loads(调.求值(状态脚本))
     断言((状态["蛇地址"] or "").startswith("/zisheng/"), "前缀入口 iframe 地址带 /zisheng：%s" % 状态["蛇地址"])
     蛇加载 = 调.求值("(function(){try{return document.querySelector('#纸-贪吃蛇 iframe').contentDocument.title}catch(e){return 'ERR '+e}})()")

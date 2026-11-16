@@ -126,6 +126,16 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
   opacity: .7;
 }
 
+/* 关掉的签要真的看不见。
+   为什么需要这一条、不能只靠 hidden 属性：
+   .签 自己写了 display:flex（要横向排符号和名字），
+   而 [hidden] 的默认样式是 display:none —— 被作者样式盖掉了，
+   结果就是「签 hidden=true 但仍然显示」，关掉应用后顶上还挂着一条灰签（真出过）。
+   这里明确写死，别再让 display 把它顶回来。 */
+.签[hidden] {
+  display: none !important;
+}
+
 .签:hover { transform: translateY(-3px) rotate(var(--斜, 0deg)); color: var(--帐墨); }
 
 .签:focus-visible { outline: 2px solid var(--帐红); outline-offset: 2px; }
@@ -204,6 +214,12 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
 /* 后面的纸内容藏起来：反正被挡住了，也免得 iframe 抢点击 */
 .纸:not(.当前) .纸面 { visibility: hidden; }
 
+/* 关掉的纸：真正从版面上消失。
+   为什么必须有这一条：.纸 是绝对定位叠在一起的，不加 display:none 的话，
+   关掉只是 opacity:0，那张纸的白色底仍然铺在那儿 —— 用户看到的就是
+   「点了关掉，纸还在，只是空了」（这是真出过的 bug）。 */
+.纸.关掉 { display: none; }
+
 .纸.当前 {
   z-index: 30;
   transform: translateY(calc(-1 * var(--抬)));
@@ -230,105 +246,106 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
   to   { transform: translateY(calc(-1 * var(--抬))); }
 }
 
-/* ---------------------------------------------------------- 抽走（塞回袋子）
-   纸右上角折起来的一小角，点它把这张纸塞回袋子（真的停掉 iframe 里的应用）。
-   为什么做成「折角」而不是一个 ×：
-     × 是很「界面」的东西，贴在手帐纸上是外来户；
-     折角是纸本来就有的动作 —— 折起来、塞回去，正好对上「把纸收进袋里」。
-   折角压在纸自己的右上角里（不外溢），旁边不挡应用顶栏。 */
-.纸塞回 {
-  position: absolute;
-  z-index: 4;
-  /* 现在它挂在 .纸面 里面（模板里挪进去了），所以 bottom: 0 就是「可见区域的底边」——
-     正好贴着档案袋上沿露出来的那条线，不会被袋子盖住。 */
-  bottom: 0;
-  right: 0;
-  display: none;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--帐墨淡);
-  font: inherit;
-  cursor: pointer;
-  transition: color .2s;
-  /* 折角本身画在 ::before 里，这里只留点击区 */
-}
-
-.纸.当前 .纸塞回 { display: block; }
-
-/* 折起来的那个角：一块三角纸背，带折痕线和阴影。
-   在右下角，所以三角形开在【右下】（用 45deg 切开），折痕从右上连到左下。 */
-.纸塞回::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(45deg, transparent 0 calc(50% - 1px), rgba(70, 50, 20, .42) 50%,
-                    transparent calc(50% + 1px)),
-    linear-gradient(45deg, transparent 0 50%, var(--帐纸深) 50%);
-  border-radius: 0 0 3px 0;
-  filter: drop-shadow(-2px -2px 2px rgba(70, 50, 20, .24));
-  transition: transform .28s var(--帐缓), filter .28s;
-  transform-origin: 100% 100%;
-}
-
-/* 不放箭头、不放 ×：小到 34px 的时候任何符号都会糊成一团。
-   折角本身就是「这张纸可以折起来收走」的意思，靠悬停变色说清「这里能点」。 */
-.纸塞回::after {
-  content: "";
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  border-width: 0 7px 7px 0;
-  border-color: transparent var(--帐红) transparent transparent;
-  opacity: 0;
-  transition: opacity .2s;
-}
-
-.纸塞回:hover::before,
-.纸塞回:focus-visible::before {
-  transform: scale(1.28);
-  filter: drop-shadow(-3px 3px 4px rgba(70, 50, 20, .3));
-}
-
-.纸塞回:hover::after,
-.纸塞回:focus-visible::after { opacity: .9; }
-
-.纸塞回:focus-visible { outline: 2px solid var(--帐红); outline-offset: 1px; }
-
-/* 悬停时冒一句「塞回袋里」—— 折角本身不明显，得告诉人能点 */
-.纸塞回 span {
-  position: absolute;
-  top: 38px;
-  right: 0;
-  z-index: 5;
-  padding: 3px 8px;
-  border-radius: 10px;
-  background: rgba(47, 42, 37, .84);
-  color: #fdf6e6;
-  font-family: var(--帐楷);
-  font-size: 11.5px;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateY(-4px);
-  pointer-events: none;
-  transition: opacity .2s, transform .25s var(--帐缓);
-}
-
-.纸塞回:hover span,
-.纸塞回:focus-visible span { opacity: 1; transform: none; }
-
 /* 塞回时纸往下沉一下就走：和换页时的「塞回」一个手感 */
 .纸.塞走 { animation: 塞走 .34s cubic-bezier(.55, 0, .8, .4) forwards; }
 
 @keyframes 塞走 {
   from { opacity: 1; transform: translateY(calc(-1 * var(--抬))); }
   to   { opacity: 0; transform: translateY(38%); }
+}
+
+/* ---------------------------------------------------------- 撕纸
+   按住签往上拖，拖够了松手就把这张纸撕下来（=收进袋里、应用停掉）。
+   为什么不放按钮：× 和折角用户都否掉了，理由都是「跟网站风格不符」。
+   撕纸是纸本来就有的动作 —— 不要这一页，就把它撕下来。
+
+   三个状态：
+     .在撕   按住并开始往上拖（签离开纸，纸被扯起来一点）
+     .够撕   拖过了阈值，松手就会撕（签变红、纸边缘发毛）
+     .撕走   已经决定撕了，正在飞走
+
+   为什么用 CSS 变量 --撕 / --撕转 / --扯 / --淡 来驱动：
+     位置是 JS 每帧算的（跟手），写成 class 会卡成幻灯片；
+     这里只负责「怎么变」，具体数值由 JS 灌进去。
+   ---------------------------------------------------------- */
+
+/* 拖的时候：签原地「拎起来」——放大、微转、变红，但不往上移动。
+   为什么不跟手往上走：签排就在页面最顶（袋子台顶），再往上就跑到浏览器顶栏外，
+   实测拖到 80px 时签几乎看不见，用户不知道自己在拎什么。
+   「被扯出来」这件事交给纸去做（--扯 让纸往上顶）。 */
+.签.在撕 {
+  z-index: 90;
+  transform: rotate(var(--撕转, 0deg)) scale(var(--撕大, 1));
+  opacity: var(--撕淡, 1);
+  cursor: grabbing;
+  /* 拖拽时不要过渡，否则跟不上手 */
+  transition: none;
+  /* 拎起来的影子：越拖越远 */
+  box-shadow: 0 calc(-1 * var(--撕影, 6px)) 18px -8px rgba(70, 50, 20, .55);
+  will-change: transform;
+}
+
+/* 拖动时在签底下挂一截"撕口"锯齿，让人一眼看出这个动作是撕。 */
+.签.在撕::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -4px;
+  height: 5px;
+  background:
+    radial-gradient(circle at 3px 0, transparent 3px, var(--帐纸) 3px) 0 0 / 6px 5px repeat-x;
+  opacity: .9;
+  pointer-events: none;
+}
+
+/* 拖过阈值：签变红（"啪"一声要断了那种感觉） */
+.签.够撕 {
+  background: color-mix(in srgb, var(--帐红) 26%, var(--帐纸深));
+  color: #5b1a10;
+}
+
+.签.够撕 .签字::after {
+  content: "";
+}
+
+/* 拖的时候纸跟着被扯起来，上边缘透出一条亮缝（像纸要被拽出来） */
+.纸[style*="--扯"] {
+  transform: translateY(calc(-1 * var(--抬) - var(--扯, 0px)));
+}
+
+/* 拖够以后纸的上沿发毛：一条虚线锯齿，暗示"这里要被撕断" */
+.纸.要撕::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 6px;
+  background:
+    repeating-linear-gradient(90deg,
+      transparent 0 5px,
+      rgba(207, 79, 57, .5) 5px 7px) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* 撕走：签往上飞出去，纸跟着往上一抽然后消失 */
+.纸.撕走 {
+  animation: 撕走 .38s cubic-bezier(.4, 0, .75, .3) forwards;
+}
+
+@keyframes 撕走 {
+  0%   { opacity: 1; transform: translateY(calc(-1 * var(--抬) - var(--扯, 0px))) rotate(0deg); }
+  /* 先往上抽一下，像撕下来那一下的连带 */
+  35%  { opacity: .9; transform: translateY(calc(-1 * var(--抬) - 34px)) rotate(-.8deg); }
+  /* 然后掉下去、淡掉 */
+  100% { opacity: 0; transform: translateY(44%) rotate(1.6deg); }
+}
+
+/* 系统开了「减少动画」：拖拽还是有，但飞行直接跳过（避免头晕） */
+@media (prefers-reduced-motion: reduce) {
+  .纸.撕走 { animation-duration: .01s; }
+  .纸.要撕::after { display: none; }
 }
 
 /* 纸面：真正放内容的地方，底下让出被袋子盖住的那一截 */
@@ -999,12 +1016,6 @@ html.整本 .书角 { display: none; }
   .商 { padding: 16px 14px 6px; }
   .货架 { grid-template-columns: minmax(0, 1fr); }
 
-  /* 折角也别伸出纸外（手机上纸很窄，伸出去就贴到屏幕边、还会压到别的签） */
-  .纸塞回 { width: 30px; height: 30px; }
-  /* 手机上不打折痕阴影，30px 太小，阴影反而糊 */
-  .纸塞回::before { filter: drop-shadow(-1px -1px 1px rgba(70, 50, 20, .22)); }
-  /* 手机没有悬停，那句提示靠不住，藏起来只留 title */
-  .纸塞回 span { display: none; }
 }
 
 /* ---------------------------------------------------------- 很矮（手机横过来）：袋子只留一窄条 */

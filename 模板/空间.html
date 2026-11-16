@@ -7,7 +7,7 @@
 
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=54">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=59">
 {% endblock %}
 
 {% block 主区 %}
@@ -74,24 +74,6 @@
                id="纸-{{ 应用.键 }}" data-纸="{{ 应用.键 }}"
                aria-labelledby="签-{{ 应用.键 }}" style="--色:{{ 应用.色 }}">
         <div class="纸面">
-          {% comment %}
-          折角：点它把这张纸塞回袋子（不再显示内容）。
-          为什么需要它：应用装在 iframe 里，一抽出来就一直跑着 ——
-          贪吃蛇的循环、几猫3A 的 WebGL 渲染、音乐播放，关不掉就一直在占 CPU。
-          点它 = 把 iframe 的 src 摘掉（真的停掉）+ 这张纸不再是「当前」。
-
-          为什么写在 .纸面 里面、而不是 .纸 里面：
-            纸的下半截压在档案袋后面（实测纸底 858、袋顶 728），
-            贴在纸底的东西会被袋子盖住，看不见也点不到。
-            .纸面 才是真正露在外面的那块，它的右下角一定看得见。
-
-          不装在「商店」那张纸上：商店是说明页，本来就该一直能看。
-          {% endcomment %}
-          <button class="纸塞回" type="button" data-塞回="{{ 应用.键 }}"
-                  title="塞回袋子（停掉里面的应用）"
-                  aria-label="塞回袋子：{{ 应用.名 }}">
-            <span>塞回袋里</span>
-          </button>
           {% if 应用.地址 %}
           <iframe class="纸框" data-地址="{{ 应用.地址 }}" title="{{ 应用.名 }}"></iframe>
           {% else %}
@@ -188,5 +170,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/空间.js' %}?v=46"></script>
+<script data-页面脚本 src="{% static '脚本/空间.js' %}?v=51"></script>
 {% endblock %}

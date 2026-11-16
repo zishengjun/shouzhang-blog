@@ -229,19 +229,27 @@
     return 框;
   }
 
-  // 把一张纸塞回袋子：真的停掉里面的东西。
+  // 把一张纸关掉：真的停掉里面的东西，并把这张纸从版面上收走。
   // 为什么不是「只隐藏」：应用跑在 iframe 里，隐藏了照样在跑 ——
   // 贪吃蛇的 requestAnimationFrame 循环、几猫3A 的 WebGL 渲染、播放器，
   // 都会一直吃 CPU 和显卡。必须把 src 摘掉，让里面的文档被销毁。
-  // 下次再抽出来，装地址() 会重新设上 src（等于重新打开，这是对的）。
+  // 下次再点签，装地址() 会重新设上 src（等于重新打开，这是对的）。
+  //
+  // 为什么还要给纸加 .关掉（display:none）：
+  //   .纸 是绝对定位叠在一起的，只做透明/隐藏的话，那张纸的白色底仍然铺在原处，
+  //   用户看到的就是「点了关掉，纸没走，只是空了」—— 这是真出过的 bug，别再退回去。
+  //   签也不留（签还在的话，纸没了、签还挂着，更乱）。
+  //   但「已装」记录保留：袋子里的份数不变，商店里仍然显示「已在袋里」。
   function 塞回纸(键, 安静) {
     var 纸 = 找纸(键);
     if (!纸) return;
 
     var 是不是当前 = 纸.classList.contains("当前");
+    var 名字 = 名(键);
 
     function 收掉() {
       纸.classList.remove("当前", "抽出", "塞回", "塞走");
+      纸.classList.add("关掉");          // 真正从版面消失（display:none）
 
       var 框 = 纸.querySelector("iframe");
       if (框) {
@@ -253,14 +261,26 @@
         框.removeAttribute("src");
       }
 
+      // 签也收走：纸都没了，签还挂着会让人以为里面还有东西
+      var 签 = document.getElementById("签-" + 键);
+      if (签) {
+        签.hidden = true;
+        签.classList.remove("当前");
+        签.setAttribute("aria-selected", "false");
+      }
+
       // 它原来正是「当前」那张：现在没人在看了，把状态收拾干净。
       // 注意别顺手显示「都收进袋里了」——那只在「整叠纸都收走」时才该出现；
-      // 这里只收掉了这一张，袋里还有别的纸，显示那句会让人以为全没了。
+      // 这里只关掉这一张，袋里还有别的纸，显示那句会让人以为全没了。
       if (是不是当前) {
         标签状态("");
         填袋正("");
         if (收好了) 收好了.hidden = true;
       }
+
+      // 反正「已装」还在：把当前选中项挪到另一张还开着的纸上，
+      // 免得关掉唯一那张以后一块空白干瞪眼。
+      重选一张();
     }
 
     if (是不是当前 && !少动) {
@@ -270,7 +290,21 @@
       收掉();
     }
 
-    if (!安静) 说("「" + 名(键) + "」塞回袋里了");
+    if (!安静) 说("「" + 名字 + "」收进袋里了");
+  }
+
+  // 关掉当前那张以后，自动抽一张还开着的出来（商店那张说明页也算），
+  // 都没有就什么都不抽，让袋面显示「都收在袋里」。
+  function 重选一张() {
+    if (当前键()) return;                    // 已经有当前那张了，不用动
+
+    var 候选 = 签们().filter(function (签) {
+      return !签.hidden;
+    });
+    if (!候选.length) return;
+
+    var 下一个 = 候选[0];
+    抽(下一个.dataset.纸);
   }
 
   function 名(键) {
@@ -295,6 +329,15 @@
     选项 = 选项 || {};
     var 新纸 = 找纸(键);
     if (!新纸) return;
+
+    // 这张纸之前被关掉过：点签就是「再抽出来」——
+    // 把 .关掉 摘掉、签恢复显示，再按正常流程走（装地址 会重新设 iframe 的 src）。
+    var 重新打开 = 新纸.classList.contains("关掉");
+    if (重新打开) {
+      新纸.classList.remove("关掉");
+      var 签 = document.getElementById("签-" + 键);
+      if (签) 签.hidden = false;
+    }
 
     if (纸叠.classList.contains("收起")) 展开(false);
 
@@ -348,7 +391,8 @@
 
   // 前后翻一张（循环）
   function 翻(步) {
-    var 列 = 签们();
+    // 只在「开着的」签之间翻：关掉的签 hidden 了，不该被滚轮/方向键翻到
+    var 列 = 可见签们();
     if (!列.length) return;
     var 键 = 当前键();
     var 序 = -1;
@@ -359,6 +403,11 @@
     var 新序 = (((序 + 步) % 列.length) + 列.length) % 列.length;
     抽(列[新序].dataset.纸);
     return 列[新序];
+  }
+
+  // 还开着的签（关掉的那张纸，签也 hidden 了，不参与翻页和计数）
+  function 可见签们() {
+    return 签们().filter(function (签) { return !签.hidden; });
   }
 
   // ---------------- 收起 / 展开
@@ -405,16 +454,131 @@
   签排.addEventListener("click", function (事) {
     var 签 = 事.target.closest(".签");
     if (!签) return;
+    // 刚刚撕过纸：这次的 click 是撕的动作带出来的，别再当成「抽出来」
+    if (Date.now() - 撕了标记 < 400) return;
     // detail > 0 是鼠标点的；键盘回车/空格触发的 click detail 是 0，焦点留在签上
     抽(签.dataset.纸, { 交焦点: 事.detail > 0 });
   });
 
-  // ---------------- 点「抽走」把纸塞回袋子（真的停掉应用）
-  纸叠.addEventListener("click", function (事) {
-    var 钮 = 事.target.closest("[data-塞回]");
-    if (!钮) return;
-    事.stopPropagation();
-    塞回纸(钮.dataset.塞回);
+  // ---------------- 撕纸：抓住签往上拖，撕下来就把这张纸收进袋里
+  // 为什么用「撕纸」而不是按钮：
+  //   手帐里要「不要这一页」的动作就是撕下来 —— 这是纸本来就有的动作，
+  //   比在纸上叠一个 × 或折角更贴风格（那两个用户都否掉了）。
+  //
+  // 交互：
+  //   按住签往上拖 → 签跟着手走（纸也往上带一点，像真的被扯起来）
+  //   拖够 撕掉距离 → 松手就撕掉：签飞出去、纸收进袋、iframe 的 src 摘掉（应用真停）
+  //   没拖够 → 松手弹回原位，什么都不发生
+  //
+  // 为什么要 pointer 事件而不是鼠标事件：手机上也要能撕（手指按住往上划）。
+  // 为什么要在 pointerdown 里 capture：拖出签的范围也要继续跟。
+
+  var 撕 = null;                      // 正在撕的那一次
+  var 撕掉距离 = 56;                  // 拖过这么多就算撕掉（px）
+  var 撕了标记 = 0;
+
+  签排.addEventListener("pointerdown", function (事) {
+    if (事.button !== 0 && 事.pointerType === "mouse") return;
+
+    var 签 = 事.target.closest(".签");
+    if (!签) return;
+    // 商店那张是说明页，不参与撕纸（撕了就没商店了）
+    if (签.dataset.纸 === "商店") return;
+    // 关掉的签是隐藏的，点不到；这里只处理可见的
+    if (签.hidden) return;
+
+    撕 = {
+      签: 签,
+      键: 签.dataset.纸,
+      起y: 事.clientY,
+      起x: 事.clientX,
+      偏移: 0,
+      已撕: false,
+      指针: 事.pointerId
+    };
+
+    签.classList.add("在撕");
+    try { 签.setPointerCapture(事.pointerId); } catch (错) { /* 不支持就算了 */ }
+  });
+
+  签排.addEventListener("pointermove", function (事) {
+    if (!撕 || 事.pointerId !== 撕.指针) return;
+
+    // 只认往上拖：往下拖不理（免得和「点一下抽出来」打架）
+    var 上 = Math.max(0, 撕.起y - 事.clientY);
+    撕.偏移 = 上;
+
+    var 纸 = 找纸(撕.键);
+    var 比例 = Math.min(1, 上 / 撕掉距离);
+
+    // 签已经在页面最顶上了（签排顶 = 袋子台顶），再往上拖就会跑到屏幕外、
+    // 被浏览器顶栏吃掉 —— 实测拖到 80px 时签基本看不见了，用户不知道自己拎着什么。
+    // 所以改成：签原地「拎起来」不动位置，改用放大 + 转 + 变红表达，
+    // 让纸往上顶（--扯）来表现"纸被扯出来"这件事。
+    撕.签.style.setProperty("--撕转", (比例 * -7) + "deg");
+    撕.签.style.setProperty("--撕淡", (1 - 比例 * 0.25));
+    撕.签.style.setProperty("--撕大", (1 + 比例 * 0.12).toFixed(3));
+    撕.签.style.setProperty("--撕影", (比例 * 16).toFixed(1) + "px");
+
+    // 纸跟着往上带，像被扯起来
+    if (纸) {
+      纸.style.setProperty("--扯", (比例 * 10) + "px");
+      纸.classList.toggle("要撕", 上 >= 撕掉距离);
+    }
+
+    // 越过阈值：给个明确的提示
+    var 刚够 = 上 >= 撕掉距离 && !撕.已够;
+    撕.已够 = 上 >= 撕掉距离;
+    撕.签.classList.toggle("够撕", 撕.已够);
+    if (刚够) 说("松手就撕下来了");
+
+    if (上 > 6) 事.preventDefault();
+  }, { passive: false });
+
+  function 结束撕(事, 撕不撕) {
+    if (!撕) return;
+    var 那 = 撕;
+    撕 = null;
+
+    那.签.classList.remove("在撕", "够撕");
+    那.签.style.removeProperty("--撕转");
+    那.签.style.removeProperty("--撕淡");
+    那.签.style.removeProperty("--撕大");
+    那.签.style.removeProperty("--撕影");
+    签排.style.removeProperty("--撕");
+
+    var 纸 = 找纸(那.键);
+    if (纸) 纸.style.removeProperty("--扯");
+
+    try { 那.签.releasePointerCapture(那.指针); } catch (错) { /* 忽略 */ }
+
+    if (纸) {
+      if (撕不撕) {
+        纸.classList.remove("要撕");
+        纸.classList.add("撕走");
+        // 撕掉的动画放完再真正收掉（这时候才摘 iframe 的 src）
+        setTimeout(function () {
+          纸.classList.remove("撕走");
+          塞回纸(那.键, true);
+        }, 380);
+        说("「" + 名(那.键) + "」撕下来了");
+      } else {
+        纸.classList.remove("要撕");
+      }
+    }
+
+    // 撕完别让这次 pointerup 再触发一次「点一下抽出来」
+    if (那.偏移 > 6) 撕了标记 = Date.now();
+  }
+
+  签排.addEventListener("pointerup", function (事) {
+    if (!撕 || 事.pointerId !== 撕.指针) return;
+    结束撕(事, 撕.偏移 >= 撕掉距离);
+  });
+
+  签排.addEventListener("pointercancel", function (事) {
+    if (!撕 || 事.pointerId !== 撕.指针) return;
+    结束撕(事, false);
   });
 
   // 签上的方向键：标准 tablist 行为
