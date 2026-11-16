@@ -98,7 +98,7 @@
     钟.textContent = (时 < 10 ? "0" : "") + 时 + ":" + (分 < 10 ? "0" : "") + 分;
   }
   走钟();
-  setInterval(走钟, 20000);
+  // 定时器在文件末尾统一挂（带守卫，SPA 换页重跑时不会越积越多）
 
   // ================================================================ 签和纸
   // 顺序 = 签排里签的顺序（应用们在前，商店那枚永远在最后）
@@ -519,16 +519,35 @@
   }
 
   // 在浏览器全屏里按 Esc：浏览器自己先退出全屏，页面收不到按键，只能收到这个事件 → 退到铺满
-  document.addEventListener("fullscreenchange", function () {
-    if (!document.fullscreenElement && 当前档() === 2) 设档(1, true);
-  });
+  // 守卫：SPA 换页会重跑这个脚本，document 上的监听不自动清，不加守卫会越积越多。
+  // 监听里先确认「当前页还是网站空间」，离开这页以后就不管。
+  if (!window.__空间_按键已挂) {
+    window.__空间_按键已挂 = true;
 
-  // 不在浏览器全屏里（比如浏览器不给全屏）时，Esc 一档一档退
-  document.addEventListener("keydown", function (事) {
-    if (事.key !== "Escape" || 当前档() === 0) return;
-    if (document.documentElement.classList.contains("抽屉开")) return;
-    设档(当前档() - 1);
-  });
+    document.addEventListener("fullscreenchange", function () {
+      if (!document.getElementById("空间")) return;
+      if (!document.fullscreenElement && 当前档() === 2) 设档(1, true);
+    });
+
+    // 不在浏览器全屏里（比如浏览器不给全屏）时，Esc 一档一档退
+    document.addEventListener("keydown", function (事) {
+      if (事.key !== "Escape") return;
+      if (!document.getElementById("空间")) return;
+      if (当前档() === 0) return;
+      if (document.documentElement.classList.contains("抽屉开")) return;
+      设档(当前档() - 1);
+    });
+  }
+
+  // 时钟：每进一次这页不能多一个 20 秒的定时器
+  if (window.__空间_钟) clearInterval(window.__空间_钟);
+  window.__空间_钟 = setInterval(function () {
+    var 一个 = document.getElementById("空间钟");
+    if (!一个) return;
+    var 现在 = new Date();
+    一个.textContent = (现在.getHours() < 10 ? "0" : "") + 现在.getHours() + ":" +
+      (现在.getMinutes() < 10 ? "0" : "") + 现在.getMinutes();
+  }, 20000);
 
   // ---------------- 启动
   空间.dataset.档 = "0";

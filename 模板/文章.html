@@ -6,8 +6,8 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link rel="stylesheet" href="{% static '样式/账号.css' %}?v=1">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/账号.css' %}?v=1">
 {% endblock %}
 
 {% block 主区 %}
@@ -208,7 +208,7 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script src="{% static '脚本/代码复制.js' %}?v=1"></script>
+<script data-页面脚本 src="{% static '脚本/代码复制.js' %}?v=1"></script>
 {% if 目录 %}
 <script>
 // 本篇目录跟着读到的位置高亮。主区是内部滚动容器，所以 root 要指定成 .主区

@@ -5,8 +5,8 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link rel="stylesheet" href="{% static '样式/账号.css' %}?v=2">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/账号.css' %}?v=2">
 {% endblock %}
 
 {% block 主区 %}
@@ -117,5 +117,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script src="{% static '脚本/手帐.js' %}?v=10"></script>
+<script data-页面脚本 src="{% static '脚本/手帐.js' %}?v=10"></script>
 {% endblock %}

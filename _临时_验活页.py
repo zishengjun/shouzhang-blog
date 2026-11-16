@@ -131,7 +131,7 @@ finally:
     链: decodeURIComponent(取(document.querySelector('a[href]'))).indexOf('钢笔.cur') >= 0,
     钮: decodeURIComponent(取(document.querySelector('button:not(:disabled)'))).indexOf('钢笔.cur') >= 0,
     钮里的字: decodeURIComponent(取(document.querySelector('button:not(:disabled) *'))).indexOf('钢笔.cur') >= 0,
-    框: 框 ? /^text$/.test(取(框).trim()) : null,
+    框: 框 ? /墨水\.cur/.test(decodeURIComponent(取(框))) : null,
     系统光标数: 系统的.length,
     系统光标例: 系统的.slice(0,5)
   });})()"""

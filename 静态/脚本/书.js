@@ -55,7 +55,10 @@
   if (根.classList.contains("开书")) 开环();
 
   document.addEventListener("click", function (事) {
-    if (少动 || !能过渡 || 事.defaultPrevented || 事.button !== 0) return;
+    // 书页.js（SPA 换页）已经在捕获阶段接管了这类点击：它会让整页不重载，
+    // 环的开合由它自己管。这里让开，别再插一脚去 location.href。
+    if (事.defaultPrevented) return;
+    if (少动 || !能过渡 || 事.button !== 0) return;
     if (事.metaKey || 事.ctrlKey || 事.shiftKey || 事.altKey) return;   // 新标签 / 新窗口打开
     var 链 = 事.target.closest && 事.target.closest("a[href]");
     if (!链 || 链.hasAttribute("download")) return;
@@ -222,4 +225,12 @@
   } else {
     就绪();
   }
+
+  // 给 书页.js（SPA 换页）用：换完 DOM 以后重画右下角那个翻页角。
+  // 翻页角是按「当前选中哪一栏」算的，换页后必须重算，不能沿用旧的。
+  window.书_画翻页角 = function () {
+    var 旧角 = document.querySelector(".书角");
+    if (旧角) 旧角.remove();
+    画翻页角();
+  };
 })();

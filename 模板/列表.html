@@ -6,11 +6,11 @@
 
 {% block 头部 %}
 <!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
 {% endblock %}
 
 {% block 脚本 %}
-<script src="{% static '脚本/手帐.js' %}?v=10"></script>
+<script data-页面脚本 src="{% static '脚本/手帐.js' %}?v=10"></script>
 {% endblock %}
 
 {% block 主区 %}

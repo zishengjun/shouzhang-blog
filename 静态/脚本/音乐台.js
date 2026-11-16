@@ -180,10 +180,19 @@
   });
 
   // 空格键 = 播放 / 暂停（输入框里打字时不抢）
-  document.addEventListener("keydown", function (事件) {
-    var 目标 = 事件.target;
-    if (事件.code !== "Space" || /INPUT|TEXTAREA|BUTTON/.test(目标.tagName)) return;
-    事件.preventDefault();
-    播放钮.click();
-  });
+  // 守卫：这个脚本会随 SPA 换页重跑（书页.js 每次重插页面脚本），
+  // document 上的监听不会自动消失，不加守卫的话每进一次 emo 页就多一个，
+  // 最后按一次空格触发好几次。用 window 上的标记认「只挂一次」。
+  // 监听里现找一个可见的播放钮，换页以后旧的 DOM 没了也不会报错。
+  if (!window.__音乐台_空格已挂) {
+    window.__音乐台_空格已挂 = true;
+    document.addEventListener("keydown", function (事件) {
+      var 目标 = 事件.target;
+      if (事件.code !== "Space" || /INPUT|TEXTAREA|BUTTON/.test(目标.tagName)) return;
+      var 钮 = document.getElementById("播放钮");
+      if (!钮) return;                    // 当前页不是音乐台，不管
+      事件.preventDefault();
+      钮.click();
+    });
+  }
 })();

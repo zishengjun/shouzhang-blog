@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="{% static '样式/书.css' %}?v=4">
 <link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
 {% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
-<script src="{% static '脚本/书.js' %}?v=2"></script>
+<script src="{% static '脚本/书.js' %}?v=3"></script>
 {% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}
 {% block 头部 %}{% endblock %}
 </head>
@@ -103,6 +103,11 @@
     <div class="活页" aria-hidden="true">{% for 格 in ""|ljust:"40" %}<span class="环" style="--序:{{ forloop.counter0 }}"><i class="环半 左"></i><i class="环半 右"></i></span>{% endfor %}</div>
 </div>
 
+{% comment %}
+书页.js = 整站「不重载页面」的换页（SPA 式）。放在这三位（书/转屏/鼠标）前面加载：
+它只负责拦链接、换 DOM，全局脚本由它控制「只在第一次加载」，换页时不会重跑。
+{% endcomment %}
+<script src="{% static '脚本/书页.js' %}?v=6"></script>
 {% block 脚本 %}{% endblock %}
 <script src="{% static '脚本/转屏.js' %}?v=2"></script>
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>
