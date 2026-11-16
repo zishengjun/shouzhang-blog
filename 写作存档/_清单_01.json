@@ -1,0 +1,37 @@
+[
+  {
+    "标题": "XHR 要写六遍 onloadend，换成 fetch",
+    "分类": "javascript",
+    "日期": "2024-04-16",
+    "标签": [
+      "XHR",
+      "fetch",
+      "异步"
+    ],
+    "摘要": "",
+    "正文": "XHR 的老流程：new 对象、open、监听 loadend、send。四步写一次没问题，一个列表页要请求六个文件，就是六份重复。\n\n## 差别\n\nfetch 返回 Promise。\n\n```js\n// XHR\nconst xhr = new XMLHttpRequest()\nxhr.open('GET', '商品列表.json')\nxhr.addEventListener('loadend', () => {\n  console.log(JSON.parse(xhr.response))\n})\nxhr.send()\n\n// fetch\nfetch('商品列表.json')\n  .then(r => r.json())\n  .then(数据 => console.log(数据))\n```\n\nPromise 能 `await`，这是主要的区别：\n\n```js\nasync function 拿商品() {\n  const 回 = await fetch('商品列表.json')\n  return 回.json()\n}\n```\n\n## 坑一：404 不会走 catch\n\n```js\n// 捕不到\ntry {\n  const 回 = await fetch('不存在的文件.json')\n  const 数据 = await 回.json()\n} catch (e) {\n  // 走不到\n}\n```\n\nfetch 只在网络层失败时 reject。服务器返回 404、500 时它正常 resolve，只是 `回.ok` 是 `false`。\n\n要自己判断：\n\n```js\nconst 回 = await fetch('商品列表.json')\nif (!回.ok) {\n  throw new Error(`HTTP ${回.status}`)\n}\nconst 数据 = await 回.json()\n```\n\n设计上是分层的：fetch 只保证「请求发出去了、响应收到了」，业务状态码交给调用方。用的时候必须记住这条。\n\n## 坑二：默认不带 cookie\n\n```js\nfetch('/接口/购物车', {\n  credentials: 'same-origin'\n})\n```\n\n同源写 `'same-origin'`，跨域写 `'include'`。不加的话后端拿不到 session。\n\n## 封装\n\n每个页面都手写 fetch 会漏东西，包一层：\n\n```js\nasync function 请求(地址, 选项 = {}) {\n  const 回 = await fetch(地址, {\n    credentials: 'same-origin',\n    headers: { 'Content-Type': 'application/json', ...(选项.headers || {}) },\n    ...选项\n  })\n\n  if (!回.ok) {\n    throw new Error(`请求失败（${回.status}）`)\n  }\n\n  if (回.status === 204) return null\n  return 回.json()\n}\n```\n\n`204` 没有响应体，直接 `.json()` 会抛错，单独处理。\n\n封装里统一管两件事：带 cookie、解析错误。这两件散在每处早晚会漏一个。\n\n## 什么时候还得用 XHR\n\n上传进度。\n\n```js\nconst xhr = new XMLHttpRequest()\nxhr.upload.addEventListener('progress', e => {\n  if (e.lengthComputable) {\n    console.log(`${(e.loaded / e.total * 100).toFixed(1)}%`)\n  }\n})\nxhr.open('POST', '上传地址')\nxhr.send(表单数据)\n```\n\nfetch 能传文件，但读不到上传进度。要做进度条只能用 XHR。\n\n下载进度 fetch 也支持，读 `response.body` 的 stream，写法比 XHR 复杂，浏览器支持也不如它。\n\n## 小结\n\n新代码用 fetch，包一层处理 cookie 和错误；上传进度用 XHR。一个页面里别混着用。\n"
+  },
+  {
+    "标题": "async 写成串行，页面多等 470ms",
+    "分类": "javascript",
+    "日期": "2024-04-18",
+    "标签": [
+      "异步",
+      "Promise",
+      "性能"
+    ],
+    "摘要": "",
+    "正文": "`async/await` 好读，但一行一个 `await` 就是串行执行。\n\n## 问题\n\n购物车页要加载三样：商品详情、库存、优惠券。三份数据互不依赖。\n\n```js\nasync function 加载购物车() {\n  const 商品 = await 拿JSON('购物车商品.json')\n  const 库存 = await 拿JSON('库存.json')\n  const 优惠券 = await 拿JSON('可用优惠券.json')\n  return { 商品, 库存, 优惠券 }\n}\n```\n\n三个请求按顺序发，第一个回来才发第二个。本地文件看不出差别，加了模拟延迟就明显：\n\n```\n商品   320ms\n库存   180ms\n优惠券 150ms\n────────────\n合计   650ms\n```\n\n其中 470ms 本来可以重叠。\n\n## 并行\n\n```js\nasync function 加载购物车() {\n  const [商品, 库存, 优惠券] = await Promise.all([\n    拿JSON('购物车商品.json'),\n    拿JSON('库存.json'),\n    拿JSON('可用优惠券.json')\n  ])\n  return { 商品, 库存, 优惠券 }\n}\n```\n\n耗时变成 320ms，最慢的那个。\n\n## Promise.all 一个失败全失败\n\n优惠券接口挂了不该让整个购物车空白，单个兜底：\n\n```js\nconst [商品, 库存, 优惠券] = await Promise.all([\n  拿JSON('购物车商品.json'),\n  拿JSON('库存.json'),\n  拿JSON('可用优惠券.json').catch(() => [])\n])\n```\n\n要让每个请求成败独立可控，用 `allSettled`：\n\n```js\nconst 结果们 = await Promise.allSettled([\n  拿JSON('购物车商品.json'),\n  拿JSON('库存.json'),\n  拿JSON('可用优惠券.json')\n])\n\n结果们.forEach((r, i) => {\n  if (r.status === 'fulfilled') console.log(`第 ${i} 个成功`, r.value)\n  else console.warn(`第 ${i} 个失败`, r.reason)\n})\n```\n\n`allSettled` 不 reject，永远等全部结束。\n\n## 哪些必须串行\n\n有依赖关系时必须串。\n\n```js\n// 先拿订单，才知道要查哪个商品的物流\nconst 订单 = await 拿JSON('订单.json')\nconst 物流 = await 拿JSON(`物流-${订单.商品id}.json`)\n```\n\n判断标准：后面的请求要不要用前面的结果。要用就必须串。\n\n## 循环里的 await\n\n```js\n// 慢\nfor (const 项 of 购物车项们) {\n  await 拿JSON(`商品-${项.id}.json`)\n}\n```\n\n20 件商品就是 20 次往返。\n\n```js\n// 快\nawait Promise.all(购物车项们.map(项 => 拿JSON(`商品-${项.id}.json`)))\n```\n\n但并发不能无限。HTTP/1.1 下同一域名最多 6 个并发，超出的排队。数量大要分批：\n\n```js\nasync function 分批请求(项们, 每批 = 6) {\n  const 结果 = []\n  for (let i = 0; i < 项们.length; i += 每批) {\n    const 批 = 项们.slice(i, i + 每批)\n    结果.push(...await Promise.all(批.map(处理一项)))\n  }\n  return 结果\n}\n```\n\n## 小结\n\n1. 先理清依赖关系\n2. 无依赖的用 `Promise.all`\n3. 有依赖的串起来\n4. 单个失败不该拖垮整页的，单独 `.catch()`\n5. 循环里批量请求必须分批\n\n650ms 降到 320ms。本地测试看不出体感差别，但逻辑记住了。\n"
+  },
+  {
+    "标题": "then 的返回值怎么传给下一个 then",
+    "分类": "javascript",
+    "日期": "2024-04-20",
+    "标签": [
+      "Promise",
+      "异步"
+    ],
+    "摘要": "",
+    "正文": "三条规则：\n\n1. `return` 普通值 → 下一个 `then` 拿到它\n2. `return` Promise → 下一个 `then` 等它结束，拿 resolve 的值\n3. 抛异常 → 跳到 `catch`\n\n第 2 条是链式调用的核心。\n\n```js\nfetch('商品列表.json')\n  .then(回 => 回.json())      // 返回 Promise，下一个 then 等它\n  .then(数据 => 数据.length)   // 返回数字\n  .then(数量 => console.log(数量))\n```\n\n不 return 就断开：\n\n```js\n// 错的\nfetch('商品列表.json')\n  .then(回 => {\n    回.json()                  // 忘了 return\n  })\n  .then(数据 => console.log(数据))   // undefined\n```\n\n箭头函数用花括号必须写 `return`，只有单表达式能省。\n\n## 套娃不是链式\n\n```js\n// 套娃\n拿JSON('用户.json')\n  .then(用户 => {\n    return 拿JSON(`订单-${用户.id}.json`)\n      .then(订单们 => {\n        return 拿JSON('收货地址.json')\n          .then(地址 => ({ 用户, 订单们, 地址 }))\n      })\n  })\n  .then(渲染)\n```\n\n拉平：\n\n```js\n拿JSON('用户.json')\n  .then(用户 => 拿JSON(`订单-${用户.id}.json`)\n    .then(订单们 => ({ 用户, 订单们 })))\n  .then(({ 用户, 订单们 }) => 拿JSON('收货地址.json')\n    .then(地址 => ({ 用户, 订单们, 地址 })))\n  .then(渲染)\n```\n\n还是绕。`async/await` 就是为这个出现的：\n\n```js\nasync function 加载() {\n  const 用户 = await 拿JSON('用户.json')\n  const 订单们 = await 拿JSON(`订单-${用户.id}.json`)\n  const 地址 = await 拿JSON('收货地址.json')\n  渲染({ 用户, 订单们, 地址 })\n}\n```\n\n需要串行的就串行写，顺序一眼能看出。\n\n## catch 能恢复\n\n`catch` 返回值，链条继续。\n\n```js\n拿JSON('用户头像.json')\n  .catch(() => '默认头像.png')\n  .then(地址 => 显示头像(地址))\n```\n\n文件读不到就用默认图，页面不崩。\n\n重试也这么写：\n\n```js\nfunction 带重试(发起请求, 次数 = 3) {\n  return 发起请求().catch(错 => {\n    if (次数 <= 1) throw 错\n    return 带重试(发起请求, 次数 - 1)\n  })\n}\n```\n\n## finally\n\n```js\nconst 按钮 = document.querySelector('.提交订单')\n按钮.disabled = true\n拿JSON('提交结果.json')\n  .then(() => 提示('成功'))\n  .catch(错 => 提示(错.message))\n  .finally(() => {\n    按钮.disabled = false\n  })\n```\n\n不写 `finally`，失败后按钮永久禁用。这个 bug 只在失败路径出现，正常测试发现不了。\n\n## catch 之后还能 then\n\n```js\nPromise.reject(new Error('炸了'))\n  .catch(错 => '兜底值')\n  .then(值 => console.log(值))    // '兜底值'\n```\n\n`catch` 是 `then(null, fn)` 的语法糖，返回值继续往下传。它不是终点。\n\n## 小结\n\n| 写法 | 下一个 then 拿到 |\n|---|---|\n| `return 值` | 值 |\n| `return Promise` | Promise resolve 的值 |\n| 不 return | `undefined` |\n| `throw 错` | 跳到 catch |\n"
+  }
+]

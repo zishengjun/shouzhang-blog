@@ -1,0 +1,864 @@
+/* ============================================================
+   网站空间 —— 一只压在页面下半截的牛皮纸档案袋（第五版）
+   ------------------------------------------------------------
+   前几版的问题：
+     第一 ~ 三版  桌面窗口 / 竖排标签 / 卡片占满 —— 都不是「袋子」
+     第四版       袋子缩成右下角一小件，左边摊纸 —— 袋子太小、纸和袋子
+                  互不相干，大片空白，「从袋里抽纸」看不出来
+     现在         袋子横着压住页面下半截，纸从袋口插出来；
+                  每张纸顶上一枚索引签，点签就换一张 —— 文件袋 + 切换
+
+   层次（都在 .袋台 里绝对定位）：
+     .纸叠   z 低   一叠纸。.签排 不设 z-index，签和纸在同一个层叠上下文里比高低：
+                    后面的纸 5 < 后面的签 10 < 当前的纸 30 < 当前的签 31
+     .袋面   z 高   袋子正面，盖住纸的下半截。中间一个拇指缺口能看见里面的纸
+
+   几何（改数字时这几条要一起对）：
+     --签高  签排的高度 = 签本身 36px + 抬起的 --抬 + 余量
+     --抬    当前那张比别的高出来的一截
+     --袋高  袋子正面的高度；纸面底部要留出 (--袋高 - 18px) 才不会被袋子盖住内容
+             （18px = .纸叠 的 bottom，纸的下沿藏在袋子里，不贴着台面）
+
+   颜色走 手帐.css 的 --帐* 变量。
+   ============================================================ */
+
+/* ---------------------------------------------------------- 外框 */
+body.空间页 .主区 {
+  overflow: hidden;
+  display: flex;
+  padding: 0;
+}
+
+body.空间页 .主区 > .空间 { flex: 1 1 auto; }
+
+.空间 {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* 左边多留一点：主区左缘有一道装订阴影 */
+  padding: 14px 26px 16px 38px;
+}
+
+.袋台 {
+  --签高: 52px;
+  --抬: 8px;
+  --签宽: 138px;
+  --袋高: 156px;
+  --衬: var(--帐卡纸);
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* 纸塞回袋里时会滑到袋台下沿以外，这里切掉，不然袋子底下会露出纸来 */
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------- 一叠纸 */
+.纸叠 {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  top: 0;
+  bottom: 18px;
+  /* 自己成一个层叠上下文：签和纸的 z-index 只在这一叠里面比 */
+  isolation: isolate;
+  transition: transform .5s var(--帐缓);
+}
+
+/* 衬纸：纸和当前那枚签一起换色，接缝才看不出来 */
+.纸叠[data-衬="米"] { --衬: var(--帐卡纸); }
+.纸叠[data-衬="青"] { --衬: #f1f7f4; }
+.纸叠[data-衬="粉"] { --衬: #fdf3f5; }
+.纸叠[data-衬="灰"] { --衬: #f4f2ee; }
+
+/* ---- 索引签 */
+.签排 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--签高);
+  /* 不设 z-index：让每枚签和纸在 .纸叠 里直接比高低 */
+}
+
+.签 {
+  position: absolute;
+  top: calc(var(--签高) - 34px);
+  left: calc(14px + var(--序, 0) * (var(--签宽) + 8px));
+  z-index: 10;
+  box-sizing: border-box;
+  width: var(--签宽);
+  height: 36px;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 7px 12px 0 10px;
+  border: 0;
+  border-radius: 9px 9px 0 0;
+  /* 后面的签：染一点自己的颜色，像彩色索引纸 */
+  background: color-mix(in srgb, var(--色, #cf4f39) 22%, var(--帐纸深));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .5),
+    0 -1px 3px -1px rgba(70, 50, 20, .25);
+  color: var(--帐墨浅);
+  font: inherit;
+  font-family: var(--帐楷);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateY(0) rotate(var(--斜, 0deg));
+  transform-origin: bottom center;
+  transition: transform .3s var(--帐缓), background .25s, color .25s;
+}
+
+/* 签顶一道自己的颜色 */
+.签::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--色, #cf4f39);
+  opacity: .7;
+}
+
+.签:hover { transform: translateY(-3px) rotate(var(--斜, 0deg)); color: var(--帐墨); }
+
+.签:focus-visible { outline: 2px solid var(--帐红); outline-offset: 2px; }
+
+/* 当前这枚：和纸一个颜色、跟着纸一起抬高，看起来就是这张纸自己长出来的签 */
+.签.当前 {
+  z-index: 31;
+  background: var(--衬);
+  color: var(--帐墨);
+  font-weight: 700;
+  transform: translateY(calc(-1 * var(--抬)));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 -2px 5px -2px rgba(70, 50, 20, .3);
+}
+
+.签.当前::before { opacity: 1; }
+
+.签点 {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--色, #cf4f39);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: .8;
+}
+
+.签.当前 .签点 { opacity: 1; }
+
+.签字 {
+  min-width: 0;
+  padding-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 商店那枚靠最右，和应用们分开 */
+.签.店签 { left: auto; right: 14px; }
+
+/* 刚装进来的签：从袋里冒出来一下 */
+.签.刚装 { animation: 冒签 .55s var(--帐缓); }
+
+@keyframes 冒签 {
+  0% { transform: translateY(24px); opacity: 0; }
+  60% { transform: translateY(-5px); opacity: 1; }
+  100% { transform: translateY(0); }
+}
+
+/* ---- 纸 */
+.纸 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--签高);
+  bottom: 0;
+  z-index: 5;
+  background: var(--衬);
+  border-radius: 3px 3px 0 0;
+  box-shadow:
+    0 0 0 1px rgba(110, 90, 60, .12),
+    0 -2px 10px -6px rgba(70, 50, 20, .35);
+  /* 后面的纸稍微歪一点，左右露出一丝纸边 —— 一叠纸的感觉就是这一丝 */
+  transform: rotate(var(--斜, 0deg));
+  transform-origin: bottom center;
+  transition: transform .35s var(--帐缓);
+}
+
+.纸:not(.当前) { filter: brightness(.975); }
+
+/* 后面的纸内容藏起来：反正被挡住了，也免得 iframe 抢点击 */
+.纸:not(.当前) .纸面 { visibility: hidden; }
+
+.纸.当前 {
+  z-index: 30;
+  transform: translateY(calc(-1 * var(--抬)));
+  box-shadow:
+    0 0 0 1px rgba(110, 90, 60, .13),
+    0 -3px 14px -6px rgba(70, 50, 20, .4);
+}
+
+/* 切换：旧的先往下塞回袋里，新的再从袋里抽上来 */
+.纸.塞回 {
+  z-index: 40;
+  animation: 塞回 .24s cubic-bezier(.55, 0, .8, .4) forwards;
+}
+
+.纸.抽出 { animation: 抽出 .46s var(--帐缓); }
+
+@keyframes 塞回 {
+  from { transform: translateY(calc(-1 * var(--抬))); }
+  to   { transform: translateY(62%); }
+}
+
+@keyframes 抽出 {
+  from { transform: translateY(62%); }
+  to   { transform: translateY(calc(-1 * var(--抬))); }
+}
+
+/* 纸面：真正放内容的地方，底下让出被袋子盖住的那一截 */
+.纸面 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: calc(var(--袋高) - 18px + 10px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.纸框 {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: transparent;
+  border-radius: 3px 3px 0 0;
+}
+
+/* 还没做的应用：一张白纸 */
+.纸空 {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 30px;
+  text-align: center;
+}
+
+.纸空图 {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--色, #cf4f39);
+  color: #fff;
+  font-family: var(--帐楷);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: .55;
+}
+
+.纸空字 {
+  margin: 0;
+  font-family: var(--帐楷);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--帐墨);
+}
+
+.纸空说 { margin: 0; font-size: 13px; color: var(--帐墨淡); }
+
+/* ---- 全部收起：整叠纸往下沉，只在袋口露一截 */
+.纸叠.收起 {
+  /* 让纸的上沿正好停在袋口上面 22px 左右：
+     纸上沿在 .纸叠 里是 --签高，袋口在 .纸叠 里是 100% + 18px - --袋高 */
+  transform: translateY(calc(100% + 18px - var(--袋高) - 22px - var(--签高)));
+}
+
+.收好了 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: calc(var(--袋高) + 60px);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+  animation: 渐显 .5s ease .2s both;
+}
+
+.收好了[hidden] { display: none; }
+
+.收好字 {
+  margin: 0;
+  font-family: var(--帐楷);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--帐墨浅);
+}
+
+.收好说 { margin: 0; font-size: 13px; color: var(--帐墨淡); font-family: var(--帐楷); }
+
+@keyframes 渐显 { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------- 袋子正面 */
+.袋面 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  height: var(--袋高);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding: 24px 28px 16px;
+  /* 影子用 drop-shadow 而不是 box-shadow：要跟着拇指缺口的形状走 */
+  filter:
+    drop-shadow(0 -2px 3px rgba(70, 50, 20, .16))
+    drop-shadow(0 10px 14px rgba(70, 50, 20, .28));
+}
+
+/* 牛皮纸本体。缺口用 mask 挖，所以要单独一层（mask 会把影子也挖掉，影子放外层） */
+.袋皮 {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 5px 5px 12px 12px;
+  background:
+    /* 袋口的折边：上沿一道亮线，12px 处一道折痕 */
+    linear-gradient(180deg,
+      rgba(255, 248, 230, .55) 0 2px,
+      rgba(255, 248, 230, .12) 2px 12px,
+      rgba(90, 60, 20, .16) 12px 13.5px,
+      transparent 13.5px),
+    /* 纸纤维 */
+    repeating-linear-gradient(97deg, rgba(120, 85, 40, .04) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(8deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 22% 30%, rgba(255, 240, 205, .4), transparent 62%),
+    linear-gradient(180deg, #dfc699 0%, #d6bb87 55%, #ccae78 100%);
+  -webkit-mask: radial-gradient(circle at 50% 0, transparent 0 40px, #000 41px);
+  mask: radial-gradient(circle at 50% 0, transparent 0 40px, #000 41px);
+}
+
+/* 缝线：沿着袋子三边一圈虚线（上边是开口，不缝） */
+.袋皮::after {
+  content: "";
+  position: absolute;
+  inset: 20px 9px 8px;
+  border: 1.5px dashed rgba(110, 75, 35, .28);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+/* ---- 左：印在袋上的档案签 */
+.档签 {
+  box-sizing: border-box;
+  width: 196px;
+  padding: 7px 12px 8px;
+  border: 1.5px solid rgba(170, 58, 40, .72);
+  border-radius: 2px;
+  background: rgba(255, 250, 236, .32);
+  color: rgba(165, 55, 38, .9);
+  font-family: var(--帐楷);
+  transform: rotate(-1.2deg);
+}
+
+.档题 {
+  margin: 0 0 4px;
+  padding-bottom: 3px;
+  border-bottom: 1.5px solid rgba(170, 58, 40, .6);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .3em;
+}
+
+.档表 { margin: 0; display: grid; gap: 2px; }
+
+.档表 > div {
+  display: grid;
+  grid-template-columns: 2.6em 1fr;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.档表 dt { letter-spacing: .1em; }
+
+.档表 dd {
+  margin: 0;
+  padding: 0 4px;
+  border-bottom: 1px dotted rgba(170, 58, 40, .5);
+  /* 填进表格里的字是手写的黑墨水 */
+  color: #4a3a26;
+  font-size: 13px;
+}
+
+.档表 #空间钟 { font-family: var(--帐衬线); font-style: italic; letter-spacing: .06em; }
+
+/* ---- 中：正抽着哪张 + 一句提示（在拇指缺口下面） */
+.袋中 {
+  align-self: end;
+  min-width: 0;
+  text-align: center;
+  padding-bottom: 4px;
+}
+
+.袋正 {
+  margin: 0 0 3px;
+  font-family: var(--帐楷);
+  font-size: 16px;
+  font-weight: 700;
+  color: #5b4221;
+  letter-spacing: .06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.空间注 {
+  margin: 0;
+  min-height: 1.4em;
+  font-family: var(--帐楷);
+  font-size: 12px;
+  color: #866a43;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color .25s;
+}
+
+.空间注.说 { color: #b13d28; }
+
+/* ---- 右：换纸印章 + 绕线扣 */
+.袋右 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.印章 {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid rgba(170, 58, 40, .7);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px rgba(170, 58, 40, .45);
+  color: rgba(165, 55, 38, .88);
+  font: inherit;
+  font-family: var(--帐楷);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  cursor: pointer;
+  transform: rotate(-14deg);
+  transition: transform .3s var(--帐缓), background .2s;
+}
+
+.印章 span { padding-left: .12em; }
+
+.印章:hover { transform: rotate(-4deg) scale(1.05); background: rgba(255, 250, 236, .3); }
+
+.印章:active { transform: rotate(-4deg) scale(.96); }
+
+.绕线扣 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6f5432;
+  font: inherit;
+  cursor: pointer;
+}
+
+.绕线扣 svg {
+  width: 88px;
+  height: 58px;
+  overflow: visible;
+  transition: transform .3s var(--帐缓);
+}
+
+.绕线扣:hover svg { transform: rotate(-4deg); }
+
+.绕线扣 .扣 {
+  fill: #c7a46c;
+  stroke: rgba(90, 60, 25, .55);
+  stroke-width: 1.2;
+}
+
+.绕线扣 .扣心 { fill: rgba(90, 60, 25, .5); }
+
+/* 白棉线。pathLength=100，没收起时只绕了一半 */
+.绕线扣 .线 {
+  fill: none;
+  stroke: #fbf6ea;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 52;
+  filter: drop-shadow(0 1px .6px rgba(90, 60, 25, .55));
+  transition: stroke-dashoffset .6s var(--帐缓);
+}
+
+.绕线扣 .线尾 { stroke-dashoffset: 0; }
+
+.绕线扣[aria-pressed="true"] .线 { stroke-dashoffset: 0; }
+
+.扣字 {
+  margin-top: -2px;
+  font-family: var(--帐楷);
+  font-size: 11.5px;
+  letter-spacing: .1em;
+}
+
+.印章:focus-visible,
+.绕线扣:focus-visible { outline: 2px solid var(--帐红); outline-offset: 3px; }
+
+/* ---------------------------------------------------------- 商店（一张常驻的纸） */
+.商 {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 26px 6px;
+  min-height: 0;
+}
+
+.商头 { flex: 0 0 auto; }
+
+.商题 {
+  margin: 0 0 5px;
+  font-family: var(--帐楷);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--帐墨);
+}
+
+.商说 {
+  margin: 0 0 15px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--帐墨浅);
+  font-family: var(--帐楷);
+}
+
+.货架 {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-content: start;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 8px 2px 4px;
+}
+
+/* 一件货：像夹进袋里的纸卡，左上角压一截小胶带 */
+.货 {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 13px 12px;
+  border: 1px solid var(--帐线);
+  border-radius: 3px;
+  background: var(--帐纸);
+  box-shadow: 0 4px 10px -8px rgba(70, 50, 20, .5);
+}
+
+.货::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 16px;
+  width: 32px;
+  height: 11px;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 4px, transparent 4px 8px),
+    var(--帐金);
+  opacity: .8;
+  transform: rotate(-4deg);
+  mix-blend-mode: multiply;
+}
+
+.货图 {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--色, #cf4f39);
+  color: #fff;
+  font-family: var(--帐楷);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.货文 { min-width: 0; flex: 1 1 auto; }
+
+.货名 {
+  margin: 0 0 3px;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--帐墨);
+}
+
+.货说 { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--帐墨浅); }
+
+.货钮 {
+  flex: 0 0 auto;
+  align-self: center;
+  border: 1px solid var(--帐红);
+  background: transparent;
+  color: var(--帐红);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 11px;
+  border-radius: 20px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .2s, color .2s;
+}
+
+.货钮:hover { background: var(--帐红); color: #fff; }
+
+/* 已装 / 还没做：都变灰、不能点 */
+.货钮.装过,
+.货钮.装过:hover {
+  border-color: var(--帐线);
+  color: var(--帐墨淡);
+  background: transparent;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------- 铺开：三档
+   .空间[data-档]：0 袋里 / 1 铺满 / 2 整本。
+   动画全靠 transition：袋子往下滑出去，纸往下、往两边伸开；
+   整本再加上侧栏往左滑走、线圈跟着退出去（html.整本，侧栏在 基页.html 里，够不着 .空间）。 */
+.空间,
+.纸叠,
+.纸面 {
+  transition-property: padding, left, right, bottom, transform;
+  transition-duration: .6s;
+  transition-timing-function: var(--帐缓);
+}
+
+.袋面 {
+  transition: transform .55s var(--帐缓), opacity .4s ease;
+}
+
+.空间[data-档="1"] .袋面,
+.空间[data-档="2"] .袋面 {
+  transform: translateY(calc(100% + 40px)) rotate(1.5deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.空间[data-档="1"] .纸叠,
+.空间[data-档="2"] .纸叠 { left: 0; right: 0; bottom: 0; }
+
+.空间[data-档="1"] .纸面,
+.空间[data-档="2"] .纸面 { bottom: 0; }
+
+.空间[data-档="1"] { padding-bottom: 0; padding-right: 14px; }
+
+.空间[data-档="2"] { padding: 6px 8px 0; }
+
+/* 纸铺开以后不再「抽出来一截」，贴着上沿放平 */
+.空间[data-档="1"] .袋台,
+.空间[data-档="2"] .袋台 { --抬: 0px; }
+
+/* 侧栏和线圈：滑走 */
+body.夜空侧栏 .侧栏 { transition: margin-left .6s var(--帐缓); }
+body.夜空侧栏 .整页::after { transition: left .6s var(--帐缓), opacity .4s; }
+
+html.整本 body.夜空侧栏 .侧栏 { margin-left: calc(-1 * var(--帐侧宽)); }
+html.整本 body.夜空侧栏 .整页::after { left: -30px; opacity: 0; }
+html.整本 body.夜空侧栏 .主区 { margin-right: 0; }
+html.整本 .书角 { display: none; }
+
+/* 三档按钮：一条小纸条，当前那档盖红章 */
+.铺开 {
+  position: absolute;
+  z-index: 35;
+  top: calc(var(--签高) - 34px - var(--抬));
+  right: calc(14px + var(--签宽) + 14px);
+  display: flex;
+  padding: 2px;
+  border-radius: 14px;
+  background: rgba(255, 253, 247, .9);
+  box-shadow: 0 0 0 1px rgba(110, 90, 60, .16), 0 3px 8px -5px rgba(70, 50, 20, .45);
+  transition: top .6s var(--帐缓);
+}
+
+.铺档 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--帐墨淡);
+  font: inherit;
+  font-family: var(--帐楷);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background .25s, color .25s;
+}
+
+.铺档 svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.铺档:hover { color: var(--帐墨); background: rgba(110, 90, 60, .07); }
+
+.铺档.当前 {
+  background: var(--帐红);
+  color: #fff;
+}
+
+.铺档:focus-visible { outline: 2px solid var(--帐红); outline-offset: 1px; }
+
+/* ---------------------------------------------------------- 矮屏：袋子矮一点，给纸多留地方 */
+@media (max-height: 700px) {
+  .袋台 { --袋高: 128px; }
+  .袋面 { padding: 20px 24px 12px; }
+  .档表 > div:nth-child(3) { display: none; }
+  .绕线扣 svg { width: 74px; height: 48px; }
+}
+
+/* ---------------------------------------------------------- 窄屏 / 手机 */
+@media (max-width: 820px) {
+  .空间 { padding: 10px 10px 10px 12px; }
+
+  .袋台 {
+    --签高: 46px;
+    --签宽: 96px;
+    --袋高: 112px;
+  }
+
+  .纸叠 { left: 12px; right: 12px; }
+
+  .签 {
+    height: 32px;
+    top: calc(var(--签高) - 30px);
+    left: calc(8px + var(--序, 0) * (var(--签宽) + 5px));
+    padding: 6px 8px 0 7px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .签.店签 { right: 8px; }
+  .签点 { width: 17px; height: 17px; font-size: 10px; }
+
+  /* 三档按钮只留图标（字号 0 把文字藏掉，title 还在） */
+  .铺开 { top: calc(var(--签高) - 30px - var(--抬)); right: calc(8px + var(--签宽) + 8px); }
+  .铺档 { font-size: 0; gap: 0; padding: 5px 7px; }
+  .铺档 svg { width: 14px; height: 14px; }
+
+  .袋面 {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 20px 14px 10px;
+  }
+
+  .袋皮 {
+    -webkit-mask: radial-gradient(circle at 50% 0, transparent 0 28px, #000 29px);
+    mask: radial-gradient(circle at 50% 0, transparent 0 28px, #000 29px);
+  }
+
+  .档签 { width: auto; padding: 5px 8px; }
+  .档题 { margin: 0; padding: 0; border: 0; font-size: 13px; letter-spacing: .2em; }
+  .档表 { display: none; }
+
+  .袋正 { font-size: 13.5px; }
+  .空间注 { display: none; }
+
+  .袋右 { gap: 8px; }
+  .印章 { width: 42px; height: 42px; font-size: 11px; }
+  .绕线扣 svg { width: 60px; height: 40px; }
+  .扣字 { font-size: 10.5px; }
+
+  .商 { padding: 16px 14px 6px; }
+  .货架 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------- 很矮（手机横过来）：袋子只留一窄条 */
+@media (max-height: 480px) {
+  .空间 { padding-top: 6px; padding-bottom: 8px; }
+  .袋台 { --签高: 44px; --袋高: 78px; }
+  .签 { height: 32px; top: calc(var(--签高) - 30px); padding-top: 6px; font-size: 12px; }
+  .袋面 { gap: 14px; padding: 14px 20px 8px; }
+  .袋皮 {
+    -webkit-mask: radial-gradient(circle at 50% 0, transparent 0 24px, #000 25px);
+    mask: radial-gradient(circle at 50% 0, transparent 0 24px, #000 25px);
+  }
+  .袋皮::after { inset: 14px 7px 6px; }
+  .档签 { width: auto; padding: 4px 9px; }
+  .档题 { margin: 0; padding: 0; border: 0; font-size: 13px; }
+  .档表 { display: none; }
+  .袋正 { font-size: 13.5px; margin: 0; }
+  .空间注 { display: none; }
+  .印章 { width: 40px; height: 40px; font-size: 11px; }
+  .绕线扣 svg { width: 54px; height: 36px; }
+  .扣字 { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .纸.塞回,
+  .纸.抽出,
+  .签.刚装,
+  .收好了 { animation: none; }
+  .空间,
+  .袋面,
+  body.夜空侧栏 .侧栏,
+  body.夜空侧栏 .整页::after,
+  .铺开,
+  .铺档,
+  .纸叠,
+  .纸面,
+  .纸,
+  .签,
+  .印章,
+  .绕线扣 svg,
+  .绕线扣 .线 { transition: none; }
+}

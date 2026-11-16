@@ -1,6 +1,7 @@
-{% load static %}{% load 头像 %}<!doctype html>
+{% load static %}{% load 鼠标 %}{% load 头像 %}<!doctype html>
 <html lang="zh-CN">
 <head>
+{% 鼠标样式 %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7fbff">
@@ -14,6 +15,10 @@
 <link rel="stylesheet" href="{% static '样式/文章.css' %}">
 <link rel="stylesheet" href="{% static '样式/组件.css' %}">
 <link rel="stylesheet" href="{% static '样式/转屏.css' %}">
+<link rel="stylesheet" href="{% static '样式/书.css' %}?v=4">
+<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=3">
+{% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
+<script src="{% static '脚本/书.js' %}?v=2"></script>
 {% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}
 {% block 头部 %}{% endblock %}
 </head>
@@ -88,9 +93,13 @@
     <main class="主区">
       {% block 主区 %}{% endblock %}
     </main>
+
+    {% comment %}活页环：压在侧栏和纸页的接缝上，换页时先打开、新页铺好再合上（书.css / 书.js）。写死 40 个、多的被 overflow 藏掉 —— 每页的环位置一样，换页时才对得上；直接写在模板里而不是 JS 画，新页面第一次渲染就有环，不会闪出旧线圈{% endcomment %}
+    <div class="活页" aria-hidden="true">{% for 格 in ""|ljust:"40" %}<span class="环" style="--序:{{ forloop.counter0 }}"><i class="环半 左"></i><i class="环半 右"></i></span>{% endfor %}</div>
 </div>
 
 {% block 脚本 %}{% endblock %}
 <script src="{% static '脚本/转屏.js' %}?v=2"></script>
+<script src="{% static '脚本/鼠标.js' %}?v=4"></script>
 </body>
 </html>

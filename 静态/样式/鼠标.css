@@ -1,0 +1,155 @@
+/* ============================================================
+   鼠标 —— 全站共用（前台 基页.html、写作后台 后台基页.html / 后台登录.html、网站空间里的贪吃蛇）
+   ------------------------------------------------------------
+   ⚠ 这个文件是 生成鼠标.py 生成的，别手改光标那几长串，改脚本再重新生成。
+   （下面「萤火虫 / 小红章」两段动效样式也在脚本里，一起生成。）
+
+   一套「夏夜手帐」的笔：
+     平时     星月小箭头：夏夜蓝的箭头，肚子里一弯金月牙 + 一颗小星星
+     能点的   一枚金色钢笔尖：手帐是拿笔写的，点一下就是落一笔
+     打字     墨水 I 形：两头带笔锋，像钢笔写的「工」
+   三个都有「深色细边 + 奶白边」两道描边：米色纸上、深蓝侧栏上都看得清。
+
+   为什么全加 !important、还要连子元素一起管（xx *）：
+     站里十来处样式自己写了 cursor: default / pointer / text（禁用的按钮、编辑器……），
+     权重比这里高，鼠标一经过就变回系统光标，看起来就是「在网页的鼠标和自己的鼠标之间来回跳」。
+     这里统一收口：网页里不再出现系统光标。
+     剩下浏览器不让改的：滚动条、文章里演示页（沙箱 iframe）里面、贪吃蛇以外的第三方页面。
+
+   热点（点击生效的那个点）：箭头 (3,2)、笔尖 (3,3) 对齐在同一处，换光标图形不会错开；
+   I 形以正中为准。
+   ============================================================ */
+
+/* ---- 三个光标图，放大给 鼠标.js 画的「自己那颗鼠标」用（右键 / 按住时要藏起系统光标） */
+:root {
+  --光标箭头: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 2v21.5l5.8-5.3 3.8 8.8 3.9-1.7-3.8-8.6H21z' fill='none' stroke='%232f2a25' stroke-width='3.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M3 2v21.5l5.8-5.3 3.8 8.8 3.9-1.7-3.8-8.6H21z' fill='none' stroke='%23fffaf0' stroke-width='2.0' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M3 2v21.5l5.8-5.3 3.8 8.8 3.9-1.7-3.8-8.6H21z' fill='%231f2750'/%3E%3Ccircle cx='7.6' cy='10.6' r='2.5' fill='%23f1c96b'/%3E%3Ccircle cx='8.7' cy='9.7' r='2.15' fill='%231f2750'/%3E%3Cpath d='M8.40 13.90 L8.94 15.06 L10.10 15.60 L8.94 16.14 L8.40 17.30 L7.86 16.14 L6.70 15.60 L7.86 15.06 Z' fill='%23f1c96b' stroke='%232f2a25' stroke-width='.6' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --光标钢笔: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate(-3 -3) rotate(-45 16 16)'%3E%3Cpath d='M16 2 L22 13 Q23 15 22 17 L20.5 24 H11.5 L10 17 Q9 15 10 13 Z M11.5 24 H20.5 V28.5 Q20.5 30 19 30 H13 Q11.5 30 11.5 28.5 Z' fill='none' stroke='%232f2a25' stroke-width='3.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M16 2 L22 13 Q23 15 22 17 L20.5 24 H11.5 L10 17 Q9 15 10 13 Z M11.5 24 H20.5 V28.5 Q20.5 30 19 30 H13 Q11.5 30 11.5 28.5 Z' fill='none' stroke='%23fffaf0' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M16 2 L22 13 Q23 15 22 17 L20.5 24 H11.5 L10 17 Q9 15 10 13 Z' fill='%23f1c96b' stroke='%232f2a25' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M11.5 24 H20.5 V28.5 Q20.5 30 19 30 H13 Q11.5 30 11.5 28.5 Z' fill='%231f2750' stroke='%232f2a25' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M16 3.6 V12' stroke='%232f2a25' stroke-width='1.1' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='13.4' r='1.5' fill='%232f2a25'/%3E%3Cpath d='M19.6 12.2 L18.2 9.4' stroke='%23fffaf0' stroke-width='.9' stroke-linecap='round' opacity='.8'/%3E%3C/g%3E%3C/svg%3E");
+  --光标墨水: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M11.5 5.5c2.5 0 4.5.8 4.5 3 0-2.2 2-3 4.5-3 M16 8.5v15 M11.5 26.5c2.5 0 4.5-.8 4.5-3 0 2.2 2 3 4.5 3' fill='none' stroke='%23fffaf0' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M11.5 5.5c2.5 0 4.5.8 4.5 3 0-2.2 2-3 4.5-3 M16 8.5v15 M11.5 26.5c2.5 0 4.5-.8 4.5-3 0 2.2 2 3 4.5 3' fill='none' stroke='%231f2750' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M22.60 10.60 L23.11 11.69 L24.20 12.20 L23.11 12.71 L22.60 13.80 L22.09 12.71 L21.00 12.20 L22.09 11.69 Z' fill='%23f1c96b' stroke='%232f2a25' stroke-width='.6' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---- 平时 */
+html,
+html * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 2v21.5l5.8-5.3 3.8 8.8 3.9-1.7-3.8-8.6H21z' fill='none' stroke='%232f2a25' stroke-width='3.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M3 2v21.5l5.8-5.3 3.8 8.8 3.9-1.7-3.8-8.6H21z' fill='none' stroke='%23fffaf0' stroke-width='2.0' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M3 2v21.5l5.8-5.3 3.8 8.8 3.9-1.7-3.8-8.6H21z' fill='%231f2750'/%3E%3Ccircle cx='7.6' cy='10.6' r='2.5' fill='%23f1c96b'/%3E%3Ccircle cx='8.7' cy='9.7' r='2.15' fill='%231f2750'/%3E%3Cpath d='M8.40 13.90 L8.94 15.06 L10.10 15.60 L8.94 16.14 L8.40 17.30 L7.86 16.14 L6.70 15.60 L7.86 15.06 Z' fill='%23f1c96b' stroke='%232f2a25' stroke-width='.6' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto !important;
+}
+
+/* ---- 能点的（连里面的字、图标一起，不然鼠标移到按钮里的小图标上又变回箭头） */
+html :is(a[href], button:not(:disabled), [role="button"], [role="tab"], summary, label[for], select,
+  input[type="checkbox"], input[type="radio"], input[type="submit"], input[type="button"],
+  input[type="range"], input[type="file"], .帐目录折, .院海报, .CodeMirror-hint),
+html :is(a[href], button:not(:disabled), [role="button"], [role="tab"], summary, label[for], select,
+  input[type="checkbox"], input[type="radio"], input[type="submit"], input[type="button"],
+  input[type="range"], input[type="file"], .帐目录折, .院海报, .CodeMirror-hint) * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate(-3 -3) rotate(-45 16 16)'%3E%3Cpath d='M16 2 L22 13 Q23 15 22 17 L20.5 24 H11.5 L10 17 Q9 15 10 13 Z M11.5 24 H20.5 V28.5 Q20.5 30 19 30 H13 Q11.5 30 11.5 28.5 Z' fill='none' stroke='%232f2a25' stroke-width='3.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M16 2 L22 13 Q23 15 22 17 L20.5 24 H11.5 L10 17 Q9 15 10 13 Z M11.5 24 H20.5 V28.5 Q20.5 30 19 30 H13 Q11.5 30 11.5 28.5 Z' fill='none' stroke='%23fffaf0' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M16 2 L22 13 Q23 15 22 17 L20.5 24 H11.5 L10 17 Q9 15 10 13 Z' fill='%23f1c96b' stroke='%232f2a25' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M11.5 24 H20.5 V28.5 Q20.5 30 19 30 H13 Q11.5 30 11.5 28.5 Z' fill='%231f2750' stroke='%232f2a25' stroke-width='1.1' stroke-linejoin='round'/%3E%3Cpath d='M16 3.6 V12' stroke='%232f2a25' stroke-width='1.1' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='13.4' r='1.5' fill='%232f2a25'/%3E%3Cpath d='M19.6 12.2 L18.2 9.4' stroke='%23fffaf0' stroke-width='.9' stroke-linecap='round' opacity='.8'/%3E%3C/g%3E%3C/svg%3E") 3 3, pointer !important;
+}
+
+/* ---- 打字（放在最后：label 里包着输入框时，输入框按打字算） */
+html :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"],
+  input[type="password"], input[type="number"], input[type="url"], input[type="tel"],
+  textarea, [contenteditable="true"], [contenteditable=""], .CodeMirror-lines),
+html :is(input:not([type]), input[type="text"], input[type="search"], input[type="email"],
+  input[type="password"], input[type="number"], input[type="url"], input[type="tel"],
+  textarea, [contenteditable="true"], [contenteditable=""], .CodeMirror-lines) * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M11.5 5.5c2.5 0 4.5.8 4.5 3 0-2.2 2-3 4.5-3 M16 8.5v15 M11.5 26.5c2.5 0 4.5-.8 4.5-3 0 2.2 2 3 4.5 3' fill='none' stroke='%23fffaf0' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M11.5 5.5c2.5 0 4.5.8 4.5 3 0-2.2 2-3 4.5-3 M16 8.5v15 M11.5 26.5c2.5 0 4.5-.8 4.5-3 0 2.2 2 3 4.5 3' fill='none' stroke='%231f2750' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M22.60 10.60 L23.11 11.69 L24.20 12.20 L23.11 12.71 L22.60 13.80 L22.09 12.71 L21.00 12.20 L22.09 11.69 Z' fill='%23f1c96b' stroke='%232f2a25' stroke-width='.6' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, text !important;
+}
+
+/* ============================================================ 萤火虫（鼠标.js 画）
+   在夜空侧栏里移动鼠标，身后飘起几只萤火虫，往上飞一点就灭。只在侧栏里有：纸上要安静看字。 */
+.鼠标萤 {
+  position: fixed;
+  z-index: 9999;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: #ffe9a3;
+  box-shadow: 0 0 6px 2px rgba(255, 220, 120, .65);
+  pointer-events: none;
+  animation: 鼠标萤飞 var(--飞时, .9s) ease-out forwards;
+}
+
+@keyframes 鼠标萤飞 {
+  0%   { opacity: 0; transform: translate(0, 0) scale(.6); }
+  18%  { opacity: 1; transform: translate(calc(var(--飘x, 0px) * .2), -4px) scale(1); }
+  100% { opacity: 0; transform: translate(var(--飘x, 0px), var(--飘y, -22px)) scale(.4); }
+}
+
+/* ============================================================ 小红章（鼠标.js 画）
+   点一下，在点的地方盖一枚小小的「梦」字圆章，一秒内淡掉 —— 手帐上到处是印章。 */
+.鼠标章 {
+  position: fixed;
+  z-index: 9999;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1.6px solid rgba(207, 79, 57, .85);
+  border-radius: 50%;
+  color: rgba(207, 79, 57, .9);
+  font-family: "KaiTi", "STKaiti", "楷体", serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  transform: rotate(var(--斜, -12deg));
+  animation: 鼠标盖章 .95s cubic-bezier(.2, .8, .25, 1) forwards;
+}
+
+@keyframes 鼠标盖章 {
+  0%   { opacity: 0;   transform: rotate(var(--斜, -12deg)) scale(1.7); }
+  16%  { opacity: .95; transform: rotate(var(--斜, -12deg)) scale(.92); }
+  28%  { opacity: .95; transform: rotate(var(--斜, -12deg)) scale(1); }
+  100% { opacity: 0;   transform: rotate(var(--斜, -12deg)) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .鼠标萤,
+  .鼠标章 { display: none; }
+}
+
+/* ============================================================ 自己那颗鼠标（鼠标.js 画）
+   为什么要自己画一个：
+     CSS 的 url() 光标只在「普通状态」生效。按住鼠标、右键、拖选、拖滚动条、
+     以及浏览器自己出菜单的时候，浏览器一律亮出**它自己的**光标 —— 表现就是
+     「右键 / 按住的那一下，鼠标变回自己的」。这些状态 CSS 没法改。
+   做法：
+     出现上面这些情况时，给 html 盖一层「光标藏起来」（cursor: none 会连同子的 !important 一起压住），
+     同时把 .鼠标身 这个 DOM 元素贴到鼠标位置 —— 它永远是我们自己的样子，
+     系统光标根本没画出来，也就无从「变回去」。
+   平时（moving 之外的绝大多数时间）不画，还是用 CSS 的原生光标：
+     CSS 光标延迟为零，自己画的总有差一帧的可能；只在必须有差的那几种状态下才用。
+   ============================================================ */
+html.藏光标,
+html.藏光标 * {
+  cursor: none !important;
+}
+
+.鼠标身 {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483647;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  pointer-events: none;
+  background: var(--光标箭头) no-repeat 0 0 / 32px 32px;
+  /* 对准热点：箭头在 (3,2)、笔尖在 (3,3) */
+  transform: translate(-3px, -2px);
+  will-change: transform;
+}
+
+.鼠标身.能点 {
+  background-image: var(--光标钢笔);
+  transform: translate(-3px, -3px);
+}
+
+.鼠标身.打字 {
+  background-image: var(--光标墨水);
+  transform: translate(-16px, -16px);
+}
+
+/* 按着的时候缩一下，像真的按下去 */
+.鼠标身.按住 { filter: brightness(1.08) saturate(1.1); }

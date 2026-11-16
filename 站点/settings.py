@@ -172,9 +172,11 @@ CSRF_COOKIE_SECURE = _走HTTPS
 
 # 反代过来的 https 要认得出来（nginx / frp 给 X-Forwarded-Proto 时）
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-
-# 只允许本站被 iframe 同源嵌入，别处嵌不了（点劫持）
-X_FRAME_OPTIONS = "DENY"
+# 只允许本站被 iframe 同源嵌入，别处嵌不了（点劫持）。
+# 原来是 DENY —— 连自己嵌自己都禁掉了。网站空间要把小应用装进 iframe
+# （贪吃蛇、照片墙……），DENY 会让每个应用都显示成一张「禁止」图标。
+# SAMEORIGIN 保留「别家网站嵌不了」这个防护，只放行同源。
+X_FRAME_OPTIONS = "SAMEORIGIN"
 
 # 别让浏览器猜内容类型（挡住「把 .png 当 HTML 执行」那一类）
 SECURE_CONTENT_TYPE_NOSNIFF = True

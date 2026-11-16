@@ -6,11 +6,11 @@
 
 {% block 头部 %}
 <!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=23">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
 {% endblock %}
 
 {% block 脚本 %}
-<script src="{% static '脚本/手帐.js' %}?v=2"></script>
+<script src="{% static '脚本/手帐.js' %}?v=10"></script>
 {% endblock %}
 
 {% block 主区 %}
@@ -81,10 +81,21 @@
         <span class="帐下拉纸">
           <a class="帐下拉行 全部" href="?类={{ 类.别名|urlencode }}"><span>全部{{ 类.名字 }}</span><i>{{ 类.总数 }}</i></a>
           {% for 子 in 类.子们 %}
+          {% if 子.子们 %}
+          {% comment %}这个二级还有三级：鼠标移上去才在右侧展开，一次只显示一层{% endcomment %}
+          <span class="帐下拉行 带子级">
+            <a href="?类={{ 子.别名|urlencode }}"><span>{{ 子.名字 }}</span><i>{{ 子.总数 }}</i></a>
+            <span class="帐下标">
+              <span class="帐下标纸">
+                {% for 孙 in 子.子们 %}
+                <a class="帐下拉行 孙" href="?类={{ 孙.别名|urlencode }}"><span>{{ 孙.名字 }}</span><i>{{ 孙.总数 }}</i></a>
+                {% endfor %}
+              </span>
+            </span>
+          </span>
+          {% else %}
           <a class="帐下拉行" href="?类={{ 子.别名|urlencode }}"><span>{{ 子.名字 }}</span><i>{{ 子.总数 }}</i></a>
-          {% for 孙 in 子.子们 %}
-          <a class="帐下拉行 孙" href="?类={{ 孙.别名|urlencode }}"><span>{{ 孙.名字 }}</span><i>{{ 孙.总数 }}</i></a>
-          {% endfor %}
+          {% endif %}
           {% endfor %}
         </span>
       </span>
@@ -237,14 +248,32 @@
         <span class="帐方章">梦夏藏书</span>
       </section>
 
-      <section class="帐卡 帐目录">
+      {% comment %}
+      目录卡：分类树按层级缩进。有下级的能折叠 —— 分类一多，全展开会把右栏
+      撑得很长，收起来只留一级更清爽。折叠状态记在 localStorage（见 手帐.js）。
+      {% endcomment %}
+      <section class="帐卡 帐目录" id="帐目录卡">
         <span class="帐胶带 薄荷"></span>
-        <h2 class="帐卡题">目录 <small>contents</small></h2>
-        {% for 类 in 目录行们 %}
-        <a class="帐目录行 层{{ 类.层 }}{% if 当前分类 and 当前分类.pk == 类.pk %} 当前{% endif %}" href="?类={{ 类.别名|urlencode }}">
-          <span>{{ 类.名字 }}</span><i>p.{{ 类.总数|stringformat:"02d" }}</i>
-        </a>
-        {% endfor %}
+        <h2 class="帐卡题">
+          目录 <small>contents</small>
+          <button class="帐目录折" type="button" id="帐目录全折" data-全折="0">全部收起</button>
+        </h2>
+        <div class="帐目录树" id="帐目录树">
+          {% for 类 in 目录行们 %}
+          <div class="帐目录项 层{{ 类.层 }}{% if 类.子们 %} 有下级{% endif %}{% if 当前分类 and 当前分类.pk == 类.pk %} 当前{% endif %}"
+               data-编号="{{ 类.pk }}" data-层="{{ 类.层 }}"
+               {% if 类.上级 %}data-上级="{{ 类.上级_id }}"{% endif %}>
+            {% if 类.子们 %}
+            <button class="帐目录钮" type="button" aria-expanded="true" aria-label="展开或收起 {{ 类.名字 }}"></button>
+            {% else %}
+            <span class="帐目录钮 空"></span>
+            {% endif %}
+            <a class="帐目录行" href="?类={{ 类.别名|urlencode }}">
+              <span>{{ 类.名字 }}</span><i>p.{{ 类.总数|stringformat:"02d" }}</i>
+            </a>
+          </div>
+          {% endfor %}
+        </div>
       </section>
 
       {% if 标签们 %}

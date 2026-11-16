@@ -1,0 +1,225 @@
+/* ============================================================
+   书 —— 翻书方向、活页环开合、翻页角、开书（基页.html 在 <head> 里同步加载）
+   ------------------------------------------------------------
+   为什么放在 <head> 里、不加 defer：
+     跨页面视图过渡的 pagereveal 事件在新页面「第一次渲染之前」就触发，
+     脚本放在 body 末尾时有可能已经错过，翻页方向就永远是默认的「向前」。
+
+   翻页方向怎么判断（旧页面在 pageswap 里判断，DOM 是完整的；
+   结果写进 sessionStorage，新页面在 pagereveal 里读出来交给 CSS）：
+     · 浏览器后退 / 前进        → 比较历史记录的序号
+     · 侧栏里跳到排在前面的栏目  → 向后；排在后面的 → 向前
+     · 同一栏目里从文章回到列表  → 向后
+     · 同一页换 ?页=           → 页码小了向后、大了向前
+     · 同一页只换筛选          → 轻（只晃一下，不整页翻）
+     · 刷新                    → 不翻
+   ============================================================ */
+(function () {
+  "use strict";
+
+  var 根 = document.documentElement;
+  var 方向键 = "书.方向";
+
+  function 读会话(键) {
+    try { return sessionStorage.getItem(键); } catch (错) { return null; }
+  }
+
+  function 写会话(键, 值) {
+    try {
+      if (值 === null) sessionStorage.removeItem(键);
+      else sessionStorage.setItem(键, 值);
+    } catch (错) { /* 隐私模式存不了就不翻方向 */ }
+  }
+
+  // ---------------- 开书：这次会话里第一次打开站点
+  var 少动 = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!少动 && !读会话("书.翻开过")) {
+    根.classList.add("开书");
+  }
+  写会话("书.翻开过", "1");
+
+  // ---------------- 活页环：换页时先打开、新页铺好再合上（样子在 书.css「6. 活页环」）
+  //   旧页面：点了站内链接 → 环打开 → 稍等一下再跳（不等的话本机响应太快，还没打开就被换走了）
+  //   新页面：pagereveal 时环保持打开（和旧页最后一帧对上）→ 换页过渡放完 → 合上
+  //   浏览器后退 / 前进不经过点击：新页面那一半照样有，只是少了「打开」那一下
+  var 能过渡 = "onpagereveal" in window;
+  var 开环等毫秒 = 210;
+
+  function 开环() { 根.classList.add("环开"); }
+
+  function 合环(延) {
+    setTimeout(function () { 根.classList.remove("环开"); }, 延 || 0);
+  }
+
+  // 第一次打开：环也是开着的，开书动画放完一起合上
+  if (根.classList.contains("开书")) 开环();
+
+  document.addEventListener("click", function (事) {
+    if (少动 || !能过渡 || 事.defaultPrevented || 事.button !== 0) return;
+    if (事.metaKey || 事.ctrlKey || 事.shiftKey || 事.altKey) return;   // 新标签 / 新窗口打开
+    var 链 = 事.target.closest && 事.target.closest("a[href]");
+    if (!链 || 链.hasAttribute("download")) return;
+    if (链.target && 链.target !== "_self") return;
+    if (!document.body || !document.body.classList.contains("夜空侧栏")) return;
+
+    var 去 = new URL(链.href, location.href);
+    if (去.origin !== location.origin) return;
+    // 只换锚点（#留言）不是换页
+    if (去.pathname === location.pathname && 去.search === location.search && 去.hash) return;
+
+    事.preventDefault();
+    if (根.classList.contains("环开") && 根.dataset.要去) return;     // 连点：已经在开了
+    根.dataset.要去 = 去.href;
+    开环();
+    setTimeout(function () { location.href = 去.href; }, 开环等毫秒);
+  });
+
+  // 从浏览器的往返缓存里退回来：页面还停在「环开着、正要走」的那一刻，合上
+  window.addEventListener("pageshow", function (事) {
+    if (事.persisted) {
+      delete 根.dataset.要去;
+      合环(120);
+    }
+  });
+
+  // ---------------- 侧栏栏目：顺序就是书的页序
+  function 栏目们() {
+    return [].slice.call(document.querySelectorAll(".导航 .导航项")).map(function (链) {
+      return new URL(链.href, location.href).pathname;
+    });
+  }
+
+  // 一个地址属于第几栏。精确等于栏目地址最好；否则取最长的前缀（文章页 /文章/xx/ 归「我的主页」）。
+  // 首页的地址是 / 或 /zisheng/，只认精确匹配，不然所有页面都成了它的子页。
+  function 归栏(路径, 栏) {
+    var 最好 = -1;
+    var 最长 = -1;
+    for (var 序 = 0; 序 < 栏.length; 序++) {
+      if (路径 === 栏[序]) return { 序: 序, 精确: true };
+      if (序 > 0 && 路径.indexOf(栏[序]) === 0 && 栏[序].length > 最长) {
+        最好 = 序;
+        最长 = 栏[序].length;
+      }
+    }
+    return { 序: 最好, 精确: false };
+  }
+
+  function 判方向(从地址, 到地址) {
+    var 从 = new URL(从地址, location.href);
+    var 到 = new URL(到地址, location.href);
+
+    if (从.pathname === 到.pathname) {
+      var 从页 = parseInt(从.searchParams.get("页") || "1", 10) || 1;
+      var 到页 = parseInt(到.searchParams.get("页") || "1", 10) || 1;
+      if (到页 < 从页) return "向后";
+      if (到页 > 从页) return "向前";
+      return "轻";
+    }
+
+    var 栏 = 栏目们();
+    var 甲 = 归栏(从.pathname, 栏);
+    var 乙 = 归栏(到.pathname, 栏);
+    if (甲.序 >= 0 && 乙.序 >= 0) {
+      if (乙.序 < 甲.序) return "向后";
+      if (乙.序 > 甲.序) return "向前";
+      // 同一栏：从里页（文章）回到栏目首页，是往回翻
+      if (乙.精确 && !甲.精确) return "向后";
+    }
+    return "向前";
+  }
+
+  // 旧页面：要离开了，判断往哪边翻
+  window.addEventListener("pageswap", function (事) {
+    if (!事.viewTransition) return;
+    var 激活 = 事.activation;
+    if (!激活 || 激活.navigationType === "reload") {
+      事.viewTransition.skipTransition();
+      写会话(方向键, null);
+      return;
+    }
+    var 方向 = "向前";
+    if (激活.navigationType === "traverse" && 激活.entry && window.navigation && navigation.currentEntry) {
+      方向 = 激活.entry.index < navigation.currentEntry.index ? "向后" : "向前";
+    } else if (激活.entry && 激活.entry.url) {
+      方向 = 判方向(location.href, 激活.entry.url);
+    }
+    写会话(方向键, 方向);
+  });
+
+  // 新页面：第一次渲染前，把方向交给 CSS 的 :active-view-transition-type()
+  window.addEventListener("pagereveal", function (事) {
+    if (!事.viewTransition) return;
+    var 方向 = 读会话(方向键);
+    写会话(方向键, null);
+    if ((方向 === "向后" || 方向 === "轻") && 事.viewTransition.types) {
+      事.viewTransition.types.add(方向);
+    }
+    // 环先开着（和旧页最后一帧一样），新页滑进来以后再合上
+    if (!少动) {
+      开环();
+      事.viewTransition.finished.then(function () { 合环(60); }, function () { 合环(0); });
+    }
+  });
+
+  // ---------------- 页面就绪以后：开书收尾 + 翻页角
+  function 就绪() {
+    var 主区 = document.querySelector(".主区");
+
+    // 开书动画结束就把类摘掉：transform / filter 留在主区上会让里面的 position:fixed 跟着偏
+    if (根.classList.contains("开书")) {
+      var 收尾 = function () { 根.classList.remove("开书"); 合环(0); };
+      // 子元素的动画结束也会冒泡上来，只认主区自己的「书开封」
+      if (主区) {
+        主区.addEventListener("animationend", function (事) {
+          if (事.target === 主区 && 事.animationName === "书开封") 收尾();
+        });
+      }
+      setTimeout(收尾, 1600);
+    }
+
+    画翻页角();
+  }
+
+  // 右下角的翻页角：只在手帐纸页上有（首页是封面大图，网站空间右下角是档案袋）
+  function 画翻页角() {
+    var 体 = document.body;
+    if (!体.classList.contains("手帐页") || 体.classList.contains("空间页")) return;
+
+    var 链们 = [].slice.call(document.querySelectorAll(".导航 .导航项"));
+    if (链们.length < 2) return;
+    var 当前 = -1;
+    链们.forEach(function (链, 序) { if (链.classList.contains("选中")) 当前 = 序; });
+    if (当前 < 0) return;
+
+    var 末页 = 当前 === 链们.length - 1;
+    var 下一个 = 链们[末页 ? 0 : 当前 + 1];
+    var 名 = (下一个.querySelector(".导航字") || 下一个).textContent.trim();
+
+    var 角 = document.createElement("a");
+    角.className = "书角";
+    角.href = 下一个.href;
+    角.setAttribute("aria-label", 末页 ? "合上书，回到封面" : "翻到下一页：" + 名);
+
+    var 字 = document.createElement("span");
+    字.className = "书角字";
+    var 页码 = document.createElement("b");
+    页码.textContent = "第 " + (当前 + 1) + " 页";
+    字.appendChild(页码);
+    字.appendChild(document.createTextNode(末页 ? "合上书，回到封面" : "翻到「" + 名 + "」›"));
+    角.appendChild(字);
+
+    // 一次会话只招手一次，免得每页都晃
+    if (!读会话("书.招过手")) {
+      角.classList.add("招手");
+      写会话("书.招过手", "1");
+    }
+
+    体.appendChild(角);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", 就绪);
+  } else {
+    就绪();
+  }
+})();

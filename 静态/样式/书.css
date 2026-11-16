@@ -1,0 +1,270 @@
+/* ============================================================
+   书 —— 让整站像一本真正的书（所有前台页都加载，基页.html 引入）
+   ------------------------------------------------------------
+   五样东西：
+     1. 换页：页面之间跳转时，右边的纸页轻轻换一张
+        —— 用浏览器原生的「跨页面视图过渡」（@view-transition），不用拦链接、不用单页化，
+           不支持的浏览器（老 Firefox 等）照常跳转，什么都不坏
+        —— 只给 .主区 起名「书页」，侧栏是封面 + 装订，不跟着动
+        —— 试过 3D 绕装订线翻页（rotateY + 透视）：纸会朝人脸扑过来、放大变形，
+           用户评价「太丑了还不如没有」，删了。现在只做平面的轻滑 + 淡入，短、不抢戏
+        —— 方向由 书.js 判断后写进过渡类型：
+             默认   向前：旧页往左淡出，新页从右边滑进来
+             向后   反过来
+             轻     同一页里换筛选（?类= ?找= ?部=）：只上下晃一下
+     2. 书口：纸页右边一沓纸边
+     3. 翻页角：右下角折起的一角，点它翻到下一栏（书.js 画）
+     4. 开书：一次会话里第一次打开，纸页轻轻铺上来
+     5. 书签 / 圆贴纸的小动效
+     6. 活页环：侧栏和纸页接缝上的一排金属环，换页时打开再合上
+     7. 鼠标：在 鼠标.css（全站共用）
+   ============================================================ */
+
+/* ---------------------------------------------------------- 1. 换页 */
+@view-transition { navigation: auto; }
+
+body.夜空侧栏 .主区 { view-transition-name: 书页; }
+
+/* 同一张纸大小不变，组本身不用做形变动画 */
+::view-transition-group(书页) { animation-duration: .34s; }
+
+::view-transition-old(书页),
+::view-transition-new(书页) {
+  /* 默认的交叉淡化会叠加混色（plus-lighter），两页字叠在一起发白；按正常图层叠 */
+  mix-blend-mode: normal;
+}
+
+/* 向前（默认）：旧页往左退一点淡掉，新页从右边滑进来 */
+::view-transition-old(书页) { animation: 书左出 .18s ease-in both; }
+::view-transition-new(书页) { animation: 书右入 .34s cubic-bezier(.2, .8, .25, 1) .06s both; }
+
+/* 向后：反过来 */
+html:active-view-transition-type(向后)::view-transition-old(书页) { animation-name: 书右出; }
+html:active-view-transition-type(向后)::view-transition-new(书页) { animation-name: 书左入; }
+
+/* 轻：同一页换个筛选，只上下晃一下 */
+html:active-view-transition-type(轻)::view-transition-old(书页) { animation-name: 书轻出; }
+html:active-view-transition-type(轻)::view-transition-new(书页) { animation-name: 书轻入; }
+
+/* 侧栏（root）那一层：选中的书签换了位置，淡一下就行 */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .25s; }
+
+@keyframes 书左出 { to   { opacity: 0; transform: translateX(-18px); } }
+@keyframes 书右出 { to   { opacity: 0; transform: translateX(18px); } }
+@keyframes 书右入 { from { opacity: 0; transform: translateX(28px); } }
+@keyframes 书左入 { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes 书轻出 { to   { opacity: 0; transform: translateY(-6px); } }
+@keyframes 书轻入 { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------------------------------------------------------- 2. 书口：纸页右边一沓纸边
+   主区让出 6px，露出 .整页 背景上画的一条条纸边（不压在主区的滚动条上） */
+@media not ((max-width: 760px) and (orientation: portrait)) {
+  body.夜空侧栏 .主区 {
+    margin-right: 6px;
+    transition: margin-right .5s cubic-bezier(.2, .8, .25, 1);
+  }
+
+  body.夜空侧栏 .整页 {
+    background:
+      /* 最外面一道暗影，纸边才有厚度 */
+      linear-gradient(90deg, rgba(60, 40, 10, .28), transparent 2px) right top / 6px 100% no-repeat,
+      repeating-linear-gradient(90deg, #d8ccb1 0 .8px, #f6efdf .8px 2px) right top / 6px 100% no-repeat;
+  }
+}
+
+/* ---------------------------------------------------------- 3. 翻页角 */
+.书角 {
+  --角: 34px;
+  position: fixed;
+  right: 6px;               /* 让开书口 */
+  bottom: 0;
+  z-index: 30;
+  width: var(--角);
+  height: var(--角);
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: width .35s cubic-bezier(.2, .8, .25, 1), height .35s cubic-bezier(.2, .8, .25, 1);
+}
+
+/* 折起来的那一角。正方形沿「左下 → 右上」的对角线折：
+     右下那一半 —— 角折走了，露出底下那一页（::after）
+     左上那一半 —— 折过来的纸背，压在纸面上，带一道折痕阴影（::before） */
+.书角::before,
+.书角::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.书角::after {
+  background: linear-gradient(315deg, #e3d7bc 0 50%, transparent 50%);
+}
+
+.书角::before {
+  z-index: 1;
+  background:
+    linear-gradient(135deg, transparent 0 34%, rgba(70, 50, 20, .14) 49.5%, transparent 50%),
+    linear-gradient(135deg, #fcf8ee 0 50%, transparent 50%);
+  filter: drop-shadow(-2px -2px 3px rgba(70, 50, 20, .25));
+}
+
+.书角:hover,
+.书角:focus-visible { --角: 70px; outline: none; }
+
+.书角字 {
+  position: absolute;
+  right: calc(100% + 6px);
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(47, 42, 37, .82);
+  color: #fdf6e6;
+  font-family: "KaiTi", "STKaiti", "楷体", serif;
+  font-size: 12.5px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(8px);
+  pointer-events: none;
+  transition: opacity .25s, transform .3s cubic-bezier(.2, .8, .25, 1);
+}
+
+.书角字 b { color: #f1c96b; font-weight: 400; margin-right: 6px; }
+
+.书角:hover .书角字,
+.书角:focus-visible .书角字 { opacity: 1; transform: none; }
+
+/* 进页面时角先翘一下，告诉人「这里能翻」 */
+.书角.招手 { animation: 书角招手 1.4s cubic-bezier(.2, .8, .25, 1) .9s 1 both; }
+
+@keyframes 书角招手 {
+  0%, 100% { width: 34px; height: 34px; }
+  35%      { width: 54px; height: 54px; }
+}
+
+/* 抽屉开着的时候别挡事 */
+html.抽屉开 .书角 { display: none; }
+
+/* ---------------------------------------------------------- 4. 开书：第一次打开时纸页轻轻铺上来
+   （原来也是 3D 翻开，和换页一样丑，一起改成平面的。动画名不改：书.js 按「书开封」认它放完没有） */
+html.开书 body.夜空侧栏 .主区 {
+  animation: 书开封 .55s cubic-bezier(.2, .8, .25, 1) .08s both;
+}
+
+@keyframes 书开封 {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ---------------------------------------------------------- 5. 书签和圆贴纸的小动效 */
+body.夜空侧栏 .导航图标 { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+
+body.夜空侧栏 .导航项:hover .导航图标 { transform: rotate(-14deg) scale(1.1); }
+
+/* 选中的书签：每次换页都从书脊里插出来一下 */
+body.夜空侧栏 .导航项.选中 { animation: 书签插入 .55s cubic-bezier(.2, .8, .25, 1) .15s both; }
+
+@keyframes 书签插入 {
+  from { transform: translateX(-22px); opacity: .3; }
+  to   { transform: none; opacity: 1; }
+}
+
+/* 按下去的一瞬间，书签往右推一点 —— 像真的捏住一枚书签往外抽 */
+body.夜空侧栏 .导航项:active { transform: translateX(6px); }
+
+/* ---------------------------------------------------------- 6. 活页环
+   代替原来 手帐.css 里 .整页::after 画的那条螺旋线圈（那条是一张背景图，动不了）。
+   每个环 = 左右两个半环，中间对缝：
+     左半环绕着「封面上的孔」转，右半环绕着「纸上的孔」转，
+     两半的内端一起翘起来 —— 从正面看，就是活页夹的环「咔」地掰开了。
+   html.环开 时打开；换页前打开、新页铺好以后合上（书.js 管时机）。
+   一个接一个错开一点（--序 × 6ms），像手指从上往下捋过去。
+   手机竖屏的线圈是横着钉在顶条下面的，那里保留老线圈，不换。 */
+.活页 { display: none; }
+
+@media not ((max-width: 760px) and (orientation: portrait)) {
+  /* 老线圈让位 */
+  body.夜空侧栏 .整页::after { display: none; }
+
+  body.夜空侧栏 .活页 {
+    position: absolute;
+    z-index: 20;
+    top: 12px;
+    bottom: 10px;
+    left: calc(var(--帐侧宽, 300px) - 17px);
+    width: 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    overflow: hidden;
+    pointer-events: none;
+    transition: left .6s cubic-bezier(.2, .8, .25, 1), opacity .4s;
+  }
+}
+
+.环 {
+  position: relative;
+  flex: 0 0 auto;
+  height: 12px;
+}
+
+/* 两个孔：左边打在深蓝封面上，右边打在纸上 */
+.环::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 5px 50%, #0a0f22 0 2.7px, rgba(255, 255, 255, .12) 3px, transparent 3.6px),
+    radial-gradient(circle at 29px 50%, rgba(60, 40, 15, .62) 0 2.7px, rgba(255, 255, 255, .5) 3px, transparent 3.6px);
+}
+
+.环半 {
+  position: absolute;
+  top: 2.5px;
+  width: 12.5px;
+  height: 7px;
+  /* 金属：上亮下暗，中间一道反光 */
+  background: linear-gradient(180deg, #fbfcff 0%, #d9dce6 32%, #a9aebd 62%, #7c8193 100%);
+  box-shadow: 0 1.5px 1.2px rgba(0, 0, 0, .38);
+  transition: transform .34s cubic-bezier(.3, 1.5, .55, 1);
+  transition-delay: calc(var(--序, 0) * 6ms);
+}
+
+.环半.左 {
+  left: 5px;
+  border-radius: 3.5px 1px 1px 3.5px;
+  transform-origin: 0 50%;
+}
+
+.环半.右 {
+  right: 5px;
+  border-radius: 1px 3.5px 3.5px 1px;
+  transform-origin: 100% 50%;
+  /* 对缝：左边一条细暗线 */
+  box-shadow: inset 1px 0 0 rgba(60, 64, 80, .45), 0 1.5px 1.2px rgba(0, 0, 0, .38);
+}
+
+/* 打开：两半的内端翘起来，露出中间的豁口；打开走得快一点、不回弹 */
+html.环开 .环半 { transition: transform .2s cubic-bezier(.4, 0, .6, 1); transition-delay: calc(var(--序, 0) * 6ms); }
+html.环开 .环半.左 { transform: rotate(-34deg) scaleX(.92); }
+html.环开 .环半.右 { transform: rotate(34deg) scaleX(.92); }
+
+/* 网站空间「整本」：环跟着侧栏一起退出去 */
+html.整本 body.夜空侧栏 .活页 { left: -40px; opacity: 0; }
+
+/* 7. 鼠标：挪到了 鼠标.css —— 要全站（前台 + 写作后台 + 贪吃蛇）都用，不能只跟着这个前台文件走 */
+
+/* ---------------------------------------------------------- 不想要动的人 */
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  html.开书 body.夜空侧栏 .主区,
+  body.夜空侧栏 .导航项.选中,
+  .书角.招手 { animation: none; }
+  .书角,
+  .书角字,
+  .环半,
+  html.环开 .环半,
+  body.夜空侧栏 .导航图标 { transition: none; }
+}

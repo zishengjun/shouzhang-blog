@@ -1108,10 +1108,73 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 /* 目录：点线引导 + 页码 */
 .帐目录 { transform: rotate(-.8deg); }
 
+/* 目录卡：每项是「折叠三角 + 一行标题」，缩进靠 .层N 的 padding-left */
+.帐目录项 {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+/* 折叠三角：用 CSS 画的实心小方块，旋转表示状态 */
+.帐目录钮 {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--帐墨淡);
+  cursor: pointer;
+  transform: translateY(1px);
+}
+
+.帐目录钮::before {
+  content: "";
+  display: block;
+  width: 0;
+  height: 0;
+  margin: 4px auto 0;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform .22s var(--帐缓);
+}
+
+/* 展开状态：三角朝下 */
+.帐目录钮[aria-expanded="true"]::before { transform: rotate(90deg); }
+
+/* 没有子项：占位，保持对齐 */
+.帐目录钮.空 { visibility: hidden; }
+
+.帐目录钮:hover { color: var(--帐红); }
+
+/* 收起：后面所有「更深」的项都藏起来（靠 .帐目录树 上的 data-折到 控制） */
+.帐目录项[hidden] { display: none; }
+
+/* 「全部收起 / 全部展开」小按钮 */
+.帐目录折 {
+  float: right;
+  margin-right: 2px;
+  padding: 1px 8px;
+  border: 1px dashed rgba(160, 140, 105, .5);
+  border-radius: 3px;
+  background: none;
+  color: var(--帐墨浅);
+  font-family: var(--帐楷);
+  font-size: 11.5px;
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: color .2s, border-color .2s;
+}
+
+.帐目录折:hover { color: var(--帐红); border-color: var(--帐红); }
+
 .帐目录行 {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 5px 0;
   font-size: 14px;
   color: var(--帐墨);
@@ -2444,6 +2507,9 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   transition: transform .3s var(--帐缓);
 }
 
+/* 下拉：鼠标移到索引贴上才展开（不点），移开就收起。
+   一次只展开一层 —— 顶级的下拉里只有二级，鼠标再移到某个二级上才展开三级。
+   层级收敛靠 JS 控制 data-层，这里只管显隐和动画。 */
 .帐索引格:hover .帐索引箭,
 .帐索引格:focus-within .帐索引箭 { transform: rotate(180deg); }
 
@@ -2466,6 +2532,110 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   visibility: visible;
   translate: 0 0;
   transition-delay: 0s;
+}
+
+/* 下拉里的每一行都可以再带一层「下一级」，鼠标移上去才展开。
+   位置上「压住」一级纸片的右边缘（padding-left 只留 4px），
+   让订书钉正好跨在两张纸的接缝上，而不是悬在中间。 */
+.帐下拉行.带子级 {
+  position: relative;
+}
+
+.帐下拉行.带子级 > .帐下标 {
+  position: absolute;
+  left: 100%;
+  top: -10px;
+  z-index: 31;
+  padding-left: 4px;
+  opacity: 0;
+  visibility: hidden;
+  translate: -3px 0;
+  transition: opacity .18s, translate .25s var(--帐缓), visibility 0s .25s;
+}
+
+.帐下拉行.带子级:hover > .帐下标,
+.帐下拉行.带子级:focus-within > .帐下标 {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition-delay: 0s;
+}
+
+/* 下一级的小纸片：从二级那一行的右侧「翻」出来。
+   这里不该用胶带 —— 胶带是「贴在某张纸的上边」用的，而这一级没有上边可贴，
+   随便飘一截胶带反而更像凭空浮出来的。
+   改用「订书钉」：跨在一级纸片的右边缘和这张纸的左边缘之间，
+   把两张纸钉在一起 —— 视觉上它就有了「从哪里来」，
+   再加上去掉阴影、消除位移，不再悬空。 */
+.帐下标纸 {
+  position: relative;
+  display: block;
+  min-width: 146px;
+  padding: 12px 14px 10px;
+  background: var(--帐卡纸);
+  border-top: 4px solid var(--格);
+  /* 只留一点压边的浅影，不再用 --帐影大 那种「飞起来」的投影 */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px rgba(110, 90, 60, .07);
+  /* 斜得比一级明显 —— 一边被钉住、另一边翘起来，才像「钉上去的纸」。
+     原点放在钉子的位置（左侧偏上），倾斜时钉子那端不动，纸往外散开。 */
+  transform: rotate(2.4deg);
+  transform-origin: 0 20px;
+}
+
+/* 订书钉：一根横跨两张纸接缝的金属丝。
+   小尺寸下要「像钉子」靠三件事，缺一个就像贴了颗胶囊：
+     ① 两端有压进去的暗点（纸被打穿的痕迹）
+     ② 下缘一道压痕（纸面被勒住）
+     ③ 金属是「一细条硬边高光」，不是圆润的渐变团
+   水平方向跨过接缝：一级纸里一半、这张纸里一半。 */
+.帐下标纸::before {
+  content: "";
+  position: absolute;
+  left: -11px;
+  top: 15px;
+  width: 22px;
+  height: 4.5px;
+  border-radius: 0;
+  background: linear-gradient(
+    180deg,
+    #e6e2d5 0%,
+    #e6e2d5 22%,      /* 上缘高光：一条硬边 */
+    #a9a294 24%,
+    #8b8475 62%,
+    #625c4e 88%,
+    #4d483d 100%
+  );
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .5),
+    0 1px 2px rgba(0, 0, 0, .3);
+  transform: rotate(-3.5deg);
+}
+
+/* ① 两端的穿孔 + ② 下缘压痕，一次画完 */
+.帐下标纸::after {
+  content: "";
+  position: absolute;
+  left: -11px;
+  top: 15px;
+  width: 22px;
+  height: 4.5px;
+  border-radius: 0;
+  transform: rotate(-3.5deg);
+  background:
+    /* 穿孔 */
+    radial-gradient(ellipse 1.6px 2px at 9% 50%, rgba(32, 26, 18, .78), transparent 72%),
+    radial-gradient(ellipse 1.6px 2px at 91% 50%, rgba(32, 26, 18, .78), transparent 72%),
+    /* 压痕：钉子下方一条淡影 */
+    linear-gradient(180deg, transparent 46%, rgba(0, 0, 0, .16) 100%);
+}
+
+/* 带下一级的那一行：右边加一个小三角提示「还有下级」 */
+.帐下拉行.带子级 > span::after {
+  content: "›";
+  order: 4;
+  margin-left: 6px;
+  color: var(--帐墨淡);
+  font-size: 13px;
 }
 
 .帐下拉纸 {
@@ -2590,14 +2760,26 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   color: var(--帐墨);
   font-weight: 700;
 }
-/* 目录卡也按层缩进，和索引贴同一棵树 */
-.帐目录行.层1 { padding-left: 14px; }
-.帐目录行.层2 { padding-left: 28px; }
-.帐目录行.层1:hover { padding-left: 18px; }
-.帐目录行.层2:hover { padding-left: 32px; }
-.帐目录行.层1 span, .帐目录行.层2 span { font-size: 14px; color: var(--帐墨浅); }
-.帐目录行.层1:not(.当前) span::before, .帐目录行.层2:not(.当前) span::before { content: "└ "; color: var(--帐墨淡); }
-.帐目录行.当前 span { color: var(--帐红); }
+/* 目录卡也按层缩进，和索引贴同一棵树。
+   缩进加在 .帐目录项（整行，含折叠三角）上，不是 .帐目录行 上 ——
+   加在里面的行上会让折叠三角跟着错位。 */
+.帐目录项.层1 { padding-left: 14px; }
+.帐目录项.层2 { padding-left: 28px; }
+.帐目录项.层3 { padding-left: 42px; }
+/* 悬停时整行轻轻右移，比只移文字自然 */
+.帐目录项.层0:hover { padding-left: 4px; }
+.帐目录项.层1:hover { padding-left: 18px; }
+.帐目录项.层2:hover { padding-left: 32px; }
+.帐目录项.层3:hover { padding-left: 46px; }
+.帐目录项.层0 { transition: padding .25s var(--帐缓); }
+.帐目录项.层1 span, .帐目录项.层2 span, .帐目录项.层3 span { font-size: 14px; color: var(--帐墨浅); }
+.帐目录项.层3 span { font-size: 13.5px; }
+/* 层级用拐角符号提示，折叠三角已经在最左边，这里不再重复画 */
+.帐目录项.层1 .帐目录行 span::before,
+.帐目录项.层2 .帐目录行 span::before,
+.帐目录项.层3 .帐目录行 span::before { content: "└ "; color: var(--帐墨淡); }
+.帐目录项.当前 .帐目录行 span { color: var(--帐红); }
+.帐目录项.当前 .帐目录行 span::before { content: "✎ "; color: var(--帐红); }
 
 /* ---------------------------------------------------------- 没配图：横线便笺 + 分类邮戳 */
 .帐拍立得, .帐剪报 { --信: #fdf5d6; --信线: rgba(150, 120, 50, .2); }
@@ -2803,12 +2985,17 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   display: grid;
   place-items: start center;
   width: 34px;
-  height: 108px;
+  /* 底部有个 V 形缺口（clip-path 的尖点），文字要避开它：
+     4 个字 × 13px × 1.75 行距 ≈ 91px，再加 12px 上内边距和 20px 缺口余量 = 123px。
+     原来 108px 正好把最后一个字挤进缺口里，「页」的下半截被切掉了。 */
+  height: 124px;
   padding-top: 12px;
+  padding-bottom: 22px;
   background: var(--帐红);
   color: #fff;
   font-family: var(--帐楷);
   font-size: 13px;
+  line-height: 1.75;
   letter-spacing: .2em;
   writing-mode: vertical-rl;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
@@ -2865,6 +3052,70 @@ body.手帐页 .主区 ::selection { background: rgba(255, 210, 90, .62); color:
 
 /* ---------------------------------------------------------- 我的动态：长文剪报没配图 → 田字格 */
 /* 缩略图只有一百多像素宽、右边已经有摘要了，所以不放便笺，只写一个大字 */
+/* 没配图的剪报：不留空图位，改成一枚贴在左上角的「分类书签」，
+   整张卡片变成纯文字排版 —— 比空着的图位自然。 */
+.帐剪报.无图 {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 76px;
+}
+
+/* 左边那条竖线是便笺的装订边 */
+.帐剪报.无图::before {
+  content: "";
+  position: absolute;
+  left: 58px;
+  top: 14px;
+  bottom: 14px;
+  width: 1.5px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(207, 79, 57, .35) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+/* 分类书签：一个符号 + 分类名，竖排在左侧 */
+.帐类签 {
+  position: absolute;
+  left: 12px;
+  top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 38px;
+}
+
+/* 只有图标、没有分类名时（本级和一级同名），图标往上提一点，垂直居中 */
+.帐类签.只图 { top: 22px; }
+
+.帐类签图 {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.4px solid rgba(207, 79, 57, .5);
+  border-radius: 50%;
+  background: var(--帐卡纸);
+  font-size: 17px;
+  line-height: 1;
+  color: var(--帐红);
+  transition: transform .4s var(--帐缓);
+}
+
+.帐类签名 {
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--帐墨淡);
+  word-break: break-all;
+}
+
+.帐剪报:hover .帐类签图 { transform: rotate(-8deg) scale(1.06); }
+
+/* 原来的图位在无图时直接不渲染，所以这条规则基本不会用到，
+   保留是为了兼容老 HTML。 */
 .帐剪报图.无图 {
   display: grid;
   place-items: center;
@@ -3160,8 +3411,17 @@ body.手帐页 .主区 ::selection { background: rgba(255, 210, 90, .62); color:
   .帐索引贴.当前::after { display: none; }
   .帐下拉 { display: none; }
 
-  /* 回到扉页的书签小一号，少压一点卡片 */
-  .帐回扉页 { right: 10px; width: 28px; height: 92px; padding-top: 10px; font-size: 12px; }
+  /* 回到扉页的书签小一号，少压一点卡片。高度按「4 个字 + V 形缺口」算，
+     不能只缩比例，否则最后一个字又被切掉。 */
+  .帐回扉页 {
+    right: 10px;
+    width: 28px;
+    height: 112px;
+    padding-top: 10px;
+    padding-bottom: 20px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
 }
 
 /* 纸页窄到手机竖屏的宽度：邮戳挪到右上角当水印，标题占满整行 */

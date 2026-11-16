@@ -1156,3 +1156,127 @@ body.写作全屏 .区块 {
   .数据卡 { min-height: 140px; padding: 16px; }
   .数据值 { font-size: 23px; }
 }
+
+/* ============================================================ 写文章页：实时预览
+   预览要和前台文章页长得一样，所以直接引 手帐.css —— 但那套样式
+   依赖 --帐* 一组变量，而变量只挂在 body.手帐页 / body.夜空侧栏 下。
+   后台页没有这两个 class，所以在这里给 .预览纸 补一份，
+   再把作用域收在 .预览纸 里，不让手帐的纸页背景污染后台整体。
+   ============================================================ */
+.预览纸 {
+  --帐纸: #f6f0e3;
+  --帐纸深: #ece3cf;
+  --帐卡纸: #fffdf7;
+  --帐牛皮: #e8d9b8;
+  --帐墨: #2f2a25;
+  --帐墨浅: #6c6257;
+  --帐墨淡: #a2977f;
+  --帐线: rgba(110, 90, 60, .16);
+  --帐红: #cf4f39;
+  --帐夜: #19213f;
+  --帐夜2: #2a2f5c;
+  --帐金: #f1c96b;
+  --帐楷: "KaiTi", "STKaiti", "楷体", "Kaiti SC", "AR PL UKai CN", serif;
+  --帐衬线: Georgia, "Times New Roman", "Songti SC", serif;
+  --帐影: 0 1px 1px rgba(70, 50, 20, .07), 0 12px 24px -14px rgba(70, 50, 20, .42);
+  --帐影大: 0 2px 3px rgba(70, 50, 20, .08), 0 26px 40px -18px rgba(70, 50, 20, .5);
+  --帐缓: cubic-bezier(.2, .8, .25, 1);
+
+  background: var(--帐纸);
+  color: var(--帐墨);
+  font-family: var(--帐衬线);
+}
+
+/* 预览区自己是一栏，和「写主」并排 */
+.预览区 {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: sticky;
+  top: 16px;
+}
+
+.预览头 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.预览标题 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--墨);
+}
+
+.预览态 { font-size: 12px; color: var(--淡); }
+.预览态.忙 { color: #b8860b; }
+.预览态.好 { color: #2f8f5b; }
+.预览态.错 { color: #c0392b; }
+
+/* 预览纸：一张可以自己滚动的稿纸，高度对齐左边的编辑区。
+   必须把 .帐纸 自带的那套覆盖掉 —— 它原本是「整页稿纸」：
+     max-width: 1320px + margin: auto 在窄栏里没意义；
+     padding 用的是 clamp(34px, 4vw, 64px)，而 4vw 是按视口算的，
+     1800px 宽时左右各 72px，一共吃掉 144px，内容直接被挤成一列竖排（踩过）。
+   预览纸的留白要固定像素，跟着自己的栏宽走，不跟视口。 */
+/* 选择器要写成 .预览区 > .预览纸 这种两级：
+   .帐纸 和 .预览纸 都是单个类名，同特异性时后加载的胜出，
+   而 手帐.css 是在 后台.css 之后引的 —— 只写 .预览纸 会被它盖掉（踩过）。 */
+.预览区 > .预览纸 {
+  height: 640px;
+  max-width: none;
+  margin: 0;
+  padding: 26px 26px 40px;
+  overflow: auto;
+  border-radius: var(--圆小);
+  box-shadow: var(--帐影);
+  background-image: linear-gradient(rgba(110, 90, 60, .06) 1px, transparent 1px);
+  background-size: 100% 27px;
+  overscroll-behavior: contain;
+}
+
+/* 预览里的正文按前台的字号走，但整体收窄一点，免得挤成一条 */
+.预览区 > .预览纸 .帐正文 { font-size: 15.5px; }
+
+/* 空状态 */
+.预览区 .预览空 {
+  margin: 0;
+  padding: 40px 0;
+  text-align: center;
+  color: var(--帐墨淡);
+  font-family: var(--帐楷);
+  font-size: 15px;
+}
+
+/* 预览开关卡里那个快捷键提示 */
+.预览快捷 {
+  float: right;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--淡);
+  background: var(--浅);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* 展开预览时：写主那一栏收窄，两栏各占一半 */
+.写布局.有预览 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px; }
+
+@media (max-width: 1400px) {
+  /* 屏幕不够宽就别三栏了 —— 预览叠到编辑区下方，宽度占满 */
+  .写布局.有预览 { grid-template-columns: minmax(0, 1fr) 300px; }
+  .写布局.有预览 .预览区 { grid-column: 1 / 2; position: static; }
+  .写布局.有预览 .预览纸 { height: 460px; }
+}
+
+@media (max-width: 860px) {
+  .写布局.有预览 { grid-template-columns: minmax(0, 1fr); }
+  .写布局.有预览 .预览区 { grid-column: auto; }
+}

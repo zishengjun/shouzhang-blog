@@ -131,3 +131,62 @@ def 首字(篇):
             if "\u4e00" <= 字 <= "\u9fff":
                 return 字
     return "记"
+
+
+# 分类 → 一个符号。用于「没配图」的剪报：贴一枚分类书签，
+# 比写「标题的第一个字」有信息量（那个字读者看标题也能看到）。
+_类图标 = {
+    "html-css": "◧",
+    "javascript": "❖",
+    "工程化": "⚙",
+    "vue3": "◈",
+    "react-next": "◎",
+    "typescript": "◐",
+    "python": "◍",
+    "django": "✿",
+    "fastapi": "⚡",
+    "nodejs": "⬢",
+    "redis-celery": "◉",
+    "linux-ssh": "⌘",
+    "nginx": "⇄",
+    "docker": "⬡",
+    "ci-cd": "♾",
+    "接口联调": "⇋",
+    "git": "⑂",
+    "构建工具": "⚒",
+    "生活": "❀",
+    "韵律之拾": "♪",
+    "初学者指南": "✎",
+}
+
+
+@register.filter
+def 类图标(类):
+    """分类 → 一个符号（给无图剪报的书签用）。认不出就给一个通用符号。"""
+    别名 = getattr(类, "别名", "") or ""
+    return _类图标.get(别名, "❏")
+
+
+@register.filter
+def 顶级名(类):
+    """分类的顶级名字。已经是顶级就返回自己。
+
+    剪报里「写了一篇长文」那行显示一级（学习 / 生活），
+    卡片书签显示本级（前端工程化 / TypeScript），两处不重复。
+    """
+    return getattr(_顶级(类), "名字", "") if 类 is not None else ""
+
+
+@register.filter
+def 顶级别名(类):
+    """分类的顶级别名 —— 让「学习 / 生活」那个链接跳到整个大类，而不是子类。"""
+    return getattr(_顶级(类), "别名", "") if 类 is not None else ""
+
+
+def _顶级(类):
+    当前 = 类
+    防死循环 = 0
+    while 当前 is not None and getattr(当前, "上级", None) is not None and 防死循环 < 10:
+        当前 = 当前.上级
+        防死循环 += 1
+    return 当前

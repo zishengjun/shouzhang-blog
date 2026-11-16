@@ -1,12 +1,14 @@
-{% load static %}{% load 头像 %}<!doctype html>
+{% load static %}{% load 鼠标 %}{% load 头像 %}<!doctype html>
 <html lang="zh-CN">
 <head>
+{% 鼠标样式 %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block 标题 %}写作后台{% endblock %} · {{ 站点名 }}</title>
 <link rel="icon" href="{% 头像 %}">
-<link rel="stylesheet" href="{% static '样式/后台.css' %}?v=3">
+<link rel="stylesheet" href="{% static '样式/后台.css' %}?v=6">
 <link rel="stylesheet" href="{% static '样式/后台汽水.css' %}?v=10">
+<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=3">
 {% block 头部 %}{% endblock %}
 </head>
 <body class="后台">
@@ -122,5 +124,6 @@
 
 <script src="{% static '脚本/后台.js' %}"></script>
 {% block 脚本 %}{% endblock %}
+<script src="{% static '脚本/鼠标.js' %}?v=4"></script>
 </body>
 </html>

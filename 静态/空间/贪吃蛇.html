@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贪吃蛇</title>
+<!-- 全站同一套鼠标。这是静态文件，没法用 {% static %}，按相对路径引（/zisheng 前缀下也对） -->
+<link rel="stylesheet" href="../样式/鼠标.css?v=3">
+<script>if (window.top !== window) document.documentElement.classList.add("在袋里");</script>
+<style>
+  /* ============================================================
+     贪吃蛇 —— 网站空间里的一个应用
+
+     为什么写成独立 HTML 而不是塞进空间页：
+       它装在 iframe 里，和桌面完全隔离。棋盘用 canvas，
+       键盘事件也绑在自己的 document 上，不会和外面的快捷键打架。
+       以后要换成一个 Vue 写的应用也没问题，桌面那边不用改。
+     ============================================================ */
+  :root {
+    --纸: #f6f0e3;
+    --墨: #2f2a25;
+    --墨浅: #6c6257;
+    --红: #cf4f39;
+    --青: #4a7fb5;
+    --线: rgba(110, 90, 60, .16);
+    --楷: "KaiTi", "STKaiti", "楷体", "Kaiti SC", serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--纸);
+    color: var(--墨);
+    font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+  }
+
+  /* 插在网站空间的档案袋里时：底色透明，直接透出外面那张纸（换纸也跟着变） */
+  html.在袋里,
+  html.在袋里 body { background: transparent; }
+
+  .整 {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 14px 12px;
+  }
+
+  .条 {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--线);
+  }
+
+  .题 {
+    margin: 0;
+    font-family: var(--楷);
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .分 {
+    font-family: var(--楷);
+    font-size: 13px;
+    color: var(--墨浅);
+  }
+
+  .分 b { color: var(--红); font-size: 16px; }
+
+  /* 棋盘：canvas 铺满剩余高度，靠 JS 算格子大小 */
+  .盘框 {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  canvas {
+    display: block;
+    border-radius: 10px;
+    background: #fffdf7;
+    box-shadow: 0 0 0 1px var(--线), 0 8px 18px -10px rgba(70, 50, 20, .5);
+    touch-action: none;
+  }
+
+  /* 结束遮罩 */
+  .罩 {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    gap: 8px;
+    align-content: center;
+    background: rgba(246, 240, 227, .9);
+    border-radius: 10px;
+    text-align: center;
+  }
+
+  .罩[hidden] { display: none; }
+
+  /* 开局提示：只淡淡铺一层，能看见蛇在哪 —— 全白会挡住棋盘，人不知道从哪开始 */
+  .罩.淡 {
+    background: rgba(246, 240, 227, .55);
+    pointer-events: none;
+  }
+
+  .罩.淡 .罩小 { display: none; }
+  .罩.淡 .钮 { display: none; }
+
+  .罩字 { font-family: var(--楷); font-size: 20px; font-weight: 700; }
+  .罩小 { font-size: 12.5px; color: var(--墨浅); }
+
+  .钮 {
+    margin-top: 4px;
+    border: 1px solid var(--红);
+    background: var(--红);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+  }
+
+  .钮:hover { background: #b8432f; }
+
+  .help {
+    font-size: 11.5px;
+    color: var(--墨浅);
+    font-family: var(--楷);
+    text-align: center;
+  }
+
+  /* 方向键，触屏用 */
+  .方向 {
+    display: grid;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(2, 42px);
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .方向钮 {
+    border: 1px solid var(--线);
+    background: #fffdf7;
+    color: var(--墨);
+    font-size: 17px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+
+  .方向钮:active { background: var(--纸); }
+
+  .方向钮.上 { grid-column: 2; grid-row: 1; }
+  .方向钮.左 { grid-column: 1; grid-row: 2; }
+  .方向钮.下 { grid-column: 2; grid-row: 2; }
+  .方向钮.右 { grid-column: 3; grid-row: 2; }
+
+  @media (min-width: 620px) {
+    .方向 { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="整">
+  <div class="条">
+    <h1 class="题">贪吃蛇</h1>
+    <span class="分">得分 <b id="分数">0</b> · 最高 <span id="最高">0</span></span>
+  </div>
+
+  <div class="盘框">
+    <canvas id="盘" width="400" height="400"></canvas>
+    <div class="罩" id="罩">
+      <div class="罩字" id="罩字">准备好了吗</div>
+      <div class="罩小" id="罩小">按方向键开始，吃到方块得分</div>
+      <button class="钮" type="button" id="开始">开始</button>
+    </div>
+  </div>
+
+  <div class="方向">
+    <button class="方向钮 上" type="button" data-方向="上">↑</button>
+    <button class="方向钮 左" type="button" data-方向="左">←</button>
+    <button class="方向钮 下" type="button" data-方向="下">↓</button>
+    <button class="方向钮 右" type="button" data-方向="右">→</button>
+  </div>
+
+  <p class="help">方向键 / WASD 控制，空格暂停</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var 盘 = document.getElementById("盘");
+  var 笔 = 盘.getContext("2d");
+  var 分数格 = document.getElementById("分数");
+  var 最高格 = document.getElementById("最高");
+  var 罩 = document.getElementById("罩");
+  var 罩字 = document.getElementById("罩字");
+  var 罩小 = document.getElementById("罩小");
+  var 开始钮 = document.getElementById("开始");
+
+  // 棋盘格子数。14×14 在窗口里看起来不稀不挤。
+  var 列数 = 14;
+  var 行数 = 14;
+  var 格 = 0;          // 每格像素，随窗口大小算
+
+  var 蛇 = [];
+  var 向 = { x: 1, y: 0 };
+  var 待转向 = null;   // 一帧只能转一次，否则快速连按会自己撞自己
+  var 食 = { x: 0, y: 0 };
+  var 得分 = 0;
+  var 最高 = 0;
+  var 活着 = false;
+  var 暂停 = false;
+  var 定时 = null;
+  var 速度 = 150;      // 毫秒/步
+
+  var 存键 = "贪吃蛇.最高";
+  try {
+    最高 = Number(localStorage.getItem(存键)) || 0;
+  } catch (错) {
+    最高 = 0;
+  }
+  最高格.textContent = 最高;
+
+  // ---------------- 尺寸：跟着容器走，保持正方形
+  function 量尺寸() {
+    var 框 = 盘.parentElement;
+    var 宽 = 框.clientWidth;
+    var 高 = 框.clientHeight;
+    var 边 = Math.max(140, Math.min(宽, 高));
+    盘.style.width = 边 + "px";
+    盘.style.height = 边 + "px";
+    // 高分屏下按设备像素比放大画布，线条才不糊
+    var 比 = window.devicePixelRatio || 1;
+    盘.width = Math.round(边 * 比);
+    盘.height = Math.round(边 * 比);
+    笔.setTransform(比, 0, 0, 比, 0, 0);
+    格 = 边 / 列数;
+    画();
+  }
+
+  window.addEventListener("resize", 量尺寸);
+
+  // ---------------- 画
+  function 画格(x, y, 色, 圆角) {
+    var 左 = x * 格;
+    var 上 = y * 格;
+    var 内 = Math.max(1, 格 * 0.1);
+    var 大 = 格 - 内 * 2;
+    笔.fillStyle = 色;
+    if (圆角 === false) {
+      笔.fillRect(左 + 内, 上 + 内, 大, 大);
+      return;
+    }
+    var r = Math.min(大 * 0.28, 6);
+    笔.beginPath();
+    笔.moveTo(左 + 内 + r, 上 + 内);
+    笔.arcTo(左 + 内 + 大, 上 + 内, 左 + 内 + 大, 上 + 内 + 大, r);
+    笔.arcTo(左 + 内 + 大, 上 + 内 + 大, 左 + 内, 上 + 内 + 大, r);
+    笔.arcTo(左 + 内, 上 + 内 + 大, 左 + 内, 上 + 内, r);
+    笔.arcTo(左 + 内, 上 + 内, 左 + 内 + 大, 上 + 内, r);
+    笔.closePath();
+    笔.fill();
+  }
+
+  function 画() {
+    var 边 = 格 * 列数;
+    笔.clearRect(0, 0, 边, 边);
+
+    // 棋盘格底纹：很淡，主要作用是让人看清「一格一格」
+    笔.fillStyle = "#fffdf7";
+    笔.fillRect(0, 0, 边, 边);
+    笔.fillStyle = "rgba(110, 90, 60, .045)";
+    for (var y = 0; y < 行数; y++) {
+      for (var x = 0; x < 列数; x++) {
+        if ((x + y) % 2 === 0) 笔.fillRect(x * 格, y * 格, 格, 格);
+      }
+    }
+
+    // 食物
+    画格(食.x, 食.y, "#cf4f39");
+
+    // 蛇：头深一点
+    for (var i = 蛇.length - 1; i >= 0; i--) {
+      var 段 = 蛇[i];
+      画格(段.x, 段.y, i === 0 ? "#3f6f9e" : "#4a7fb5");
+    }
+  }
+
+  // ---------------- 逻辑
+  function 放食物() {
+    var 空位 = [];
+    for (var y = 0; y < 行数; y++) {
+      for (var x = 0; x < 列数; x++) {
+        var 占 = false;
+        for (var i = 0; i < 蛇.length; i++) {
+          if (蛇[i].x === x && 蛇[i].y === y) { 占 = true; break; }
+        }
+        if (!占) 空位.push({ x: x, y: y });
+      }
+    }
+    if (!空位.length) { 结束("满了！"); return; }
+    食 = 空位[Math.floor(Math.random() * 空位.length)];
+  }
+
+  function 走一步() {
+    if (!活着 || 暂停) return;
+
+    if (待转向) {
+      向 = 待转向;
+      待转向 = null;
+    }
+
+    var 头 = { x: 蛇[0].x + 向.x, y: 蛇[0].y + 向.y };
+
+    // 撞墙
+    if (头.x < 0 || 头.y < 0 || 头.x >= 列数 || 头.y >= 行数) {
+      结束("撞墙了");
+      return;
+    }
+
+    // 撞自己（尾巴那一格在移动后会让开，但这里简单处理：撞到就算）
+    for (var i = 0; i < 蛇.length - 1; i++) {
+      if (蛇[i].x === 头.x && 蛇[i].y === 头.y) {
+        结束("咬到自己了");
+        return;
+      }
+    }
+
+    蛇.unshift(头);
+
+    if (头.x === 食.x && 头.y === 食.y) {
+      得分 += 10;
+      分数格.textContent = 得分;
+      // 越吃越快，但有个下限
+      速度 = Math.max(75, 150 - Math.floor(得分 / 30) * 8);
+      重启定时();
+      放食物();
+    } else {
+      蛇.pop();
+    }
+
+    画();
+  }
+
+  function 重启定时() {
+    if (定时) clearInterval(定时);
+    定时 = setInterval(走一步, 速度);
+  }
+
+  function 开始() {
+    蛇 = [
+      { x: 6, y: 7 },
+      { x: 5, y: 7 },
+      { x: 4, y: 7 },
+    ];
+    向 = { x: 1, y: 0 };
+    待转向 = null;
+    得分 = 0;
+    速度 = 150;
+    分数格.textContent = "0";
+    活着 = true;
+    // 开局先定住：等玩家按下第一个方向键才真正跑起来。
+    // 之前一按「开始」蛇就往右冲，7 步（约 1 秒）撞墙 —— 人根本来不及反应。
+    暂停 = true;
+    罩.hidden = true;
+    放食物();
+    画();
+    重启定时();
+    说("按方向键开始");
+  }
+
+  // 开局那句提示：借罩子显示，但别挡住棋盘
+  function 说(字) {
+    罩字.textContent = 字;
+    罩小.textContent = "";
+    罩.classList.add("淡");
+    罩.hidden = false;
+  }
+
+  function 结束(原因) {
+    活着 = false;
+    if (定时) { clearInterval(定时); 定时 = null; }
+
+    if (得分 > 最高) {
+      最高 = 得分;
+      最高格.textContent = 最高;
+      try { localStorage.setItem(存键, String(最高)); } catch (错) {}
+      罩字.textContent = "新纪录 " + 得分 + " 分";
+      罩小.textContent = 原因 + "。再来一局？";
+    } else {
+      罩字.textContent = "得了 " + 得分 + " 分";
+      罩小.textContent = 原因 + "。最高 " + 最高 + " 分。";
+    }
+
+    开始钮.textContent = "再来一局";
+    罩.hidden = false;
+  }
+
+  function 转向(方) {
+    if (!活着) return;
+    var 目标 = null;
+    if (方 === "上") 目标 = { x: 0, y: -1 };
+    else if (方 === "下") 目标 = { x: 0, y: 1 };
+    else if (方 === "左") 目标 = { x: -1, y: 0 };
+    else if (方 === "右") 目标 = { x: 1, y: 0 };
+    if (!目标) return;
+
+    // 不能直接掉头（除非蛇只有一节）
+    if (蛇.length > 1 && 目标.x === -向.x && 目标.y === -向.y) return;
+    待转向 = 目标;
+
+    // 开局定住状态下，按下第一个方向键就等于「开始跑」
+    if (暂停) {
+      暂停 = false;
+      罩.hidden = true;
+      罩.classList.remove("淡");
+    }
+  }
+
+  // ---------------- 输入
+  document.addEventListener("keydown", function (事) {
+    var 键 = 事.key;
+    if (键 === "ArrowUp" || 键 === "w" || 键 === "W") { 转向("上"); 事.preventDefault(); }
+    else if (键 === "ArrowDown" || 键 === "s" || 键 === "S") { 转向("下"); 事.preventDefault(); }
+    else if (键 === "ArrowLeft" || 键 === "a" || 键 === "A") { 转向("左"); 事.preventDefault(); }
+    else if (键 === "ArrowRight" || 键 === "d" || 键 === "D") { 转向("右"); 事.preventDefault(); }
+    else if (键 === " ") {
+      事.preventDefault();
+      if (!活着) { 开始(); return; }
+      暂停 = !暂停;
+      罩字.textContent = 暂停 ? "暂停中" : "";
+      罩小.textContent = 暂停 ? "按空格继续" : "";
+      罩.hidden = !暂停;
+      if (!暂停) { 罩.hidden = true; }
+    }
+  });
+
+  开始钮.addEventListener("click", 开始);
+
+  document.querySelectorAll("[data-方向]").forEach(function (钮) {
+    钮.addEventListener("click", function () {
+      转向(钮.dataset.方向);
+    });
+  });
+
+  // 触屏滑动
+  var 起 = null;
+  盘.addEventListener("pointerdown", function (事) {
+    起 = { x: 事.clientX, y: 事.clientY };
+  });
+  盘.addEventListener("pointerup", function (事) {
+    if (!起) return;
+    var dx = 事.clientX - 起.x;
+    var dy = 事.clientY - 起.y;
+    起 = null;
+    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+    if (Math.abs(dx) > Math.abs(dy)) 转向(dx > 0 ? "右" : "左");
+    else 转向(dy > 0 ? "下" : "上");
+  });
+
+  // 启动
+  量尺寸();
+  蛇 = [
+    { x: 6, y: 7 },
+    { x: 5, y: 7 },
+    { x: 4, y: 7 },
+  ];
+  放食物();
+  画();
+})();
+</script>
+</body>
+</html>

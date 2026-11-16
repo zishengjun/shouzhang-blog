@@ -5,6 +5,11 @@
 {% block 头部 %}
 <link rel="stylesheet" href="{% static '编辑器/lib/codemirror.css' %}">
 <link rel="stylesheet" href="{% static '样式/编辑器主题.css' %}">
+{% comment %}
+预览区要和前台文章页长得一样，所以把前台那两套样式也引进来，
+但用 .预览纸 限定作用域（见 后台.css 里的说明），不影响后台自己的排版。
+{% endcomment %}
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
 {% endblock %}
 
 {% block 主区 %}
@@ -17,7 +22,7 @@
   {% if 文章 %}编辑文章{% else %}撰写新文章{% endif %}
 </div>
 
-<form method="post" class="写布局" enctype="multipart/form-data">
+<form method="post" class="写布局{% if 文章 and 文章.正文 %} 有预览{% endif %}" id="写布局" enctype="multipart/form-data">
   {% csrf_token %}
   <div class="写主">
     <input class="题输入" type="text" name="标题" value="{{ 文章.标题|default:'' }}"
@@ -29,7 +34,40 @@
     <p class="说明">用 Markdown 写。支持 <code># 标题</code>、<code>**粗体**</code>、<code>```代码块```</code>、<code>- 列表</code>、<code>&gt; 引用</code>、表格。</p>
   </div>
 
+  {% comment %}
+  实时预览：走 /写/预览/ 让后端用同一个 渲染() 出 HTML，
+  和最终文章页完全一致（裸 HTML、围栏补救、媒体语法都在里面）。
+  放在「写主」旁边独立成栏，编辑区不被挤窄；默认收起来，
+  想对照的时候按 Ctrl+P 或点顶部的开关展开。
+  {% endcomment %}
+  <section class="预览区" id="预览区" hidden>
+    <div class="预览头">
+      <span class="预览标题">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+        实时预览
+      </span>
+      <span class="预览态" id="预览态"></span>
+    </div>
+    <div class="预览纸 帐纸">
+      <div class="正文 帐正文" id="预览正文"></div>
+    </div>
+  </section>
+
   <aside class="写侧">
+    <div class="侧卡 预览开关卡">
+      <h4 class="侧卡题">
+        实时预览
+        <span class="预览快捷">Ctrl+P</span>
+      </h4>
+      <div class="开关行">
+        <span>右边对照看效果 <i class="开关注">和发布后一模一样</i></span>
+        <button class="开关" type="button" id="开关-预览" aria-checked="false"></button>
+      </div>
+      <p class="说明" style="margin-bottom:0">预览由后端渲染，代码块、演示、图表都会真的跑起来。</p>
+    </div>
+
     <div class="侧卡">
       <h4 class="侧卡题">发布</h4>
 
@@ -159,4 +197,10 @@
 <script src="{% static '脚本/写作工具.js' %}?v=3"></script>
 <script src="{% static '脚本/分类折叠.js' %}?v=3"></script>
 <script src="{% static '脚本/自动保存.js' %}?v=2"></script>
+<script>
+  // 实时预览的接口地址：用模板标签生成，子路径部署（/zisheng/）也不会拼错。
+  window.预览地址 = "{% url '预览正文' %}";
+  window.预览令牌 = "{{ csrf_token }}";
+</script>
+<script src="{% static '脚本/实时预览.js' %}?v=2"></script>
 {% endblock %}

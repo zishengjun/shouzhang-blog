@@ -5,7 +5,7 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=23">
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
 {% endblock %}
 
 {% block 主区 %}
@@ -106,15 +106,24 @@
         </div>
 
         {% elif 项.种类 == "文章" %}
-        <p class="帐动作"><span class="帐图标">❏</span>写了一篇长文{% if 项.篇.分类 %} · <a class="帐分类签" href="{% url '文章列表' %}?类={{ 项.篇.分类.别名|urlencode }}">{{ 项.篇.分类.名字 }}</a>{% endif %}</p>
-        <article class="帐剪报" data-色="{{ 项.胶带色 }}">
-          <a class="帐剪报图{% if not 项.篇.封面 %} 无图{% endif %}" href="{{ 项.篇.网址 }}" tabindex="-1" aria-hidden="true">
-            {% if 项.篇.封面 %}<img src="{{ 项.篇.封面.url }}" alt="" loading="lazy">
-            {% else %}{% comment %}没配图：田字格里写下标题的第一个字，像字帖上的一格{% endcomment %}
-            <span class="帐字帖"><b>{{ 项.篇|首字 }}</b></span>
-            <span class="帐字帖注">{% if 项.篇.分类 %}{{ 项.篇.分类.名字 }}{% else %}随笔{% endif %} · {{ 项.篇.读时 }} 分钟</span>
-            {% endif %}
+        {% comment %}
+        分类出现两次会重复：这行是「一级」（学习 / 生活），
+        卡片书签是「本级」（前端工程化 / TypeScript），脚注不再写分类。
+        {% endcomment %}
+        <p class="帐动作"><span class="帐图标">❏</span>写了一篇长文{% if 项.篇.分类 %} · <a class="帐分类签" href="{% url '文章列表' %}?类={{ 项.篇.分类|顶级别名|urlencode }}">{{ 项.篇.分类|顶级名 }}</a>{% endif %}</p>
+        <article class="帐剪报{% if not 项.篇.封面 %} 无图{% endif %}" data-色="{{ 项.胶带色 }}">
+          {% if not 项.篇.封面 %}{% comment %}没配图：贴一枚「本级」分类书签。本级和一级同名时只留图标，免得和上面那行重复{% endcomment %}
+          {% with 本名=项.篇.分类.名字|default:"随笔" 顶名=项.篇.分类|顶级名 %}
+          <span class="帐类签{% if 本名 == 顶名 %} 只图{% endif %}" aria-hidden="true">
+            <span class="帐类签图">{{ 项.篇.分类|类图标 }}</span>
+            {% if 本名 != 顶名 %}<span class="帐类签名">{{ 本名 }}</span>{% endif %}
+          </span>
+          {% endwith %}
+          {% else %}
+          <a class="帐剪报图" href="{{ 项.篇.网址 }}" tabindex="-1" aria-hidden="true">
+            <img src="{{ 项.篇.封面.url }}" alt="" loading="lazy">
           </a>
+          {% endif %}
           <div class="帐剪报文">
             <h3 class="帐剪报题"><a href="{{ 项.篇.网址 }}">{{ 项.篇.标题 }}</a></h3>
             <p class="帐剪报摘">{{ 项.篇.摘要 }}</p>

@@ -1,0 +1,169 @@
+{% extends "基页.html" %}
+{% load static %}
+
+{% block 标题 %}网站空间 · {{ 站点名 }}{% endblock %}
+{% block 描述 %}一只牛皮纸档案袋，里面插着几张纸，点上面的签就抽一张出来。{% endblock %}
+{% block 页面类型 %}手帐页 夜空侧栏 空间页{% endblock %}
+
+{% block 头部 %}
+<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
+<link rel="stylesheet" href="{% static '样式/空间.css' %}?v=43">
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+网站空间 = 一只大号牛皮纸档案袋，压在页面下半截，纸从袋口里插出来（第五版）。
+
+  · 每张纸顶上有一枚索引签，签错开排成一排，点哪枚就把哪张抽出来
+  · 抽出来的那张在最前面、比别的高一截；切换时旧的先塞回袋里，新的再抽上来
+  · 袋子正面印着档案袋的表格（名称 / 份数 / 此刻），右边是绕线扣，点一下全部收进袋里
+  · 滚轮在袋子或签上滚、或者在签上按 ← →，都能换一张
+  · 商店是最右边那枚红签，决定袋里装哪些纸
+  · 签排右边「袋里 / 铺满 / 整本」三档：铺满 = 袋子收走纸铺满右边；整本 = 侧栏也收走 + 浏览器全屏
+
+结构：
+  .袋台   整个舞台，下面这些都绝对定位在它里面
+  .纸叠   一叠纸：.签排（索引签）+ .纸（纸本体），两者在同一个层叠上下文里排 z-index
+  .袋面   压在最上层的袋子正面（.袋皮 是带拇指缺口的牛皮纸，其余是印在上面的东西）
+{% endcomment %}
+
+<div class="空间" id="空间">
+  <div class="袋台" id="袋台">
+
+    <div class="纸叠" id="纸叠" data-衬="米">
+
+      {% comment %} 索引签：一枚签对应一张纸，--序 决定它在一排里的位置 {% endcomment %}
+      <div class="签排" id="签排" role="tablist" aria-label="袋里的纸">
+        {% for 应用 in 袋里应用 %}
+        <button class="签{% if 应用.键 == 首卡键 %} 当前{% endif %}" type="button" role="tab"
+                id="签-{{ 应用.键 }}" data-纸="{{ 应用.键 }}"
+                aria-controls="纸-{{ 应用.键 }}"
+                aria-selected="{% if 应用.键 == 首卡键 %}true{% else %}false{% endif %}"
+                style="--序:{{ forloop.counter0 }}; --色:{{ 应用.色 }}">
+          <span class="签点">{{ 应用.符号 }}</span>
+          <span class="签字">{{ 应用.名 }}</span>
+        </button>
+        {% endfor %}
+        <button class="签 店签{% if not 首卡键 %} 当前{% endif %}" type="button" role="tab"
+                id="签-商店" data-纸="商店" aria-controls="纸-商店"
+                aria-selected="{% if not 首卡键 %}true{% else %}false{% endif %}"
+                style="--色:#cf4f39">
+          <span class="签点">店</span>
+          <span class="签字">空间商店</span>
+        </button>
+      </div>
+
+      {% comment %}
+      纸铺多大，三档：袋里（平时）/ 铺满（袋子收走，纸铺满右边）/ 整本（侧栏也收走 + 浏览器全屏）。
+      Esc 退一档。
+      {% endcomment %}
+      <div class="铺开" id="铺开" role="group" aria-label="纸铺多大">
+        <button class="铺档 当前" type="button" data-档="0" aria-pressed="true" title="插在袋里">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h12v7H2z M2 6l6 4 6-4"/></svg>袋里
+        </button>
+        <button class="铺档" type="button" data-档="1" aria-pressed="false" title="收起袋子，纸铺满右边（Esc 退回）">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 9v4h4 M13 7V3H9 M3 13l4-4 M13 3L9 7"/></svg>铺满
+        </button>
+        <button class="铺档" type="button" data-档="2" aria-pressed="false" title="侧栏也收起来，整张纸全屏（Esc 退回）">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4 M10 2h4v4 M14 10v4h-4 M6 14H2v-4"/></svg>整本
+        </button>
+      </div>
+
+      {% for 应用 in 袋里应用 %}
+      <section class="纸{% if 应用.键 == 首卡键 %} 当前{% endif %}" role="tabpanel"
+               id="纸-{{ 应用.键 }}" data-纸="{{ 应用.键 }}"
+               aria-labelledby="签-{{ 应用.键 }}" style="--色:{{ 应用.色 }}">
+        <div class="纸面">
+          {% if 应用.地址 %}
+          <iframe class="纸框" data-地址="{{ 应用.地址 }}" title="{{ 应用.名 }}"></iframe>
+          {% else %}
+          <div class="纸空">
+            <span class="纸空图">{{ 应用.符号 }}</span>
+            <p class="纸空字">{{ 应用.名 }}</p>
+            <p class="纸空说">这张还是白纸，过些天再来看。</p>
+          </div>
+          {% endif %}
+        </div>
+      </section>
+      {% endfor %}
+
+      {% comment %} 商店：一张常驻的说明纸，不是应用 {% endcomment %}
+      <section class="纸 店纸{% if not 首卡键 %} 当前{% endif %}" role="tabpanel"
+               id="纸-商店" data-纸="商店" aria-labelledby="签-商店" style="--色:#cf4f39">
+        <div class="纸面">
+          <div class="商">
+            <div class="商头">
+              <h2 class="商题">空间商店</h2>
+              <p class="商说">挑几样装进袋子里，装好的会多出一枚索引签，点它就能抽出来。</p>
+            </div>
+            <div class="货架">
+              {% for 应用 in 货架应用 %}
+              <article class="货" data-应用="{{ 应用.键 }}">
+                <span class="货图" style="--色:{{ 应用.色 }}">{{ 应用.符号 }}</span>
+                <div class="货文">
+                  <h3 class="货名">{{ 应用.名 }}</h3>
+                  <p class="货说">{{ 应用.说明 }}</p>
+                </div>
+                <button class="货钮" type="button" data-装="{{ 应用.键 }}">装进袋子</button>
+              </article>
+              {% empty %}
+              <p class="商说">货架上暂时空着。</p>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    {% comment %} 全部收进袋里以后，袋子上方显示的一句话 {% endcomment %}
+    <div class="收好了" id="收好了" hidden>
+      <p class="收好字">都收进袋里了</p>
+      <p class="收好说">点上面任意一枚签，抽一张出来</p>
+    </div>
+
+    {% comment %} 袋子正面：压在纸的下半截上 {% endcomment %}
+    <div class="袋面" id="袋面">
+      <div class="袋皮" aria-hidden="true"></div>
+
+      <div class="档签">
+        <p class="档题">档&nbsp;案&nbsp;袋</p>
+        <dl class="档表">
+          <div><dt>名称</dt><dd>网站空间</dd></div>
+          <div><dt>份数</dt><dd><span id="袋份数">{{ 袋里应用|length }}</span> 张</dd></div>
+          <div><dt>此刻</dt><dd id="空间钟">--:--</dd></div>
+        </dl>
+      </div>
+
+      <div class="袋中">
+        <p class="袋正" id="袋正">正抽着：—</p>
+        <p class="空间注" id="空间注">点上面的签换一张 · 在袋子上滚滚轮也行</p>
+      </div>
+
+      <div class="袋右">
+        <button class="印章" type="button" id="标换纸" title="换一种纸的底色">
+          <span>换纸</span>
+        </button>
+        <button class="绕线扣" type="button" id="绕线扣" aria-pressed="false"
+                title="把纸都收进袋里 / 再抽出来">
+          <svg viewBox="0 0 96 64" aria-hidden="true">
+            <path class="线" d="M24 20 C 40 6, 58 6, 72 22 C 84 36, 70 52, 56 44 C 44 37, 34 50, 22 42 C 10 34, 14 24, 24 20 Z" />
+            <path class="线 线尾" d="M22 42 C 18 52, 22 60, 30 62" />
+            <circle class="扣" cx="24" cy="22" r="9" />
+            <circle class="扣心" cx="24" cy="22" r="2.6" />
+            <circle class="扣" cx="70" cy="40" r="9" />
+            <circle class="扣心" cx="70" cy="40" r="2.6" />
+          </svg>
+          <span class="扣字" id="扣字">收起</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{{ 应用们|json_script:"空间应用数据" }}
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% static '脚本/空间.js' %}?v=43"></script>
+{% endblock %}
