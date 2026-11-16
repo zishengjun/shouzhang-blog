@@ -229,6 +229,55 @@
     return 框;
   }
 
+  // 把一张纸塞回袋子：真的停掉里面的东西。
+  // 为什么不是「只隐藏」：应用跑在 iframe 里，隐藏了照样在跑 ——
+  // 贪吃蛇的 requestAnimationFrame 循环、几猫3A 的 WebGL 渲染、播放器，
+  // 都会一直吃 CPU 和显卡。必须把 src 摘掉，让里面的文档被销毁。
+  // 下次再抽出来，装地址() 会重新设上 src（等于重新打开，这是对的）。
+  function 塞回纸(键, 安静) {
+    var 纸 = 找纸(键);
+    if (!纸) return;
+
+    var 是不是当前 = 纸.classList.contains("当前");
+
+    function 收掉() {
+      纸.classList.remove("当前", "抽出", "塞回", "塞走");
+
+      var 框 = 纸.querySelector("iframe");
+      if (框) {
+        // 先把 src 清掉再彻底卸掉文档。
+        // 只设 about:blank 再 removeAttribute("src") 的话，某些浏览器会把
+        // 上一页留在历史里、音频继续响；直接 remove + 重设最干净。
+        框.removeAttribute("src");
+        try { 框.src = "about:blank"; } catch (错) { /* 忽略 */ }
+        框.removeAttribute("src");
+      }
+
+      // 它原来正是「当前」那张：现在没人在看了，把状态收拾干净。
+      // 注意别顺手显示「都收进袋里了」——那只在「整叠纸都收走」时才该出现；
+      // 这里只收掉了这一张，袋里还有别的纸，显示那句会让人以为全没了。
+      if (是不是当前) {
+        标签状态("");
+        填袋正("");
+        if (收好了) 收好了.hidden = true;
+      }
+    }
+
+    if (是不是当前 && !少动) {
+      纸.classList.add("塞走");
+      setTimeout(收掉, 330);
+    } else {
+      收掉();
+    }
+
+    if (!安静) 说("「" + 名(键) + "」塞回袋里了");
+  }
+
+  function 名(键) {
+    var 签 = document.getElementById("签-" + 键);
+    return 签 ? 签.querySelector(".签字").textContent : 键;
+  }
+
   function 标签状态(键) {
     签们().forEach(function (签) {
       var 是 = 签.dataset.纸 === 键;
@@ -358,6 +407,14 @@
     if (!签) return;
     // detail > 0 是鼠标点的；键盘回车/空格触发的 click detail 是 0，焦点留在签上
     抽(签.dataset.纸, { 交焦点: 事.detail > 0 });
+  });
+
+  // ---------------- 点「抽走」把纸塞回袋子（真的停掉应用）
+  纸叠.addEventListener("click", function (事) {
+    var 钮 = 事.target.closest("[data-塞回]");
+    if (!钮) return;
+    事.stopPropagation();
+    塞回纸(钮.dataset.塞回);
   });
 
   // 签上的方向键：标准 tablist 行为

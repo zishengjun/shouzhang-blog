@@ -230,6 +230,107 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
   to   { transform: translateY(calc(-1 * var(--抬))); }
 }
 
+/* ---------------------------------------------------------- 抽走（塞回袋子）
+   纸右上角折起来的一小角，点它把这张纸塞回袋子（真的停掉 iframe 里的应用）。
+   为什么做成「折角」而不是一个 ×：
+     × 是很「界面」的东西，贴在手帐纸上是外来户；
+     折角是纸本来就有的动作 —— 折起来、塞回去，正好对上「把纸收进袋里」。
+   折角压在纸自己的右上角里（不外溢），旁边不挡应用顶栏。 */
+.纸塞回 {
+  position: absolute;
+  z-index: 4;
+  /* 现在它挂在 .纸面 里面（模板里挪进去了），所以 bottom: 0 就是「可见区域的底边」——
+     正好贴着档案袋上沿露出来的那条线，不会被袋子盖住。 */
+  bottom: 0;
+  right: 0;
+  display: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--帐墨淡);
+  font: inherit;
+  cursor: pointer;
+  transition: color .2s;
+  /* 折角本身画在 ::before 里，这里只留点击区 */
+}
+
+.纸.当前 .纸塞回 { display: block; }
+
+/* 折起来的那个角：一块三角纸背，带折痕线和阴影。
+   在右下角，所以三角形开在【右下】（用 45deg 切开），折痕从右上连到左下。 */
+.纸塞回::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(45deg, transparent 0 calc(50% - 1px), rgba(70, 50, 20, .42) 50%,
+                    transparent calc(50% + 1px)),
+    linear-gradient(45deg, transparent 0 50%, var(--帐纸深) 50%);
+  border-radius: 0 0 3px 0;
+  filter: drop-shadow(-2px -2px 2px rgba(70, 50, 20, .24));
+  transition: transform .28s var(--帐缓), filter .28s;
+  transform-origin: 100% 100%;
+}
+
+/* 不放箭头、不放 ×：小到 34px 的时候任何符号都会糊成一团。
+   折角本身就是「这张纸可以折起来收走」的意思，靠悬停变色说清「这里能点」。 */
+.纸塞回::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 7px 7px 0;
+  border-color: transparent var(--帐红) transparent transparent;
+  opacity: 0;
+  transition: opacity .2s;
+}
+
+.纸塞回:hover::before,
+.纸塞回:focus-visible::before {
+  transform: scale(1.28);
+  filter: drop-shadow(-3px 3px 4px rgba(70, 50, 20, .3));
+}
+
+.纸塞回:hover::after,
+.纸塞回:focus-visible::after { opacity: .9; }
+
+.纸塞回:focus-visible { outline: 2px solid var(--帐红); outline-offset: 1px; }
+
+/* 悬停时冒一句「塞回袋里」—— 折角本身不明显，得告诉人能点 */
+.纸塞回 span {
+  position: absolute;
+  top: 38px;
+  right: 0;
+  z-index: 5;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: rgba(47, 42, 37, .84);
+  color: #fdf6e6;
+  font-family: var(--帐楷);
+  font-size: 11.5px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity .2s, transform .25s var(--帐缓);
+}
+
+.纸塞回:hover span,
+.纸塞回:focus-visible span { opacity: 1; transform: none; }
+
+/* 塞回时纸往下沉一下就走：和换页时的「塞回」一个手感 */
+.纸.塞走 { animation: 塞走 .34s cubic-bezier(.55, 0, .8, .4) forwards; }
+
+@keyframes 塞走 {
+  from { opacity: 1; transform: translateY(calc(-1 * var(--抬))); }
+  to   { opacity: 0; transform: translateY(38%); }
+}
+
 /* 纸面：真正放内容的地方，底下让出被袋子盖住的那一截 */
 .纸面 {
   position: absolute;
@@ -843,36 +944,67 @@ html.整本 .书角 { display: none; }
   .签.店签 { right: 8px; }
   .签点 { width: 17px; height: 17px; font-size: 10px; }
 
-  /* 三档按钮只留图标（字号 0 把文字藏掉，title 还在） */
-  .铺开 { top: calc(var(--签高) - 30px - var(--抬)); right: calc(8px + var(--签宽) + 8px); }
+  /* 三档按钮：手机上挪到「袋里」那枚签的右边，别去挤最右的「空间商店」签
+     （原来靠 right 定位，窄屏上正好压在商店签上，两个叠在一起）。 */
+  .铺开 {
+    top: calc(var(--签高) - 30px - var(--抬));
+    right: auto;
+    left: calc(8px + var(--签宽) + 6px);
+  }
   .铺档 { font-size: 0; gap: 0; padding: 5px 7px; }
   .铺档 svg { width: 14px; height: 14px; }
 
   .袋面 {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: 20px 14px 10px;
+    /* 手机上三栏太挤（档案签 + 正抽着 + 两个按钮），改成
+       「上面一行：档案签 · 绕线扣」
+       「下面一行：正抽着（整行）」
+       这样「正抽着：几猫3A大作」有整行可以舒展，不会被省略号截掉。 */
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "签 扣"
+      "中 中";
+    gap: 6px 10px;
+    align-items: center;
+    padding: 18px 14px 10px;
   }
+
+  .档签 { grid-area: 签; width: auto; padding: 5px 9px; }
+  .袋中 { grid-area: 中; align-self: center; padding: 0; }
+  .袋右 { grid-area: 扣; justify-self: end; }
 
   .袋皮 {
     -webkit-mask: radial-gradient(circle at 50% 0, transparent 0 28px, #000 29px);
     mask: radial-gradient(circle at 50% 0, transparent 0 28px, #000 29px);
   }
 
-  .档签 { width: auto; padding: 5px 8px; }
   .档题 { margin: 0; padding: 0; border: 0; font-size: 13px; letter-spacing: .2em; }
   .档表 { display: none; }
 
-  .袋正 { font-size: 13.5px; }
+  .袋正 {
+    font-size: 13.5px;
+    /* 手机上允许换行：宁可两行，也别把名字截成「正抽着：贪…」 */
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.35;
+    margin: 0;
+  }
   .空间注 { display: none; }
 
   .袋右 { gap: 8px; }
-  .印章 { width: 42px; height: 42px; font-size: 11px; }
-  .绕线扣 svg { width: 60px; height: 40px; }
-  .扣字 { font-size: 10.5px; }
+  .印章 { width: 38px; height: 38px; font-size: 10.5px; }
+  .绕线扣 svg { width: 52px; height: 36px; }
+  .扣字 { font-size: 10px; }
 
   .商 { padding: 16px 14px 6px; }
   .货架 { grid-template-columns: minmax(0, 1fr); }
+
+  /* 折角也别伸出纸外（手机上纸很窄，伸出去就贴到屏幕边、还会压到别的签） */
+  .纸塞回 { width: 30px; height: 30px; }
+  /* 手机上不打折痕阴影，30px 太小，阴影反而糊 */
+  .纸塞回::before { filter: drop-shadow(-1px -1px 1px rgba(70, 50, 20, .22)); }
+  /* 手机没有悬停，那句提示靠不住，藏起来只留 title */
+  .纸塞回 span { display: none; }
 }
 
 /* ---------------------------------------------------------- 很矮（手机横过来）：袋子只留一窄条 */
