@@ -7,7 +7,7 @@
 
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=66">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/空间.css' %}?v=69">
 {% endblock %}
 
 {% block 主区 %}
@@ -117,38 +117,41 @@
               {% endcomment %}
               <figure class="商图" aria-labelledby="商图说">
                 {% comment %}
-                画布 260×130。上方故意留出 40px 空白：签会被"拎起来"往上飘，
-                不留空间的话它会飘出画布被裁掉（第一版就裁掉了）。
-                袋身放在下半部分，像袋口在纸面下方。
+                画布 260×116。布局按「签从纸里被拎起来」来排：
+                  签（y 12~40）在上
+                  纸（y 40~78）在中间
+                  袋身（y 78~112）在下
+                这样签天生就浮在纸的上沿外，一眼看得出「它被拎出来了」，
+                也正是用户说的「应该在红框那里、偏上一点」那个位置。
                 {% endcomment %}
-                <svg viewBox="0 0 260 130" role="img" aria-label="演示：签往上拖，松手就撕掉">
-                  <!-- 袋身（下半部分） -->
-                  <path class="图袋" d="M14 86 H246 V124 a3 3 0 0 1-3 3 H17 a3 3 0 0 1-3-3 Z" />
+                <svg viewBox="0 0 260 116" role="img" aria-label="演示：签往上拖，松手就撕掉">
+                  <!-- 袋身 -->
+                  <path class="图袋" d="M14 78 H246 V110 a3 3 0 0 1-3 3 H17 a3 3 0 0 1-3-3 Z" />
                   <!-- 袋口那道折 -->
-                  <path class="图袋口" d="M14 86 H246" />
+                  <path class="图袋口" d="M14 78 H246" />
 
                   <!-- 纸（在袋里那张） -->
-                  <rect class="图纸" x="34" y="58" width="192" height="40" rx="2" />
+                  <rect class="图纸" x="34" y="44" width="192" height="38" rx="2" />
 
-                  <!-- 签：会被提起来的那一枚 -->
+                  <!-- 签：被拎在纸的上方，露出大半截 -->
                   <g class="图签组">
-                    <path class="图签" d="M48 58 h58 a4 4 0 0 1 4 4 v20 h-66 V62 a4 4 0 0 1 4-4 Z" />
-                    <circle class="图签点" cx="61" cy="70" r="5.5" />
-                    <rect class="图签字" x="72" y="67" width="30" height="5.5" rx="2.7" />
+                    <path class="图签" d="M48 22 h58 a4 4 0 0 1 4 4 v22 h-66 V26 a4 4 0 0 1 4-4 Z" />
+                    <circle class="图签点" cx="61" cy="35" r="5.5" />
+                    <rect class="图签字" x="72" y="32" width="30" height="5.5" rx="2.7" />
                     <!-- 撕口锯齿：只在"撕"那一拍出现 -->
-                    <path class="图撕口" d="M44 82 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4"
+                    <path class="图撕口" d="M44 48 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4"
                           fill="none" />
                   </g>
 
-                  <!-- 手指：一个圆圈，从上往下按到签上再往上拖 -->
+                  <!-- 手指：从上往下按到签上，再往上拖 -->
                   <g class="图手指组">
-                    <circle class="图手指" cx="70" cy="70" r="10" />
-                    <circle class="图手指心" cx="70" cy="70" r="4" />
+                    <circle class="图手指" cx="70" cy="35" r="10" />
+                    <circle class="图手指心" cx="70" cy="35" r="4" />
                   </g>
 
-                  <!-- 往上拖的箭头 -->
+                  <!-- 往上拖的箭头：从签的右上角往上指 -->
                   <g class="图箭头组">
-                    <path class="图箭头" d="M110 74 V38 M110 38 l-7 8 M110 38 l7 8" fill="none" />
+                    <path class="图箭头" d="M118 40 V12 M118 12 l-7 8 M118 12 l7 8" fill="none" />
                   </g>
                 </svg>
                 <figcaption class="商图说" id="商图说">
