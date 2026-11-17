@@ -629,6 +629,102 @@ button.帐目录行 {
 /* ---- 全屏 ---- */
 .院钮.全屏 { font-size: 12px; }
 
+/* ============================================================
+   画质：按钮 + 一列可选档位
+   原来是浮在画面右上角的一枚小标（.院清晰），用户要求挪到控制条里来：
+   「图片的这个 1080p 直连放我框这里吧，默认 1080p，可不可以提供其他
+     分辨率选项」。所以它现在是一枚可点的 .院钮，点开一列档位。
+   ============================================================ */
+.院质盒 { position: relative; flex: 0 0 auto; }
+.院质盒[hidden] { display: none; }
+
+.院钮.质 {
+  width: auto;
+  min-width: 62px;
+  padding: 0 8px;
+  border-radius: 13px;
+  font-family: var(--帐衬线);
+  font-size: 11.5px;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 直连状态：绿一点点，跟旁边那些纸色按钮区分开，
+   让人知道「这档没走服务器」 */
+.院钮.质.直连 {
+  color: #2f6b4f;
+  border-color: rgba(45, 110, 75, .45);
+  background: rgba(90, 168, 127, .13);
+}
+
+.院钮.质.直连:hover {
+  background: rgba(90, 168, 127, .22);
+  border-color: rgba(45, 110, 75, .6);
+}
+
+.院质卡 {
+  position: absolute;
+  right: -6px;
+  bottom: calc(100% + 10px);
+  z-index: 6;
+  display: grid;
+  gap: 4px;
+  width: 104px;
+  padding: 9px 10px 10px;
+  background: #fffdf7;
+  border: 1px solid rgba(110, 85, 55, .32);
+  border-radius: 2px;
+  box-shadow: 0 2px 4px rgba(70, 50, 20, .14), 0 14px 26px -14px rgba(70, 50, 20, .6);
+  transform-origin: 50% 100%;
+  animation: 院速出 .22s var(--帐缓);
+}
+
+.院质卡[hidden] { display: none; }
+
+.院质卡 b {
+  font-family: var(--帐楷);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .14em;
+  color: var(--帐墨淡);
+}
+
+.院质们 {
+  display: grid;
+  gap: 3px;
+}
+
+.院质们 button {
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: none;
+  font-family: var(--帐衬线);
+  font-size: 12.5px;
+  color: var(--帐墨浅);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.院质们 button:hover {
+  background: rgba(207, 79, 57, .08);
+  color: var(--帐红);
+}
+
+/* 当前这一档：红字 + 一圈框，像手帐里圈出来的 */
+.院质们 button.当前 {
+  color: var(--帐红);
+  font-weight: 700;
+  border-color: rgba(207, 79, 57, .45);
+  background: rgba(207, 79, 57, .07);
+}
+
+/* 手机：画质钮窄一点，别把控制条挤到换行 */
+@media (max-width: 760px) {
+  .院钮.质 { min-width: 52px; padding: 0 6px; font-size: 10.5px; }
+}
+
 /* 全屏时纸条贴在屏幕下沿 */
 .院画面:fullscreen .院控 { left: 0; right: 0; bottom: 0; border-radius: 0; }
 

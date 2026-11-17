@@ -121,7 +121,8 @@
        全屏
      键盘：空格放停，← → 前后 5 秒，↑ ↓ 音量
      鼠标停 2.5 秒淡出，动一下回来。 */
-  function 装控制条(视频, 容器) {
+  function 装控制条(视频, 容器, 选项) {
+    选项 = 选项 || {};
     /* 全局开关：所有挂在 document 上的监听都收在这一个对象后面，只挂一份。
        初始化必须放在函数最前面 —— 后面好几处都要用（收速卡、键盘、拖动）。
        这是踩过的坑：装控制条 每开映一次就跑一遍，直接挂 keydown 的话
@@ -168,6 +169,16 @@
       '      </span>' +
       '    </span>' +
       '  </span>' +
+      /* 画质：原来浮在画面右上角，用户要求挪到这条控制条里。
+         显示「1080P · 直连」，点一下弹出一列可选档位。
+         没装扩展的人根本不会看到这条（他们走的是官方 iframe），所以这里隐藏着等。 */
+      '  <span class="院质盒" hidden>' +
+      '    <button class="院钮 质" type="button" aria-label="画质" title="换画质">1080P · 直连</button>' +
+      '    <span class="院质卡" hidden>' +
+      '      <b>放映画质</b>' +
+      '      <span class="院质们"></span>' +
+      '    </span>' +
+      '  </span>' +
       '  <button class="院钮 全屏" type="button" aria-label="全屏" title="全屏">⛶</button>' +
       '</div>';
     容器.appendChild(条);
@@ -189,6 +200,15 @@
     var 速卡 = 条.querySelector(".院速卡");
     var 速们 = Array.prototype.slice.call(条.querySelectorAll("[data-速]"));
     var 全钮 = 条.querySelector(".全屏");
+    var 质盒 = 条.querySelector(".院质盒");
+    var 质钮 = 条.querySelector(".质");
+    var 质卡 = 条.querySelector(".院质卡");
+    var 质们 = 条.querySelector(".院质们");
+
+    /* 把画质钮交给外面（播高清 要拿它显示当前有几 P、点它换档）。
+       这里只负责画和点，具体换档动作由 选项.换画质 传进来 ——
+       因为换档要重新取流、重建 MSE，那是 播高清 那边的事。 */
+    if (选项.画质钩子) 选项.画质钩子(质盒, 质钮, 质卡, 质们);
 
     function 秒转字(秒) {
       if (!isFinite(秒) || 秒 < 0) 秒 = 0;
@@ -443,9 +463,33 @@
   var 场号 = 0;
   var 旧场收尾 = null;
 
+  /* 「这个浏览器装了梦夏手账扩展吗？」
+     判据就一个：扩展的 打招呼.js 会在 document_start 给 <html> 打
+     data-梦夏手账="1"。读属性不花钱，也不发请求。
+     读不到（被 iframe 隔离 / 老版扩展 / 真没装）→ 一律按「没装」处理，
+     走 B 站官方播放器，**不占本站带宽**。 */
+  function 有扩展() {
+    try {
+      return document.documentElement.getAttribute("data-梦夏手账") === "1";
+    } catch (错) {
+      return false;
+    }
+  }
+
   function 播高清(片, 容器) {
     // 先把上一场彻底停掉，再开始新的
     if (旧场收尾) { try { 旧场收尾(); } catch (错) { /* 已经停了 */ } 旧场收尾 = null; }
+
+    /* ===== 先看有没有装扩展 =====
+       用户明确要求：**没装插件的一律走 B 站官方播放器，不许来占本站带宽。**
+       所以这里先判定，判不出来（或没装）就直接挂官方 iframe，
+       连取流接口都不调 —— 服务器一个字节都不发。
+       判定完全靠扩展打在 <html> 上的标记，不花额外请求。 */
+    if (!有扩展()) {
+      挂官方播放器(片, 容器);
+      院.dataset.状态 = "映";
+      return;
+    }
 
     var 本场 = ++场号;
     var 作废 = false;
@@ -473,7 +517,73 @@
     播放器.setAttribute("playsinline", "");
     if (片.封面) 播放器.poster = 片.封面;
     容器.appendChild(播放器);
-    装控制条(播放器, 容器);
+
+    /* 这一场的画质状态。放在装控制条 之前，因为装的时候要把钩子递进去。
+       换画质就是「用新档位重新取一次流、重建 MSE」，
+       旧的播放进度顺手接上，看起来像原地切了一下。 */
+    var 画质钮 = null;
+    var 画质盒 = null;
+
+    装控制条(播放器, 容器, {
+      画质钩子: function (盒, 钮, 卡, 们) {
+        画质钮 = 钮;
+        画质盒 = 盒;      // 外面要拿它取消 hidden（见 如果画质标存在就更新它）
+
+        function 画卡() {
+          var 档们 = 钮.可选档 || [];
+          if (!档们.length) { 卡.hidden = true; return; }
+          们.innerHTML = "";
+          档们.forEach(function (高) {
+            var 项 = document.createElement("button");
+            项.type = "button";
+            项.setAttribute("data-高", 高);
+            项.textContent = 高 + "P";
+            if (高 === (钮.当前 || 0)) 项.classList.add("当前");
+            们.appendChild(项);
+          });
+          卡.hidden = false;
+        }
+
+        钮.addEventListener("click", function (事) {
+          事.stopPropagation();
+          if (卡.hidden) { 画卡(); } else { 卡.hidden = true; }
+        });
+
+        /* 点某一档：记住选择，然后重新开这一场。
+           为什么要重开而不是「切一下视频源」：
+           MSE 里的 SourceBuffer 绑死了一条轨，换轨只能换掉整个 <video>，
+           这是 MSE 的规矩，不是偷懒。 */
+        们.addEventListener("click", function (事) {
+          var 项 = 事.target.closest("[data-高]");
+          if (!项) return;
+          事.stopPropagation();
+          var 高 = parseInt(项.getAttribute("data-高"), 10) || 0;
+          卡.hidden = true;
+          if (高 === (钮.当前 || 0)) return;
+
+          片.要的画质 = 高;        // 记住，下一次开映也用它
+          var 进度 = 视频.currentTime || 0;
+          var 在放 = !视频.paused;
+          开映();                  // 重新来一遍（会重新取流、重建 MSE）
+          // 接上原来的进度，别让人从头看
+          if (进度 > 0) {
+            var 等到 = function () {
+              if (视频.readyState >= 1) {
+                视频.removeEventListener("loadedmetadata", 等到);
+                try { 视频.currentTime = 进度; } catch (错) { /* 太靠前，忽略 */ }
+                if (在放) { var p = 视频.play(); if (p && p.catch) p.catch(function () {}); }
+              }
+            };
+            视频.addEventListener("loadedmetadata", 等到);
+          }
+        });
+
+        // 点别处把卡收起来
+        document.addEventListener("click", function () {
+          if (!卡.hidden) 卡.hidden = true;
+        });
+      }
+    });
 
     /* 这一场的收尾：把「下一场」要用到的资源收干净。 */
     旧场收尾 = function () {
@@ -492,12 +602,10 @@
       } catch (错) { /* 已经没了 */ }
     };
 
-    // 画质小标，让人一眼看到现在是多少 P
-    var 标 = document.createElement("span");
-    标.className = "院清晰";
-    标.textContent = "加载中…";
-    容器.appendChild(标);
-
+    /* 失败时怎么办：不再走本站代理。
+       用户要求「没装插件的一律走 B 站，不要来占我的带宽」，
+       代理那条路已经整个去掉了（开映时筛过，没扩展连取流都不调）。
+       这里直连不成，就退回 B 站官方 iframe —— 流量全归 B 站。 */
     var 失败 = function (为什么) {
       if (!还活着()) return;              // 已经换到下一场了，别去动新画面
       // 双保险：这一场的 video 已经被移出文档或换掉了，
@@ -505,79 +613,47 @@
       if (播放器 !== 容器.querySelector("video")) return;
       if (!document.body.contains(播放器)) return;
       if (window.console) console.warn("高清取流失败：", 为什么);
-      // 回落官方 iframe（480P，但能看）
       容器.innerHTML = "";
       挂官方播放器(片, 容器);
     };
 
-    var 取控 = new AbortController();
-    记请求(取控);
-    fetch(取流前缀 + encodeURIComponent(片.B站号) + "/",
-          { credentials: "same-origin", signal: 取控.signal })
-      .then(function (回) {
-        if (!回.ok) throw new Error("取流接口 " + 回.status);
-        return 回.json();
-      })
+    function 取流(想要清) {
+      var 取控 = new AbortController();
+      记请求(取控);
+      var 址 = 取流前缀 + encodeURIComponent(片.B站号) + "/" +
+               (想要清 ? "?清=" + encodeURIComponent(想要清) : "");
+      return fetch(址, { credentials: "same-origin", signal: 取控.signal })
+        .then(function (回) {
+          if (!回.ok) throw new Error("取流接口 " + 回.status);
+          return 回.json();
+        });
+    }
+
+    取流(片.要的画质)
       .then(function (包) {
         if (!还活着()) return;              // 已经换场，这条结果不要了
         if (!包.画面) throw new Error(包.错 || "没有画面轨道");
-        标.textContent = 包.清晰 || "高清";
 
-        /* ★ 先试「直连」：装了「梦夏手账」扩展的浏览器能自己拉流，
-             数据完全走用户自己的网络 —— 本站服务器一个字节都不中转。
-             怎么判断能不能直连：扩展会在 <html> 上打标记（见 试探直连），
-             没有标记就拿第一条分片做一次小探测（只要 1 字节），
-             成了就全程直连；403/报错就退回代理，不影响任何人。
-             探测很便宜（几 KB），但换来的是「装了扩展的人零中转」。 */
-        return 试探直连(包).then(function (能直连) {
-          if (!还活着()) return;
-          标.textContent = (包.清晰 || "高清") + (能直连 ? " · 直连" : "");
-          标.title = 能直连
-            ? "用的是你自己的网络直连 B 站，本站服务器不中转"
-            : "经本站服务器中转（在「网站空间」装「梦夏手账」扩展可走直连）";
-          标.classList.toggle("直连", !!能直连);
-          return 拼MSE(播放器, 包, 能直连);
-        });
+        /* 走到这里说明装了扩展（函数开头就筛过了），直接拉 B 站原址。
+           数据完全走用户自己的网络 —— 本站服务器一个字节都不中转。 */
+        如果画质标存在就更新它(包);
+        return 拼MSE(播放器, 包, true);
       })
       .catch(function (错) {
         if (错 && 错.name === "AbortError") return;   // 主动取消，不算失败
         失败(错 && 错.message);
       });
 
-    /* 试一下这台的浏览器能不能直接拿 B 站的流。
-       ===== 两条判据，先看便宜的那条 =====
-       1. 装了「梦夏手账」扩展的浏览器，<html> 上会有 data-梦夏手账="1"
-          （扩展的 打招呼.js 在 document_start 就打上了）。
-          有标记 → 直接认定能直连，**不用探测**，省掉一次往返。
-       2. 没标记 → 还是探一下：可能有人装的是老版扩展（不带标记，
-          但规则一样生效）。探成了照样直连，探不成才走代理。
-
-       探测判据：拿画面第一条分片取 1 个字节。
-       能 → true（装了扩展）；被 403 / 抛错 → false（走本站代理）。 */
-    function 试探直连(包) {
-      var 直 = 包.画面直连;
-      var 片 = (包.画面片 || [])[0];
-      if (!直 || !片) return Promise.resolve(false);
-
-      // 扩展已经明确说「我在这儿」，不用再花 1.5 秒探
-      try {
-        if (document.documentElement.getAttribute("data-梦夏手账") === "1") {
-          return Promise.resolve(true);
-        }
-      } catch (错) { /* 读不到就当没装，走下面的探测 */ }
-
-      var 控 = new AbortController();
-      记请求(控);
-      // 探测也别拖太久：1.5 秒还不回来就当不行
-      var 超 = 记定时(setTimeout(function () { try { 控.abort(); } catch (错) {} }, 1500));
-      return fetch(直 + (直.indexOf("?") >= 0 ? "&" : "?") +
-                   "起=" + 片.起 + "&止=" + 片.起,
-                   { signal: 控.signal })
-        .then(function (回) {
-          clearTimeout(超);
-          return 回.ok || 回.status === 206;
-        })
-        .catch(function () { clearTimeout(超); return false; });
+    function 如果画质标存在就更新它(包) {
+      if (!画质钮) return;
+      画质钮.textContent = (包.清晰 || "高清") + " · 直连";
+      画质钮.title = "点一下可以换画质（现在用的是你自己的网络直连 B 站）";
+      画质钮.classList.add("直连");
+      画质钮.可选档 = 包.档们 || [];
+      画质钮.当前 = 包.高 || 0;
+      // 盒子本身是 hidden 的（模板里先藏着，等真拿到流再露出来）——
+      // 只改按钮不改盒子的话，按钮永远是隐形的，用户看不到画质。
+      if (画质盒) 画质盒.hidden = false;
     }
 
     /* 用 MSE 把画面轨和声音轨拼进同一个 <video>。
@@ -812,7 +888,10 @@
       if (片.封面) 播放器.poster = 片.封面;
       画面.appendChild(播放器);
     } else if (片.B站号) {
-      // B 站的片：先试 1080P（本站代理），取不到再回落官方 iframe
+      /* B 站的片：
+         · 装了「梦夏手账」扩展 → 播高清（直连 B 站，本站零流量）
+         · 没装 → 播高清 里第一步就会挂官方 iframe，不调取流接口
+         默认 1080P；片.要的画质 记着用户点过哪一档。 */
       播高清(片, 画面);
     } else {
       挂官方播放器(片, 画面);
