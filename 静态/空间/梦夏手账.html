@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>梦夏手账</title>
 <!-- 全站同一套鼠标。这是静态文件，没法用 {% static %}，按相对路径引（/zisheng 前缀下也对） -->
-<link rel="stylesheet" href="../样式/鼠标.css?v=6">
+<link rel="stylesheet" href="../样式/鼠标.css?v=7">
 <script>if (window.top !== window) document.documentElement.classList.add("在袋里");</script>
 <style>
   /* ============================================================
      梦夏手账 —— 网站空间里的一个应用（装浏览器扩展）
 
-     为什么要单独一张纸，而不是在空间页上放个下载按钮：
-       装扩展这件事有三个分支（已经装了 / 没装 / 用不上），
-       每个分支要说的话、点的按钮都不一样。塞在空间页里会把袋面撑乱。
+     这一版只讲两件事：
+       1. 它有什么用（一句话）
+       2. 怎么装（四张 SVG 分步图）
+     技术细节不放在这里 —— 想改扩展的人看 _说明.md。
 
-     为什么用「一张说明纸 + 撕角」这套：
-       跟前两页（emo 的信、空间的档案袋）一个路数 —— 实物 + 手上动作。
-       这里右边那张小票就是「要撕下来的那一角」，撕下来 = 下载到本地。
+     图为什么用 SVG：
+       矢量，多大屏幕都清楚；几 KB 一个，不用额外请求；
+       颜色能直接吃手帐的 CSS 变量，跟整站一个调子。
      ============================================================ */
   :root {
     --纸: #f6f0e3;
@@ -29,9 +30,8 @@
     --红: #cf4f39;
     --红浅: #e07a63;
     --薄荷: #96d6c0;
-    --樱粉: #f4acbc;
-    --柠檬: #f6da6e;
     --天蓝: #96c2f0;
+    --柠檬: #f6da6e;
     --线: rgba(110, 90, 60, .16);
     --楷: "KaiTi", "STKaiti", "楷体", "Kaiti SC", "AR PL UKai CN", serif;
   }
@@ -56,10 +56,14 @@
     display: flex;
     flex-direction: column;
     padding: 18px 20px 16px;
-    gap: 14px;
+    gap: 13px;
     overflow-y: auto;
-    /* 内容少的时候别让底部那条贴到屏幕最下面 —— 一屏空荡荡的更难看 */
-    justify-content: flex-start;
+    /* 窄屏别让内容撑出去：空间里的纸本来就只有几百像素宽 */
+    overflow-x: hidden;
+  }
+
+  @media (max-width: 560px) {
+    .整 { padding: 14px 12px 12px; gap: 10px; }
   }
 
   /* ---------------- 抬头 */
@@ -68,6 +72,7 @@
     align-items: baseline;
     gap: 10px;
     flex-wrap: wrap;
+    flex: none;
   }
 
   .题 {
@@ -97,27 +102,13 @@
     opacity: .82;
   }
 
-  /* ---------------- 正文：左边两段说明，右边那张要撕的小票 */
-  .正文 {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 210px;
-    gap: 20px;
-    align-items: start;
-    /* 不再用 flex:1 撑满 —— 撑满会把右边那枚小票拉成一根长条，
-       中间空一大片。让它按内容自然高，底部状态条紧跟其后。 */
-    min-height: 0;
-  }
-
-  @media (max-width: 620px) {
-    .正文 { grid-template-columns: 1fr; }
-    .票柱 { order: -1; }
-  }
-
+  /* ---------------- 一句话说清它干嘛 */
   .说法 {
-    margin: 0 0 12px;
-    font-size: 14.5px;
-    line-height: 2.05;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.95;
     color: var(--墨浅);
+    flex: none;
   }
 
   .说法 b {
@@ -127,269 +118,175 @@
     padding-bottom: 1px;
   }
 
-  /* 三步走：用①②③，比项目符号更像手帐上写的 */
-  .步 {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: 步;
+  /* ---------------- 小票：下载入口，横着摆，一眼看到 */
+  .票 {
     display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-
-  .步 li {
-    counter-increment: 步;
-    position: relative;
-    padding: 9px 13px 9px 40px;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 16px;
     background: var(--乳白);
     border: 1px solid var(--线);
     border-radius: 3px;
-    font-size: 14px;
-    line-height: 1.85;
-    color: var(--墨浅);
+    box-shadow: 0 8px 18px -13px rgba(70, 50, 20, .6);
+    text-decoration: none;
+    color: var(--墨);
+    flex: none;
+    /* 票根那圈齿孔（左边一道半圆缺口） */
+    --孔: 8px;
+    -webkit-mask-image:
+      radial-gradient(circle at 0 var(--孔), transparent 4px, #000 4.4px);
   }
 
-  .步 li::before {
-    content: counter(步);
-    position: absolute;
-    left: 12px;
-    top: 9px;
-    width: 19px;
-    height: 19px;
+  .票图 {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    border-radius: 11px;
+    box-shadow: 0 3px 8px -4px rgba(70, 50, 20, .5);
+  }
+
+  .票文 { flex: 1; min-width: 0; }
+
+  .票名 {
+    margin: 0 0 2px;
+    font-size: 17px;
+    letter-spacing: .08em;
+  }
+
+  .票说 {
+    margin: 0;
+    font-size: 12px;
+    color: var(--墨淡);
+    letter-spacing: .04em;
+  }
+
+  .票钮 {
+    flex: none;
+    padding: 10px 22px;
+    font-family: inherit;
+    font-size: 15px;
+    letter-spacing: .12em;
+    color: var(--乳白);
+    background: var(--红);
+    border-radius: 2px;
+    transition: background .16s;
+  }
+
+  .票:hover .票钮 { background: var(--红浅); }
+
+  .票钮[disabled] {
+    background: var(--墨淡);
+    cursor: default;
+  }
+
+  /* ---------------- 分步：一张卡一步，图在上、字在下 */
+  .步们 {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: none;
+  }
+
+  .步卡 {
+    padding: 12px 14px 13px;
+    background: var(--乳白);
+    border: 1px solid var(--线);
+    border-radius: 3px;
+  }
+
+  .步头 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 9px;
+  }
+
+  .步号 {
+    width: 20px;
+    height: 20px;
+    flex: none;
     display: grid;
     place-items: center;
     font-size: 12px;
     color: var(--乳白);
     background: var(--红);
     border-radius: 50%;
-    opacity: .88;
+    opacity: .9;
   }
 
-  .步 li b { color: var(--墨); font-weight: normal; }
-  .步 li code {
+  .步题 {
+    font-size: 14.5px;
+    letter-spacing: .03em;
+  }
+
+  .步题 code {
     font-family: Consolas, "Courier New", monospace;
     font-size: 12.5px;
     background: var(--纸深);
     padding: 1px 5px;
     border-radius: 2px;
-    color: var(--墨);
+    letter-spacing: 0;
   }
 
-  /* ---------------- 对比图：装与不装，数据走的路不一样 */
-  .对比 {
-    margin: 4px 0 16px;
-    padding: 10px 12px 6px;
-    background: var(--乳白);
-    border: 1px solid var(--线);
-    border-radius: 3px;
-  }
+  .步题 b { font-weight: normal; color: var(--红); }
 
-  .对比 svg {
+  /* SVG 画布 */
+  .画 {
     display: block;
     width: 100%;
     height: auto;
   }
 
-  .比标 {
-    font-family: var(--楷);
-    font-size: 13px;
-    fill: var(--墨淡);
-    letter-spacing: .1em;
-  }
-
-  .比站 {
+  /* ---------------- SVG 里那几个通用形状 ---------------- */
+  .框线 {
     fill: none;
-    stroke: rgba(110, 90, 60, .38);
+    stroke: rgba(110, 90, 60, .34);
     stroke-width: 1.4;
   }
 
-  /* 中转那个盒子：虚线 + 浅红，表示「这段路本来要它跑」 */
-  .比站转 {
-    stroke: rgba(207, 79, 57, .5);
-    stroke-dasharray: 4 3;
-    fill: rgba(207, 79, 57, .045);
+  .纸面 {
+    fill: #fffdf7;
+    stroke: rgba(110, 90, 60, .3);
+    stroke-width: 1.4;
   }
 
-  /* 装了以后被跳过的那只盒子：更淡，几乎看不见了 */
-  .比站空 {
-    stroke: rgba(110, 90, 60, .18);
-    stroke-dasharray: 3 4;
-  }
+  .纸洞 { fill: #f6f0e3; stroke: rgba(110, 90, 60, .3); stroke-width: 1.4; }
 
-  .比字 {
+  .红底 { fill: #cf4f39; }
+
+  .红框 { fill: none; stroke: #cf4f39; stroke-width: 1.7; }
+
+  .淡底 { fill: #ece3cf; }
+
+  .字 {
     font-family: var(--楷);
-    font-size: 13px;
-    fill: var(--墨浅);
-    text-anchor: middle;
-    letter-spacing: .06em;
+    font-size: 12px;
+    fill: #6c6257;
   }
 
-  .比字淡 { fill: var(--墨淡); opacity: .5; }
+  .字小 { font-size: 10.5px; fill: #a2977f; }
+  .白字 { fill: #fffdf7; }
+  .红字 { fill: #cf4f39; }
+  .墨字 { fill: #2f2a25; }
 
-  .比线 {
-    stroke: rgba(110, 90, 60, .45);
-    stroke-width: 1.5;
+  .箭头 {
     fill: none;
-  }
-
-  .比箭 {
-    stroke: rgba(110, 90, 60, .45);
-    stroke-width: 1.5;
-    fill: none;
+    stroke: rgba(110, 90, 60, .5);
+    stroke-width: 1.6;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
-  /* 直连那条线：红、粗一点，一眼看出「这条路不一样」 */
-  .比线直 {
-    stroke: var(--红);
-    stroke-width: 2;
-    fill: none;
-  }
+  .箭尖 { fill: rgba(110, 90, 60, .5); }
+  .红箭 { stroke: #cf4f39; }
+  .红箭尖 { fill: #cf4f39; }
 
-  .比箭直 {
-    stroke: var(--红);
-    stroke-width: 2;
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
+  .指 { fill: #2f2a25; }
 
-  .比注 {
-    font-family: var(--楷);
-    font-size: 12px;
-    fill: var(--红);
-    text-anchor: middle;
-    letter-spacing: .05em;
-    opacity: .85;
-  }
-
-  .比注灰 { fill: var(--墨淡); }
-
-  /* ---------------- 右边：那张小票 */
-  .票柱 {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .票 {
-    position: relative;
-    display: block;
-    text-decoration: none;
-    color: var(--墨);
-    background: var(--乳白);
-    border: 1px solid var(--线);
-    border-radius: 3px;
-    padding: 16px 14px 18px;
-    text-align: center;
-    box-shadow: 0 8px 18px -12px rgba(70, 50, 20, .55);
-    transition: transform .18s, box-shadow .18s;
-    /* 票根那圈齿孔 */
-    --孔: 7px;
-    -webkit-mask-image:
-      radial-gradient(circle at var(--孔) var(--孔), transparent 3.4px, #000 3.6px);
-  }
-
-  .票:hover {
-    transform: translateY(-2px) rotate(-.6deg);
-    box-shadow: 0 14px 26px -14px rgba(70, 50, 20, .6);
-  }
-
-  .票缺 {
-    /* 右上角撕掉一块：用 clip-path 切一个三角口，看着像被撕走的 */
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 0;
-    height: 0;
-    border-top: 0 solid transparent;
-  }
-
-  .票图 {
-    width: 56px;
-    height: 56px;
-    margin: 0 auto 10px;
-    display: block;
-    border-radius: 13px;
-    box-shadow: 0 3px 8px -4px rgba(70, 50, 20, .5);
-  }
-
-  .票名 {
-    margin: 0 0 3px;
-    font-size: 16px;
-    letter-spacing: .08em;
-  }
-
-  .票说 {
-    margin: 0 0 12px;
-    font-size: 11.5px;
-    color: var(--墨淡);
-    letter-spacing: .04em;
-  }
-
-  .票钮 {
-    display: block;
-    width: 100%;
-    padding: 9px 6px;
-    font-family: inherit;
-    font-size: 14px;
-    letter-spacing: .1em;
-    color: var(--乳白);
-    background: var(--红);
-    border: 0;
-    border-radius: 2px;
-    cursor: pointer;
-    transition: background .16s;
-  }
-
-  .票钮:hover { background: var(--红浅); }
-  .票钮:active { transform: translateY(1px); }
-
-  /* 虚线撕口：把票和下面那句提示分开，增强「可以撕」的感觉 */
-  .撕线 {
-    height: 0;
-    border-top: 1.5px dashed rgba(110, 90, 60, .3);
-    margin: 2px 4px;
-    position: relative;
-  }
-
-  .撕线::before,
-  .撕线::after {
-    content: "";
-    position: absolute;
-    top: -5px;
-    width: 9px;
-    height: 9px;
-    background: var(--纸);
-    border-radius: 50%;
-  }
-
-  .撕线::before { left: -9px; }
-  .撕线::after { right: -9px; }
-
-  html.在袋里 .撕线::before,
-  html.在袋里 .撕线::after { background: transparent; }
-
-  .备选 {
-    font-size: 12px;
-    line-height: 1.9;
-    color: var(--墨淡);
-    text-align: center;
-  }
-
-  .备选 a {
-    color: var(--墨浅);
-    text-decoration: none;
-    border-bottom: 1px solid rgba(110, 90, 60, .35);
-    cursor: pointer;
-  }
-
-  .备选 a:hover { color: var(--红); border-bottom-color: var(--红); }
-
-  /* ---------------- 底部：状态条 */
+  /* ---------------- 底部状态条 */
   .底 {
     display: flex;
     align-items: center;
@@ -399,9 +296,8 @@
     font-size: 12.5px;
     color: var(--墨淡);
     flex-wrap: wrap;
-    /* 贴到纸的最下面：纸有多高，这条就在哪儿。
-       中间留白不要紧 —— 这张纸本来就是「短内容 + 底下一行批注」的样子。 */
     margin-top: auto;
+    flex: none;
   }
 
   .灯 {
@@ -423,91 +319,41 @@
     border-bottom: 1px solid rgba(207, 79, 57, .4);
   }
 
-  /* 已经装了的人：按钮变灰、不能再点，说明改成「已经在工作」 */
-  .票钮[disabled] {
-    background: var(--墨淡);
-    cursor: default;
-  }
-
-  .票钮[disabled]:hover { background: var(--墨淡); }
-
-  /* ---------------- 落款 */
-  .落 {
-    margin: 0;
-    font-size: 11.5px;
-    color: var(--墨淡);
-    letter-spacing: .1em;
-    text-align: right;
-    opacity: .8;
-    line-height: 1.9;
-  }
-
-  .落 .注 {
-    display: block;
-    font-size: 11px;
-    opacity: .82;
-    letter-spacing: .04em;
-  }
-
-  /* ---------------- 折叠说明：默认收着，别一进来就一大片字 */
-  .说明 {
-    border: 1px solid var(--线);
-    border-radius: 3px;
-    background: rgba(255, 253, 247, .62);
-    font-size: 13px;
-  }
-
-  .说明 summary {
-    padding: 9px 13px;
-    cursor: pointer;
-    color: var(--墨浅);
-    letter-spacing: .04em;
-    list-style: none;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-  }
-
-  .说明 summary::-webkit-details-marker { display: none; }
-
-  /* 自己画一个小三角，跟着展开/收起转 */
-  .说明 summary::before {
-    content: "";
-    width: 0;
-    height: 0;
-    border-left: 5px solid var(--墨淡);
-    border-top: 4px solid transparent;
-    border-bottom: 4px solid transparent;
-    transition: transform .18s;
-    flex: none;
-  }
-
-  .说明[open] summary::before { transform: rotate(90deg); }
-
-  .说明 summary:hover { color: var(--红); }
-  .说明 summary:hover::before { border-left-color: var(--红); }
-
-  .说明体 {
-    padding: 0 14px 12px 25px;
-    border-top: 1px dashed var(--线);
-    margin-top: -1px;
-    padding-top: 11px;
-  }
-
-  .说明体 p {
-    margin: 0 0 9px;
-    line-height: 1.95;
-    color: var(--墨浅);
-  }
-
-  .说明体 p:last-child { margin-bottom: 0; }
-  .说明体 b { color: var(--墨); font-weight: normal; }
-
   /* 滚动条：跟手帐其它页一个样 */
   .整::-webkit-scrollbar { width: 8px; }
   .整::-webkit-scrollbar-thumb {
     background: rgba(110, 90, 60, .22);
     border-radius: 4px;
+  }
+
+  /* ============================================================
+     窄屏适配 —— 必须放在所有基础规则**后面**
+     媒体查询不提高优先级，只是「在满足条件时覆盖」。放前面会被
+     后面的 .票 / .票钮 基础规则盖掉，实测就是这样翻的车：
+     500px 宽时按钮被挤出屏幕，右边整块看不见。
+     ============================================================ */
+  @media (max-width: 470px) {
+    /* 小票：按钮换到第二行占满整宽，别跟名字抢空间 */
+    .票 {
+      gap: 10px;
+      padding: 11px 12px;
+      flex-wrap: wrap;
+    }
+    .票图 { width: 38px; height: 38px; border-radius: 9px; }
+    .票名 { font-size: 15.5px; }
+    .票钮 {
+      flex-basis: 100%;
+      padding: 8px 16px;
+      font-size: 14px;
+      text-align: center;
+    }
+
+    /* 步卡里那张图：画出界了就缩一点，字也跟着小，别硬挤 */
+    .步卡 { padding: 10px 11px 11px; }
+    .步题 { font-size: 13.5px; line-height: 1.7; }
+    .步题 code { font-size: 11.5px; }
+
+    .抬头 .印 { display: none; }
   }
 </style>
 </head>
@@ -516,129 +362,178 @@
 
   <div class="抬头">
     <h1 class="题">梦夏手账</h1>
-    <p class="副题">浏览器小插件 · 让放映室直连 B 站</p>
+    <p class="副题">浏览器小插件</p>
     <span class="印">装一次就好</span>
   </div>
 
-  <div class="正文">
+  <p class="说法">
+    装上它以后，看片<b>不用跳到 B 站</b> ——
+    片子直接从 B 站送到你电脑，顺畅、清楚，也不占本站的带宽。
+  </p>
 
-    <div>
-      <p class="说法">
-        放映室的片子存在 B 站。<b>装上这个小东西</b>以后，
-        视频流从 B 站直接到你电脑，不经过本站的服务器 ——
-        看多久都不会让站长多花一分带宽。
-      </p>
-      <p class="说法">
-        它只做一件事：给 <b>bilivideo.com</b> 的视频请求补上
-        <b>Referer</b> 和 <b>User-Agent</b> 两个请求头。
-        不看你的其他网页，不改页面内容，不联网上报。
-      </p>
-
-      <!-- 下面这张图讲的是「装与不装，数据走的路不一样」 -->
-      <figure class="对比">
-        <svg viewBox="0 0 520 152" role="img"
-             aria-label="对比图：没装扩展时数据先到本站服务器再转给 B 站；装了以后从 B 站直接到你的电脑，服务器不参与">
-          <!-- ── 上一行：没装 ── -->
-          <text class="比标" x="6" y="30">没装</text>
-
-          <rect class="比站" x="62" y="16" width="58" height="28" rx="3"/>
-          <text class="比字" x="91" y="35">你</text>
-
-          <rect class="比站 比站转" x="212" y="16" width="130" height="28" rx="3"/>
-          <text class="比字" x="277" y="35">本站服务器</text>
-
-          <rect class="比站" x="440" y="16" width="62" height="28" rx="3"/>
-          <text class="比字" x="471" y="35">B 站</text>
-
-          <path class="比线" d="M122 30 H206"/>
-          <path class="比箭" d="M200 26 L208 30 L200 34"/>
-
-          <path class="比线" d="M344 30 H434"/>
-          <path class="比箭" d="M428 26 L436 30 L428 34"/>
-
-          <text class="比注 比注灰" x="277" y="62">一来一回，都是站长的带宽</text>
-
-          <!-- ── 下一行：装了 ── -->
-          <text class="比标" x="6" y="118">装了</text>
-
-          <rect class="比站" x="62" y="104" width="58" height="28" rx="3"/>
-          <text class="比字" x="91" y="123">你</text>
-
-          <rect class="比站 比站空" x="212" y="104" width="130" height="28" rx="3"/>
-          <text class="比字 比字淡" x="277" y="123">本站服务器</text>
-
-          <rect class="比站" x="440" y="104" width="62" height="28" rx="3"/>
-          <text class="比字" x="471" y="123">B 站</text>
-
-          <!-- 直连：一条红线直接从「你」跨到「B站」，中间那个盒子被跳过去 -->
-          <path class="比线直" d="M122 118 H440"/>
-          <path class="比箭直" d="M432 112 L442 118 L432 124"/>
-
-          <text class="比注" x="277" y="96">直接给，服务器一次都不参与</text>
-        </svg>
-      </figure>
-
-      <ol class="步">
-        <li>点右边这枚小票，把 <b>梦夏手账.zip</b> 存到电脑上。</li>
-        <li>解压它，会得到一个叫 <b>梦夏手账</b> 的文件夹（里面能看到 <code>manifest.json</code>）。</li>
-        <li>地址栏输 <code>edge://extensions</code>（Chrome 是 <code>chrome://extensions</code>）回车，打开右上角 <b>开发人员模式</b>，点 <b>加载解压缩的扩展</b>，选中那个文件夹。</li>
-      </ol>
+  <a class="票" href="梦夏手账.zip" download="梦夏手账.zip" id="小票">
+    <img class="票图" src="梦夏手账扩展/图标/128.png" alt="梦夏手账的图标：米色纸上一枚红印章">
+    <div class="票文">
+      <p class="票名">梦夏手账</p>
+      <p class="票说">压缩包 · 约 20 KB · 解压即用</p>
     </div>
+    <span class="票钮" id="票钮">撕下来</span>
+  </a>
 
-    <div class="票柱">
-      <a class="票" href="梦夏手账.zip" download="梦夏手账.zip" id="小票">
-        <img class="票图" src="梦夏手账扩展/图标/128.png" alt="梦夏手账的图标：米色纸上一枚红印章">
-        <p class="票名">梦夏手账</p>
-        <p class="票说">浏览器扩展 · 约 20 KB</p>
-        <span class="票钮" id="票钮">撕下来</span>
-      </a>
+  <ol class="步们">
 
-      <div class="撕线"></div>
+    <!-- ============ 第一步：下载 ============ -->
+    <li class="步卡">
+      <div class="步头">
+        <span class="步号">1</span>
+        <span class="步题">点上面那张小票，把它存到电脑上</span>
+      </div>
+      <svg class="画" viewBox="0 0 460 116" role="img"
+           aria-label="第一步：点小票上的「撕下来」，得到一个压缩包">
+        <!-- 小票 -->
+        <rect class="纸面" x="20" y="14" width="182" height="88" rx="3"/>
+        <circle class="纸洞" cx="20" cy="58" r="6"/>
+        <rect class="红底" x="38" y="26" width="28" height="28" rx="6"/>
+        <text class="字 白字" x="52" y="45" text-anchor="middle" style="font-size:14px">梦</text>
+        <text class="字" x="76" y="38">梦夏手账</text>
+        <text class="字 字小" x="76" y="52">压缩包</text>
+        <rect class="红底" x="38" y="68" width="146" height="22" rx="2"/>
+        <text class="字 白字" x="111" y="83" text-anchor="middle">撕下来</text>
 
-      <p class="备选">
-        一定要 .crx 的话<br>
-        <a id="下crx">这里也有一份</a>，但<br>
-        浏览器多半会拦（见下面注）
-      </p>
-    </div>
+        <!-- 鼠标指针压在按钮上 -->
+        <g transform="translate(158,76)">
+          <path class="指" d="M0 0 v17 l4 -4 l3 7 l3 -1 l-3 -7 l5 0 z"/>
+        </g>
 
-  </div>
+        <!-- 箭头 -->
+        <path class="箭头" d="M220 58 h34"/>
+        <path class="箭尖" d="M250 52 l8 6 l-8 6 z"/>
 
-  <!--
-    为什么要有这一段：用户实测「下载的文件不知道为什么瞬间被删掉了」。
-    查过 Edge 的下载表，记录是 state=1(完成)、danger_type=0(不危险)、21041 字节，
-    说明下载本身成功了 —— 是浏览器落盘后立刻删掉的。
-    这是 Chrome/Edge 的硬策略：网页直接给的 .crx 一律删除，防止偷偷装扩展。
-    不说清楚的话，用户会以为是网站坏了、或者电脑中毒了。
-  -->
-  <details class="说明">
-    <summary>点了「撕下来」，下载的文件却不见了？</summary>
-    <div class="说明体">
-      <p>
-        那是浏览器干的，不是网站的问题，也不是中毒。
-        Chrome 和 Edge 有个硬规定：<b>网页直接提供的 .crx 一概不许留</b>，
-        下载完立刻删掉 —— 就是防着网页偷偷给人装插件。所以你会看到
-        「明明下载了，文件却瞬间消失」，下载记录里还写着「已完成」。
-      </p>
-      <p>
-        所以上面第 1 步给的是 <b>.zip</b>（压缩包不触发这条策略），
-        解压出来是一个文件夹，再用「加载解压缩的扩展」指过去就行。
-        下面那个 .crx 只是给会用的人留一手 —— 真要装它，
-        得先把浏览器对它的拦截临时去掉，一般没必要。
-      </p>
-    </div>
-  </details>
+        <!-- 下载下来的文件 -->
+        <rect class="纸面" x="278" y="34" width="152" height="48" rx="3"/>
+        <!-- 折角 -->
+        <path class="淡底" d="M408 34 l22 0 l0 22 z"/>
+        <path class="框线" d="M408 34 l22 22"/>
+        <text class="字 墨字" x="292" y="56">梦夏手账.zip</text>
+        <text class="字 字小" x="292" y="71">就在你的「下载」里</text>
+      </svg>
+    </li>
+
+    <!-- ============ 第二步：解压 ============ -->
+    <li class="步卡">
+      <div class="步头">
+        <span class="步号">2</span>
+        <span class="步题">右键解压，得到一个叫 <b>梦夏手账</b> 的文件夹</span>
+      </div>
+      <svg class="画" viewBox="0 0 460 116" role="img"
+           aria-label="第二步：把压缩包解压成一个文件夹">
+        <!-- 压缩包 -->
+        <rect class="纸面" x="18" y="34" width="118" height="46" rx="3"/>
+        <path class="淡底" d="M114 34 l22 0 l0 20 z"/>
+        <path class="框线" d="M114 34 l22 20"/>
+        <text class="字 墨字" x="30" y="55" style="font-size:11.5px">梦夏手账.zip</text>
+
+        <!-- 箭头 -->
+        <path class="箭头" d="M152 57 h30"/>
+        <path class="箭尖" d="M178 51 l8 6 l-8 6 z"/>
+        <text class="字 字小" x="167" y="44" text-anchor="middle">解压</text>
+
+        <!-- 文件夹：顶上一道驼峰，下面是纸面 -->
+        <path class="淡底" d="M204 44 v-10 h48 l8 10 z"/>
+        <rect class="纸面" x="200" y="44" width="238" height="52" rx="3"/>
+        <text class="字 墨字" x="212" y="62">梦夏手账</text>
+        <!-- 里面露出的两个小文件 -->
+        <rect class="淡底" x="212" y="70" width="86" height="18" rx="2"/>
+        <text class="字 字小" x="220" y="83">manifest.json</text>
+        <rect class="淡底" x="306" y="70" width="46" height="18" rx="2"/>
+        <text class="字 字小" x="314" y="83">图标</text>
+      </svg>
+    </li>
+
+    <!-- ============ 第三步：开扩展页 + 开发人员模式 ============ -->
+    <li class="步卡">
+      <div class="步头">
+        <span class="步号">3</span>
+        <span class="步题">地址栏输 <code>edge://extensions</code> 回车，打开右上角的「开发人员模式」</span>
+      </div>
+      <svg class="画" viewBox="0 0 460 132" role="img"
+           aria-label="第三步：在扩展页里打开开发人员模式的开关">
+        <!-- 浏览器窗口 -->
+        <rect class="纸面" x="14" y="8" width="432" height="116" rx="4"/>
+        <!-- 标题栏 -->
+        <path class="框线" d="M14 30 h432"/>
+        <circle cx="28" cy="19" r="3.2" fill="#e0b0a4"/>
+        <circle cx="40" cy="19" r="3.2" fill="#e6d49a"/>
+        <circle cx="52" cy="19" r="3.2" fill="#a9c9b4"/>
+        <!-- 地址栏 -->
+        <rect class="淡底" x="66" y="11" width="330" height="16" rx="8"/>
+        <text class="字 墨字" x="78" y="23" style="font-size:11px">edge://extensions</text>
+
+        <!-- 开发人员模式 一行 -->
+        <text class="字 墨字" x="34" y="60">开发人员模式</text>
+        <!-- 开关：拨到「开」 -->
+        <rect x="136" y="48" width="34" height="16" rx="8" fill="#96d6c0"/>
+        <circle cx="162" cy="56" r="6" fill="#fffdf7"/>
+        <text class="字 红字" x="180" y="60" style="font-size:11px">← 拨到这里</text>
+
+        <!-- 加载解压缩的扩展 按钮 -->
+        <rect class="红框" x="34" y="78" width="158" height="28" rx="2"/>
+        <text class="字 红字" x="113" y="96" text-anchor="middle">加载解压缩的扩展</text>
+        <g transform="translate(196,92)">
+          <path class="指" d="M0 0 v17 l4 -4 l3 7 l3 -1 l-3 -7 l5 0 z"/>
+        </g>
+
+        <!-- 右边一句提示 -->
+        <text class="字 字小" x="300" y="60">（打开它，才会</text>
+        <text class="字 字小" x="300" y="74">冒出下面那个按钮）</text>
+      </svg>
+    </li>
+
+    <!-- ============ 第四步：选文件夹 ============ -->
+    <li class="步卡">
+      <div class="步头">
+        <span class="步号">4</span>
+        <span class="步题">点「加载解压缩的扩展」，选中刚才那个 <b>梦夏手账</b> 文件夹</span>
+      </div>
+      <svg class="画" viewBox="0 0 460 138" role="img"
+           aria-label="第四步：在弹出的窗口里选中梦夏手账文件夹，然后点选择文件夹">
+        <!-- 选择窗口 -->
+        <rect class="纸面" x="30" y="10" width="290" height="118" rx="4"/>
+        <text class="字 墨字" x="46" y="32">选择扩展的目录</text>
+        <path class="框线" d="M30 42 h290"/>
+
+        <!-- 被选中的那一行 -->
+        <rect x="40" y="50" width="270" height="34" rx="2" fill="rgba(207,79,57,.1)"/>
+        <rect x="40" y="50" width="3" height="34" fill="#cf4f39"/>
+        <!-- 文件夹小图标 -->
+        <path class="淡底" d="M54 64 v-6 h14 l3 6 z"/>
+        <rect class="纸面" x="52" y="64" width="24" height="14" rx="1.5"/>
+        <text class="字 墨字" x="86" y="71">梦夏手账</text>
+        <text class="字 字小" x="86" y="82">就是这个文件夹</text>
+
+        <!-- 按钮：放在窗口内侧右下角，别压框线 -->
+        <rect class="红底" x="236" y="94" width="68" height="20" rx="2"/>
+        <text class="字 白字" x="270" y="108" text-anchor="middle" style="font-size:11px">选择文件夹</text>
+
+        <!-- 右边：装好了 -->
+        <g transform="translate(378,46)">
+          <circle cx="0" cy="0" r="13" fill="none" stroke="#5aa87f" stroke-width="2"/>
+          <path d="M-6 1 l4 4 l8 -9" fill="none" stroke="#5aa87f"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <text class="字 墨字" x="378" y="84" text-anchor="middle">装好了</text>
+        <text class="字 字小" x="378" y="98" text-anchor="middle">回放映室</text>
+        <text class="字 字小" x="378" y="110" text-anchor="middle">点开映即可</text>
+      </svg>
+    </li>
+
+  </ol>
 
   <div class="底" id="底">
     <span class="灯"></span>
     <span class="底字" id="底字">正在看看装没装……</span>
     <a id="刷新" hidden>已经装好了，刷新一下</a>
   </div>
-
-  <p class="落">
-    梦夏手账 · 只改两个请求头
-    <span class="注">浏览器不允许网页直接装扩展，所以要走上面这三步 —— 一次就好。</span>
-  </p>
 
 </div>
 
@@ -657,7 +552,6 @@
   var 底 = document.getElementById("底");
   var 底字 = document.getElementById("底字");
   var 刷新 = document.getElementById("刷新");
-  var 下crx = document.getElementById("下crx");
 
   function 顶层根() {
     try {
@@ -681,42 +575,24 @@
       } catch (e) {}
       票钮.textContent = "已经装好了";
       票钮.setAttribute("disabled", "disabled");
-      票钮.style.pointerEvents = "none";
       底.className = "底 好";
-      底字.textContent = "扩展正在工作（v" + 版 + "）。放映室会自动走直连，画质标会显示「· 直连」。";
+      底字.textContent = "扩展正在工作（v" + 版 + "）。放映室会自动走直连，不用管它。";
       刷新.hidden = false;
       return true;
     }
     票钮.textContent = "撕下来";
     票钮.removeAttribute("disabled");
-    票钮.style.pointerEvents = "";
     底.className = "底 差";
-    底字.textContent = "还没装。装完不用回来这里，直接去放映室看片就行。";
+    底字.textContent = "还没装。上面四步走完就行，装好了不用回来这里。";
     刷新.hidden = true;
     return false;
   }
 
-  // 刚装完扩展时，浏览器不会刷新已经打开的页面 ——
-  // 所以装完总要手动刷一下才认得到。这里给一句明确的话，别让人猜。
+  // 刚装完扩展时浏览器不会刷新已打开的页面，所以装完要手动刷一下才认得到。
+  // 这里给一句明确的话，别让人猜。
   刷新.addEventListener("click", function (事) {
     事.preventDefault();
     try { window.top.location.reload(); } catch (e) { location.reload(); }
-  });
-
-  // .crx 备选：还是提供一个真的能装的途径（从扩展页手动拖进去）
-  //
-  // 为什么不做成页面主按钮：浏览器会拦截网站直接下载的 .crx ——
-  // 实测过，下载记录显示「完成、21041 字节、不危险」，但文件落盘就被删掉了，
-  // 用户看到的是「下载了但瞬间消失」。这是 Chrome/Edge 的硬策略，绕不过去。
-  // 所以主路走 .zip + 「加载解压缩的扩展」，这个 .crx 只是给会用的人留一手。
-  下crx.addEventListener("click", function (事) {
-    事.preventDefault();
-    var a = document.createElement("a");
-    a.href = "梦夏手账.crx";
-    a.download = "梦夏手账.crx";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
   });
 
   画();
