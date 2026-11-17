@@ -190,3 +190,25 @@ def _顶级(类):
         当前 = 当前.上级
         防死循环 += 1
     return 当前
+
+
+@register.filter
+def 时长(秒数):
+    """把秒数写成「1 小时 23 分」/「45 分钟」这种，给歌单档案用。
+
+    为什么不直接 mm:ss：一整个歌单加起来是几小时，写成 83:21 谁也读不出来。
+    单首歌的时长走 歌曲.时长显示()（那个保持 4:32，列表里要对齐好认）。
+    """
+    try:
+        总 = int(秒数 or 0)
+    except (TypeError, ValueError):
+        return "—"
+    if 总 <= 0:
+        return "—"
+    时, 余 = divmod(总, 3600)
+    分 = 余 // 60
+    if 时:
+        return "%d 小时 %d 分" % (时, 分)
+    if 分:
+        return "%d 分钟" % 分
+    return "%d 秒" % 总

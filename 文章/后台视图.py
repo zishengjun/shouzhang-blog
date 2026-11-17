@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 import 配置 as 本机配置
-from .models import 分类, 友链, 推荐视频, 歌曲, 留言, 文章, 标签
+from .models import 分类, 友链, 推荐视频, 歌曲, 歌单, 留言, 文章, 标签
 
 
 def 要登录(视图):
@@ -1068,8 +1068,14 @@ from django import forms  # noqa: E402
 class 歌曲表单(forms.ModelForm):
     class Meta:
         model = 歌曲
-        fields = ["歌名", "歌手", "封面", "网易云编号", "音频", "心情", "想说的话", "已上架", "排序"]
-        widgets = {"想说的话": forms.Textarea(attrs={"rows": 4})}
+        # 歌单们 是这次新加的多对多：不在后台能选，歌就永远进不了自己建的单
+        fields = ["歌名", "歌手", "封面", "网易云编号", "音频", "歌单们",
+                  "心情", "想说的话", "已上架", "排序"]
+        widgets = {
+            "想说的话": forms.Textarea(attrs={"rows": 4}),
+            "歌单们": forms.CheckboxSelectMultiple,
+        }
+        labels = {"歌单们": "放进哪些歌单"}
 
 
 class 视频表单(forms.ModelForm):
@@ -1104,6 +1110,7 @@ class 安利表单(forms.ModelForm):
         "分组": [
             ("这首歌", "", ["歌名", "歌手", "封面"]),
             ("从哪儿放", "二选一：网易云 ID，或者上传一个本地音频", ["网易云编号", "音频"]),
+            ("归到哪一单", "不勾也行，那样它就只出现在前台的「全部收藏」里", ["歌单们"]),
             ("那天的心情", "", ["心情", "想说的话"]),
             ("上架", "", ["已上架", "排序"]),
         ],
@@ -1278,6 +1285,69 @@ def _媒体编辑(请求, 种, 编号=None):
 @要登录
 def 歌单管理(请求):
     return _媒体列表(请求, "歌")
+
+
+@要登录
+def 歌单夹管理(请求):
+    """管「歌单」本身（emo时间左边那一列），和「歌单管理」是两回事：
+
+        歌单管理 /写/歌单/    = 管**歌**（一首首的曲目）
+        歌单夹管理 /写/歌单夹/ = 管**歌单**（把歌分到哪些单里）
+
+    为什么单独开一页：歌单是这次新加的表，之前后台根本没有地方建它，
+    前台左栏就永远只有脚本自动生成的那两三个。用户要的是「能自己建歌单」。
+    """
+    if 请求.method == "POST":
+        动作 = 请求.POST.get("动作")
+        if 动作 == "新增":
+            名 = (请求.POST.get("名字") or "").strip()
+            说明 = (请求.POST.get("说明") or "").strip()
+            if not 名:
+                messages.error(请求, "歌单得有个名字")
+            elif 歌单.objects.filter(名字=名).exists():
+                messages.warning(请求, "已经有一个叫「%s」的歌单了" % 名)
+            else:
+                # 新歌单排在最后：不想让新建的挤到「全部收藏」前面去
+                尾 = 歌单.objects.order_by("-排序").values_list("排序", flat=True).first() or 0
+                歌单.objects.create(名字=名, 说明=说明, 排序=尾 + 1)
+                messages.success(请求, "歌单「%s」建好了，去歌单管理里把歌加进来" % 名)
+        elif 动作 == "改名":
+            对象 = 歌单.objects.filter(pk=请求.POST.get("编号")).first()
+            if 对象:
+                新名 = (请求.POST.get("名字") or "").strip()
+                if not 新名:
+                    messages.error(请求, "名字不能空着")
+                elif 歌单.objects.filter(名字=新名).exclude(pk=对象.pk).exists():
+                    messages.warning(请求, "已经有一个叫「%s」的歌单了" % 新名)
+                else:
+                    旧名 = 对象.名字
+                    对象.名字 = 新名
+                    对象.说明 = (请求.POST.get("说明") or "").strip()
+                    对象.save(update_fields=["名字", "说明"])
+                    messages.success(请求, "「%s」改成「%s」了" % (旧名, 新名))
+        elif 动作 == "删除":
+            对象 = 歌单.objects.filter(pk=请求.POST.get("编号")).first()
+            if 对象:
+                名 = 对象.名字
+                对象.delete()   # 只断关联，歌本身不动（多对多的 delete 语义）
+                messages.success(请求, "歌单「%s」删了，里面的歌都还在" % 名)
+        elif 动作 == "排序":
+            try:
+                对象 = 歌单.objects.filter(pk=请求.POST.get("编号")).first()
+                if 对象:
+                    对象.排序 = int(请求.POST.get("排序") or 0)
+                    对象.save(update_fields=["排序"])
+                    messages.success(请求, "「%s」的排序改成 %d" % (对象.名字, 对象.排序))
+            except ValueError:
+                messages.error(请求, "排序只能填整数")
+        return redirect("后台歌单夹")
+
+    单们 = 歌单.objects.all()
+    return render(
+        请求,
+        "后台歌单夹.html",
+        {"单们": 单们, "后台栏目": "歌单夹", "可用歌数": 歌曲.objects.filter(已上架=True).count()},
+    )
 
 
 @要登录

@@ -1,40 +1,56 @@
 {% extends "基页.html" %}
 {% load static %}
+{% load 封面 %}
 
 {% block 标题 %}emo时间 · {{ 站点名 }}{% endblock %}
 {% block 页面类型 %}手帐页 夜空侧栏 音乐台页{% endblock %}
 
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=4">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=5">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/音乐台.css' %}?v=12">
 {% endblock %}
 
 {% block 主区 %}
 {% comment %}
-emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」一样：
-  · 页眉：日期行 + 楷体大标题 + 红色邮戳（几首歌）
-  · 索引贴：按心情筛（?心情=，服务端筛，筛完再分页）
-  · 头条：一张大拍立得里贴着一张彩胶唱片，右边是歌名、那天想说的话、播放按钮
-  · 拍立得墙：每页 24 首，胶带贴着；点哪张放哪首（没 JS 时是 ?首= 链接，照样能用）
-  · 翻页：?页=N，保留当前心情
-  · 右侧档案：借书卡（歌单统计）、心情目录、便利贴小提示
-歌在 /写/ 后台的「歌单管理」里加：网易云 ID 或本地音频二选一。
-整单搬进来用 导入歌单.py（走网易云公开接口批量导，见脚本头部说明）。
+emo时间 = 深夜来信（第五版）。
+
+这一页仍然是左边活页本里的一张纸 —— 不再在纸上摊第二本本子（上一版的毛病：本子套本子）。
+纸上贴着两样东西：
+
+  左   一只布面信插：每首歌是一封插在里面的信，一封压一封，只露出信封上沿
+       （邮编格里写序号、红线框里写歌名、右上角一枚邮票是封面）。挨得很紧，不散开。
+       信插口上别着一条「查信」的纸条：在上面写字，整单里找。
+  右   拆开的那封信：信封撕开放在后面，信纸抽出来摊平 ——
+         · 抬头「致 · 歌名」，落款是歌手
+         · 正文就是歌词，抄在红格信笺上；唱到哪句，那句写实变红，唱过的墨迹干了变淡
+         · 有翻译的歌：译文用铅笔夹写在两行中间（原 / 对照 / 译 三档）
+         · 「那天想说的话」写成信末的附言 P.S.
+         · 信纸底边是一条邮路虚线，一架纸飞机沿着它飞 = 播放进度（点哪跳哪）
+         · 第一次开始放，信纸右上角「啪」地盖上一枚 FM 520 邮戳
+       换一封：旧信纸滑回去，新的抽出来
+
+为什么播放器本体不在这页：
+  <audio> 在 基页.html 里（.整页 外面）。这页只是它的「外壳」，换页歌不断；
+  右边那封信每 250ms 读一次全局播放器的状态来画自己。
 {% endcomment %}
-<div class="帐纸 台纸" data-状态="停" data-当前="{{ 当前歌.pk|default:'' }}">
+<div class="帐纸 台纸" data-页="emo">
 
   <!-- ============================================================ 页眉 -->
-  <header class="帐页眉">
+  <header class="帐页眉 台页眉">
     <div>
       <p class="帐日期行">
         <span class="帐页码">FM 520</span>
         <span>{{ 今日|date:"Y.m.d" }} · {{ 今日星期 }}</span>
       </p>
       <h1 class="帐大题"><span class="帐荧光">emo时间</span></h1>
-      <p class="帐副题">{% if 歌们 %}这本手帐里夹着 <b>{{ 歌们|length }}</b> 首歌，戴上耳机，放松一下吧。{% else %}唱片还在路上，等第一首歌夹进来。{% endif %}</p>
+      <p class="帐副题">
+        {% if 当前歌单 %}《{{ 当前歌单.名字 }}》{% else %}信插{% endif %}里攒了 <b>{{ 本单歌|length }}</b> 封深夜来信{% if 当前心情 %}，其中「{{ 当前心情 }}」<b>{{ 页.paginator.count }}</b> 封{% endif %}，
+        拆一封，戴上耳机慢慢读。
+      </p>
     </div>
 
-    <svg class="帐邮戳" viewBox="0 0 120 120" aria-label="歌单里有 {{ 歌们|length }} 首歌">
+    <svg class="帐邮戳" viewBox="0 0 120 120" aria-label="歌单里有 {{ 本单歌|length }} 首歌">
       <defs>
         <path id="帐戳弧" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/>
         <filter id="帐粗糙"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
@@ -43,181 +59,218 @@ emo时间 = 手帐里的「音乐台」那一页，骨架和「我的主页」�
         <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
         <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
         <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">MUSIC ✦ 梦夏音乐台 ✦ FM 520 ✦</textPath></text>
-        <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">{{ 歌们|length }}</text>
+        <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">{{ 本单歌|length }}</text>
         <text class="帐戳字" x="60" y="80" text-anchor="middle" font-size="10" letter-spacing="2">首 · SONGS</text>
       </g>
     </svg>
   </header>
 
-  <!-- ============================================================ 索引贴：心情 -->
-  {% comment %}
-  心情索引是**服务端**筛的（?心情=）。歌单四百多首、一页只铺 24 张，
-  在浏览器里藏卡片只能藏掉当前这一页，翻到第 5 页又全冒出来 —— 那是假筛选。
-  所以筛完再分页，链接上同时带着心情和页码。
-  {% endcomment %}
-  <nav class="帐索引" aria-label="按心情筛选">
-    <a class="帐索引贴{% if not 当前心情 %} 当前{% endif %}" href="?">全部 <i>{{ 歌们|length }}</i></a>
-    {% for 心情 in 心情们 %}
-    <a class="帐索引贴{% if 当前心情 == 心情.名 %} 当前{% endif %}" href="?心情={{ 心情.名|urlencode }}">{{ 心情.名 }} <i>{{ 心情.数 }}</i></a>
-    {% endfor %}
-  </nav>
+  <div class="台信台">
 
-  <div class="帐双栏">
-    <div class="帐主栏">
+    <!-- ========================================================== 左：信插 -->
+    <section class="台信插区" aria-label="信插">
 
-      <!-- ======================================================== 头条：正在放 -->
-      <article class="帐头条 台头条">
-        <div class="帐头条图">
-          <span class="帐胶带 薄荷 左角"></span>
-          <span class="帐胶带 樱粉 右角"></span>
-          <span class="帐头条相 台唱片框">
-            <span class="台唱片区">
-              <span class="唱片">
-                <span class="唱片标{% if 当前歌.封面 %} 有封面{% endif %}" id="唱片标"
-                      {% if 当前歌.封面 %}style="background-image:url('{{ 当前歌.封面.url }}')"{% endif %}>🎧</span>
-              </span>
-              <span class="唱片孔"></span>
-            </span>
-          </span>
-          <span class="帐头条手写">
-            <span>{% if 当前歌 %}今天循环的这首{% else %}还没放唱片{% endif %}</span>
-            <span>{% if 当前歌 %}{{ 当前歌.添加时间|date:"Y.m.d" }}{% else %}— · —{% endif %}</span>
-          </span>
-        </div>
+      {% comment %}
+      两个信箱，像压在信插上面的两枚大签：
+        我的信箱  = 访客自己收的歌（默认）。存在浏览器 localStorage 里，由 音乐台.js 画
+        站长的歌单 = 站长整理好的几个歌单（下面那排分隔卡）
+      都是 <a>：没 JS 时「我的信箱」会退回站长的全部收藏，照样能听。
+      {% endcomment %}
+      <div class="台箱们" role="tablist" aria-label="看谁的信">
+        <a class="台箱{% if 视图 == '我的' %} 当前{% endif %}" id="台箱我的" href="?" data-箱="我的" role="tab"
+           aria-selected="{% if 视图 == '我的' %}true{% else %}false{% endif %}">
+          <b>我的信箱</b><i id="台我的数">0</i>
+        </a>
+        <a class="台箱{% if 视图 == '站长' %} 当前{% endif %}" id="台箱站长" href="?看=站长" data-箱="站长" role="tab"
+           aria-selected="{% if 视图 == '站长' %}true{% else %}false{% endif %}">
+          <b>站长的歌单</b><i>{{ 全部歌|length }}</i>
+        </a>
+      </div>
 
-        <div class="帐头条文">
-          <div class="帐头条签">
-            <span class="帐红戳 台戳"><span class="停字">待播</span><span class="放字">正在放</span></span>
-            <span class="帐分类签" id="心情">{{ 当前歌.心情 }}</span>
-          </div>
-          {% if 当前歌 %}
-          <h2 class="帐头条题" id="歌名">{{ 当前歌.歌名 }}</h2>
-          <p class="台歌手" id="歌手">{{ 当前歌.歌手 }}</p>
-          <div class="帐信纸 台信纸">
-            <p class="帐念" id="想说">{{ 当前歌.想说的话 }}</p>
-          </div>
-          {% else %}
-          <h2 class="帐头条题">唱片机还空着</h2>
-          <div class="帐信纸 台信纸"><p class="帐念">今天还没有歌。等第一首夹进手帐，这张唱片就会转起来啦。</p></div>
-          {% endif %}
-
-          <div class="台控制">
-            <button class="室钮 小" type="button" id="上一首" aria-label="上一首"{% if 歌们|length < 2 %} disabled{% endif %}>⏮</button>
-            <button class="室钮 大" type="button" id="播放钮" aria-label="播放"{% if not 歌们 %} disabled{% endif %}>▶</button>
-            <button class="室钮 小" type="button" id="下一首" aria-label="下一首"{% if 歌们|length < 2 %} disabled{% endif %}>⏭</button>
-            {% if 当前歌 %}
-            <div class="台进度" id="台进度"{% if not 当前歌.音频 %} hidden{% endif %}>
-              <span id="已放">0:00</span>
-              <input type="range" id="进度条" min="0" max="1000" value="0" aria-label="播放进度">
-              <span id="总长">0:00</span>
-            </div>
-            {% endif %}
-          </div>
-          {% if 当前歌 %}
-          <div class="台外链" id="台外链">{% if not 当前歌.音频 %}<p class="台外链说明">网易云外链 · 按 ▶ 开始放</p>{% endif %}</div>
-          <audio id="台音频" preload="none"></audio>
-          {% endif %}
-        </div>
-      </article>
-
-      <!-- ======================================================== 拍立得墙：歌单 -->
-      {% if 本页歌 %}
-      <h2 class="帐墙题"><span>歌单里还夹着</span><b>{{ 本页歌|length }}</b><span>首{% if 页.paginator.num_pages > 1 %}（第 {{ 页.number }} / {{ 页.paginator.num_pages }} 页）{% endif %}</span></h2>
-      <div class="帐墙">
-        {% for 张 in 歌拍立得 %}
-        <article class="帐拍立得 歌卡 {{ 张.胶带位置 }}{% if 当前歌 and 张.篇.pk == 当前歌.pk %} 当前{% endif %}" style="--倾角:{{ 张.倾角 }}" data-编号="{{ 张.篇.pk }}" data-心情="{{ 张.篇.心情 }}">
-          <span class="帐胶带 {{ 张.胶带色 }}"></span>
-          <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
-          <a class="帐相片 室相" href="?首={{ 张.篇.pk }}{{ 墙尾串 }}" aria-label="放《{{ 张.篇.歌名 }}》">
-            {% comment %}用 <img loading="lazy"> 而不是背景图：背景图没法延迟加载，一页 24 张会一次性全拉{% endcomment %}
-            {% if 张.篇.封面 %}<img src="{{ 张.篇.封面.url }}" alt="" loading="lazy">
-            {% else %}🎵{% endif %}
-            <span class="室播贴">▶</span>
-          </a>
-          <div class="帐相注">
-            <div class="帐相签">
-              {% if 张.篇.心情 %}<span class="帐分类签">{{ 张.篇.心情 }}</span>{% else %}<span></span>{% endif %}
-              <time>{{ 张.篇.来源 }}</time>
-            </div>
-            <h3 class="帐相题"><a href="?首={{ 张.篇.pk }}{{ 墙尾串 }}">{{ 张.篇.歌名 }}</a></h3>
-            <p class="帐相脚"><span>{{ 张.篇.歌手|default:"不知名的歌手" }}</span></p>
-          </div>
-        </article>
+      {% comment %}站长的歌单 / 心情：夹在信插上沿的分隔卡（只在看站长歌单时露出来）{% endcomment %}
+      <nav class="台分隔们" id="台分隔们" aria-label="站长的歌单和心情"{% if 视图 == '我的' %} hidden{% endif %}>
+        <a class="台分隔{% if not 当前歌单 %} 当前{% endif %}" href="?看=站长" style="--卡:#f6da6e">全部收藏<i>{{ 全部歌|length }}</i></a>
+        {% for 单 in 歌单们 %}
+        <a class="台分隔{% if 当前歌单 and 当前歌单.pk == 单.pk %} 当前{% endif %}" href="?看=站长&amp;单={{ 单.pk }}"
+           style="--卡:{% cycle '#96c2f0' '#96d6c0' '#f4acbc' '#c2b0ec' '#faba84' %}">{{ 单.名字 }}<i>{{ 单.首数 }}</i></a>
         {% endfor %}
-      </div>
-
-      <!-- ======================================================== 翻页 -->
-      {% if 页.paginator.num_pages > 1 %}
-      <nav class="帐翻页" aria-label="翻页">
-        {% if 页.has_previous %}<a class="帐翻" href="{{ 上页串 }}">‹ 往前翻</a>
-        {% else %}<span class="帐翻 灰">‹ 往前翻</span>{% endif %}
-
-        <span class="帐页码们">
-          {% for 项 in 页码们 %}
-            {% if 项.号 %}
-              {% if 项.当前 %}<span class="帐页码 当前" aria-current="page">{{ 项.号 }}</span>
-              {% else %}<a class="帐页码" href="{{ 项.串 }}">{{ 项.号 }}</a>{% endif %}
-            {% else %}<span class="帐页码 省略">…</span>{% endif %}
-          {% endfor %}
-        </span>
-
-        {% if 页.has_next %}<a class="帐翻" href="{{ 下页串 }}">往后翻 ›</a>
-        {% else %}<span class="帐翻 灰">往后翻 ›</span>{% endif %}
-      </nav>
-      {% endif %}
-      {% elif 当前心情 %}
-      <div class="帐空">
-        <span class="帐胶带 柠檬"></span>
-        <p>「{{ 当前心情 }}」这一档还没夹歌</p>
-        <small>这首歌的心情可以在后台「歌单管理」里改，或者 <a href="?">看全部 {{ 歌们|length }} 首</a></small>
-      </div>
-      {% else %}
-      <div class="帐空">
-        <span class="帐胶带 柠檬"></span>
-        <p>歌单这一页还是空白的</p>
-        <small>{% if request.user.is_staff %}去 <a href="{% url '后台歌单' %}">写作后台 → 歌单管理</a> 夹进第一首歌{% else %}过几天再来听听吧～{% endif %}</small>
-      </div>
-      {% endif %}
-    </div>
-
-    <!-- ========================================================== 右侧档案 -->
-    <aside class="帐档案">
-      <section class="帐卡 帐借书卡">
-        <h2 class="帐卡题">歌单档案 <small>playlist</small></h2>
-        <dl>
-          <div class="帐借书行"><dt>歌曲</dt><dd><b>{{ 歌们|length }}</b>首</dd></div>
-          <div class="帐借书行"><dt>心情</dt><dd><b>{{ 心情们|length }}</b>种</dd></div>
-          <div class="帐借书行"><dt>来源</dt><dd>网易云 {{ 网易云数 }} · 本地 {{ 本地数 }}</dd></div>
-          <div class="帐借书行"><dt>开始</dt><dd>{% if 最早添歌 %}{{ 最早添歌|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
-          <div class="帐借书行"><dt>最近</dt><dd>{% if 最近添歌 %}{{ 最近添歌|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
-        </dl>
-        <span class="帐方章">梦夏唱片</span>
-      </section>
-
-      {% if 心情们 %}
-      <section class="帐卡 帐目录">
-        <span class="帐胶带 天蓝"></span>
-        <h2 class="帐卡题">心情目录 <small>moods</small></h2>
         {% for 心情 in 心情们 %}
-        <a class="帐目录行{% if 当前心情 == 心情.名 %} 当前{% endif %}" href="?心情={{ 心情.名|urlencode }}"><span>{{ 心情.名 }}</span><i>{{ 心情.数 }} 首</i></a>
+        <a class="台分隔 小{% if 当前心情 == 心情.名 %} 当前{% endif %}"
+           href="?看=站长{% if 当前歌单 %}&amp;单={{ 当前歌单.pk }}{% endif %}{% if 当前心情 != 心情.名 %}&amp;心情={{ 心情.名|urlencode }}{% endif %}"
+           style="--卡:#e9ddc6">{{ 心情.名 }}<i>{{ 心情.数 }}</i></a>
         {% endfor %}
-        {% if 当前心情 %}<a class="帐目录行" href="?"><span>看全部</span><i>{{ 歌们|length }} 首</i></a>{% endif %}
-      </section>
-      {% endif %}
+      </nav>
 
-      <div class="室便利贴">
-        <span class="帐胶带 薰衣草"></span>
-        <b>小提示 ✎</b>
-        点拍立得就换歌，不用刷新页面；<br>按空格键可以暂停 / 继续。
+      <div class="台信插" id="台信插" data-箱="{{ 视图 }}">
+        {% comment %}
+        查信：别在信插口上的一条纸条。看站长歌单时搜整单（不只是这一页）；
+        看我的信箱时搜整个曲库 —— 搜到的信右边有一个小信封按钮，点了这封信就飞进我的信箱。
+        {% endcomment %}
+        <label class="台查" for="台查框">
+          <span class="台查字" aria-hidden="true">查信</span>
+          <input class="台查框" id="台查框" type="search" autocomplete="off" spellcheck="false"
+                 placeholder="写歌名或歌手，整单 {{ 页.paginator.count }} 封一起翻（按 / 也行）"
+                 data-我的="在全部 {{ 全部歌|length }} 首里找，点信封右边的小信封放进我的信箱"
+                 data-站长="写歌名或歌手，整单 {{ 页.paginator.count }} 封一起翻（按 / 也行）"
+                 aria-label="找歌">
+          <span class="台查数" id="台查数" aria-live="polite"></span>
+        </label>
+
+        <div class="台信滚" id="台信滚">
+          {% comment %}我的信箱：由 JS 画（存在浏览器里）{% endcomment %}
+          <ol class="台信们" id="台我的信们"{% if 视图 != '我的' %} hidden{% endif %}></ol>
+          <div class="台信空 台我的空" id="台我的空"{% if 视图 != '我的' %} hidden{% endif %}>
+            <p class="台空大">信箱还是空的</p>
+            <p>在上面「查信」里搜一首，点信封右边的 <b class="台收章 示" aria-label="小信封按钮"></b>，它就飞进你的信箱了。</p>
+            <p>或者先去 <a href="?看=站长" data-箱="站长">站长的歌单</a> 翻翻，看到喜欢的就收下。</p>
+            <p class="台空注">收的歌存在这台设备的浏览器里，不用登录。</p>
+          </div>
+
+          <div id="台站长区"{% if 视图 == '我的' %} hidden{% endif %}>
+          {% if 本页歌 %}
+          {% comment %}
+          一封信 = 一个 <a href="?歌=N">：没 JS 时点了整页跳过去照样能放；有 JS 时原地拆。
+          data-不换页 给 书页.js 看：它在 capture 阶段拦链接，不打招呼本页收不到点击（踩过）。
+          搜索结果由 JS 用同一套结构现画（见 音乐台.js 的 做一封），两边长得一模一样。
+          {% endcomment %}
+          <ol class="台信们" id="台信们">
+            {% for 歌 in 本页歌 %}
+            <li class="台信{% if 当前歌 and 当前歌.pk == 歌.pk %} 当前{% endif %}" data-编号="{{ 歌.pk }}">
+              <a class="台信链" data-不换页 href="?歌={{ 歌.pk }}{{ 行尾串 }}" aria-label="拆开《{{ 歌.歌名 }}》">
+                {% comment %}邮编格：序号补成三位，一格一个字{% endcomment %}
+                {% with 号串=forloop.counter0|add:页.start_index|stringformat:"03d" %}
+                <span class="台邮编" aria-hidden="true">{% for 字 in 号串 %}<i>{{ 字 }}</i>{% endfor %}</span>
+                {% endwith %}
+                <span class="台收件">
+                  <b class="台信名">{{ 歌.歌名 }}</b>
+                  <span class="台信手">{{ 歌.歌手|default:"不知名的歌手" }}</span>
+                </span>
+                <span class="台信时">{{ 歌.时长显示|default:"—" }}</span>
+                <span class="台邮票{% if not 歌.封面 %} 空{% endif %}" aria-hidden="true"
+                      {% if 歌.封面 %}style="background-image:url('{{ 歌.封面.url }}')"{% endif %}>{% if not 歌.封面 %}♪{% endif %}</span>
+              </a>
+              {% comment %}信封按钮：点了这一封飞进我的信箱（在链接外面，点它不会顺带放歌）。图标是 CSS 画的，没有字{% endcomment %}
+              <button class="台收章" type="button" data-收="{{ 歌.pk }}" aria-pressed="false" aria-label="放进我的信箱" title="放进我的信箱"></button>
+            </li>
+            {% endfor %}
+          </ol>
+          {% elif 当前心情 %}
+          <p class="台信空">「{{ 当前心情 }}」这一格还没来过信。<a href="?看=站长">看全部</a></p>
+          {% else %}
+          <p class="台信空">信插还是空的。{% if request.user.is_staff %}去 <a href="{% url '后台歌单' %}">写作后台 → 歌单管理</a> 加歌。{% endif %}</p>
+          {% endif %}
+          </div>
+
+          <ol class="台信们" id="台查信们" hidden></ol>
+          <p class="台信空" id="台查空" hidden>信插里没有这一封 —— 换个字试试？</p>
+        </div>
+
+        {% if 页.paginator.num_pages > 1 %}
+        <nav class="台翻" id="台翻" aria-label="翻页"{% if 视图 == '我的' %} hidden{% endif %}>
+          {% if 页.has_previous %}<a href="{{ 上页串 }}">‹ 上一叠</a>{% else %}<span class="灰">‹ 上一叠</span>{% endif %}
+          <span class="台翻码">
+            {% for 项 in 页码们 %}
+              {% if 项.号 %}
+                {% if 项.当前 %}<b aria-current="page">{{ 项.号 }}</b>{% else %}<a href="{{ 项.串 }}">{{ 项.号 }}</a>{% endif %}
+              {% else %}<span>…</span>{% endif %}
+            {% endfor %}
+          </span>
+          {% if 页.has_next %}<a href="{{ 下页串 }}">下一叠 ›</a>{% else %}<span class="灰">下一叠 ›</span>{% endif %}
+        </nav>
+        {% endif %}
       </div>
 
-      <p class="帐页尾">— 单曲循环中 —</p>
-    </aside>
+      <p class="台信注" id="台信注" data-站长="共 {{ 本单歌|length }} 封 · {{ 总时长|时长 }} · 有词 {{ 有词数 }} 封{% if 最近添歌 %} · 最近一封 {{ 最近添歌|date:"Y.n.j" }}{% endif %}">共 {{ 本单歌|length }} 封 · {{ 总时长|时长 }} · 有词 {{ 有词数 }} 封{% if 最近添歌 %} · 最近一封 {{ 最近添歌|date:"Y.n.j" }}{% endif %}</p>
+
+      {% comment %}
+      连着听：一整单排进播放队列，从头放到尾（不用一首一首点）。
+        点的是这一单的第一首 —— 和「点某一封」走的是同一条路，只是队列是整单。
+        我的信箱那个视图由 音乐台.js 按浏览器里收的歌接管（href 只是没 JS 时的退路）。
+      {% endcomment %}
+      <button class="台连听" type="button" id="台连听" data-不换页>
+        <span class="台连听图" aria-hidden="true"></span>
+        <span class="台连听字">连着听这一单</span>
+        <i id="台连听数">{{ 本单歌|length }}</i>
+      </button>
+    </section>
+
+    <!-- ========================================================== 右：拆开的那封信 -->
+    <section class="台拆区" id="台拆区" aria-label="正在读的信">
+
+      {% comment %}撕开的信封垫在信纸后面，只露出右下角和邮票{% endcomment %}
+      <div class="台空封" aria-hidden="true">
+        <span class="台空封票{% if not 当前歌 or not 当前歌.封面 %} 空{% endif %}" id="台空封票"
+              {% if 当前歌 and 当前歌.封面 %}style="background-image:url('{{ 当前歌.封面.url }}')"{% endif %}>♪</span>
+      </div>
+
+      <article class="台信纸" id="台信纸">
+        <span class="帐胶带 柠檬"></span>
+
+        {% comment %}邮戳：第一次开始放时「啪」地盖上（JS 加 .已盖）；日期写今天{% endcomment %}
+        <svg class="台戳" id="台戳" viewBox="0 0 100 100" aria-hidden="true">
+          <g filter="url(#帐粗糙)">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="2.4"/>
+            <circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" stroke-width="1"/>
+            <text x="50" y="30" text-anchor="middle" font-size="9" letter-spacing="1">FM 520</text>
+            <text x="50" y="55" text-anchor="middle" font-size="12" font-weight="700">{{ 今日|date:"m.d" }}</text>
+            <text x="50" y="76" text-anchor="middle" font-size="8" letter-spacing="1">深夜投递</text>
+            <path d="M-4 40 Q8 34 20 40 T44 40 M-4 50 Q8 44 20 50 T44 50 M-4 60 Q8 54 20 60 T44 60" fill="none" stroke="currentColor" stroke-width="1.6" transform="translate(56 0)"/>
+          </g>
+        </svg>
+
+        <header class="台信头">
+          <p class="台致">致 · <b id="台信题">{% if 当前歌 %}{{ 当前歌.歌名 }}{% else %}还没拆信{% endif %}</b></p>
+          <p class="台信眉">
+            <span class="台信心情" id="台信心情"{% if not 当前歌 or not 当前歌.心情 %} hidden{% endif %}>{% if 当前歌 %}{{ 当前歌.心情 }}{% endif %}</span>
+            <span id="台信态">{% if 当前歌 %}信还没读{% else %}从左边信插里抽一封{% endif %}</span>
+          </p>
+        </header>
+
+        <div class="台信控" role="group" aria-label="放">
+          <button type="button" class="台信钮" id="台键上" aria-label="上一首">‹ 上一封</button>
+          <button type="button" class="台信钮 主" id="台键放" aria-label="放 / 停"><span id="台键放字">读信</span></button>
+          <button type="button" class="台信钮" id="台键下" aria-label="下一首">下一封 ›</button>
+          <button type="button" class="台收章 大" id="台信收" data-收="{% if 当前歌 %}{{ 当前歌.pk }}{% endif %}" aria-pressed="false" aria-label="放进我的信箱" title="放进我的信箱"></button>
+          <span class="台档" id="台词档" role="group" aria-label="歌词怎么看" hidden>
+            <button type="button" data-档="原" aria-pressed="false">原</button>
+            <button type="button" data-档="对" aria-pressed="true">对照</button>
+            <button type="button" data-档="译" aria-pressed="false">译</button>
+          </span>
+        </div>
+
+        {% comment %}正文 = 歌词，抄在红格信笺上{% endcomment %}
+        <div class="台词滚" id="台词滚">
+          <p class="台词占位">{% if 当前歌 %}{{ 当前歌.歌词|yesno:"正在展开信纸…,这封信没有字 —— 纯音乐，请欣赏" }}{% else %}还没拆信{% endif %}</p>
+        </div>
+
+        <footer class="台信脚">
+          <p class="台附言" id="台附言"{% if not 当前歌 or not 当前歌.想说的话 %} hidden{% endif %}>{% if 当前歌 %}{{ 当前歌.想说的话|truncatechars:120 }}{% endif %}</p>
+          <p class="台落款">—— <span id="台信手">{% if 当前歌 %}{{ 当前歌.歌手|default:"不知名的歌手" }}{% else %}寄信人{% endif %}</span></p>
+
+          {% comment %}
+          邮路 = 进度条：一条虚线，纸飞机沿着它飞，飞过的地方虚线变实。
+          点虚线任意一处就跳过去；聚焦后 ← → 每次 5 秒。
+          {% endcomment %}
+          <div class="台邮路" id="台邮路" role="slider" tabindex="0" aria-label="播放进度"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="台路线"><i id="台路实"></i>
+              <svg class="台纸机" id="台纸机" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 11 L22 3 L15 21 L11 13 Z" fill="#fffdf7" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M22 3 L11 13" fill="none" stroke="currentColor" stroke-width="1.2"/>
+              </svg>
+            </span>
+            <span class="台路时" id="台路时">0:00 / {% if 当前歌 %}{{ 当前歌.时长显示|default:"0:00" }}{% else %}0:00{% endif %}</span>
+          </div>
+        </footer>
+      </article>
+    </section>
   </div>
 </div>
-{{ 播放清单|json_script:"播放清单数据" }}
+
+{% comment %}播放器的数据靠这份 JSON 喂（整单队列 + 当前 + 首词）{% endcomment %}
+{{ 播放数据|json_script:"播放数据" }}
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/音乐台.js' %}?v=4"></script>
+<script data-页面脚本 src="{% static '脚本/音乐台.js' %}?v=13"></script>
 {% endblock %}

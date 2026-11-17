@@ -26,6 +26,8 @@
 <link rel="stylesheet" href="{% static '样式/转屏.css' %}">
 <link rel="stylesheet" href="{% static '样式/书.css' %}?v=4">
 <link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
+{% comment %}全站播放条：样式小、每页都用得上，直接挂在基页。脚本在 body 末尾只加载一次。{% endcomment %}
+<link rel="stylesheet" href="{% static '样式/播放条.css' %}?v=4">
 {% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
 <script src="{% static '脚本/书.js' %}?v=3"></script>
 {% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}
@@ -108,10 +110,24 @@
 </div>
 
 {% comment %}
+================================================================ 播放条
+**必须放在 .整页 外面。** 书页.js 换页时做的是 `旧主.innerHTML = 新主.innerHTML`，
+只会换掉 .主区 里的内容；放在外面的 <audio> 碰不到，歌才不会断。
+放进 .整页 里 = 换页必断（这正是之前的问题）。
+{% endcomment %}
+{% include "播放条.html" %}
+
+{% comment %}
 书页.js = 整站「不重载页面」的换页（SPA 式）。放在这三位（书/转屏/鼠标）前面加载：
 它只负责拦链接、换 DOM，全局脚本由它控制「只在第一次加载」，换页时不会重跑。
 {% endcomment %}
 <script src="{% static '脚本/书页.js' %}?v=6"></script>
+{% comment %}
+播放器.js **不能**带 data-页面脚本：那个标记是「每次换页重新插一遍」的意思
+（见 书页.js 的 换脚本）。播放器重跑就等于重新 new 一个 <audio>，歌立马断。
+所以它是普通的全局脚本，整站只加载这一次；换页时它自己不动，音乐就接着放。
+{% endcomment %}
+<script src="{% static '脚本/播放器.js' %}?v=3"></script>
 {% block 脚本 %}{% endblock %}
 <script src="{% static '脚本/转屏.js' %}?v=2"></script>
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>

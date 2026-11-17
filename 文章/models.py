@@ -433,6 +433,15 @@ class 歌曲(models.Model):
     已上架 = models.BooleanField("放在歌单里", default=True)
     排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
     添加时间 = models.DateTimeField("添加时间", default=timezone.now)
+    时长 = models.PositiveIntegerField("时长（秒）", default=0, help_text="本地音频导入时自动填，用于列表显示和进度条")
+    # 歌词原样存 LRC 文本（带 [mm:ss.xx] 时间轴）。空 = 没歌词，前台显示「纯音乐，请欣赏」
+    歌词 = models.TextField("歌词（LRC）", blank=True, default="")
+    # 为什么单独一栏而不是每次请求接口现取：
+    #   歌词是「一首歌一份、基本不变」的数据，现取等于每个访客每次听歌都往网易云打一次，
+    #   既慢又容易被限流（实测并发十来次就 503）。导一次存下来，前台零延迟。
+    歌单们 = models.ManyToManyField(
+        "歌单", blank=True, related_name="歌曲们", verbose_name="属于哪些歌单",
+    )
 
     class Meta:
         verbose_name = verbose_name_plural = "歌曲（emo时间）"
@@ -453,6 +462,44 @@ class 歌曲(models.Model):
 
     def 来源(self):
         return "本地" if self.音频 else "网易云"
+
+    def 时长显示(self):
+        """4:32 这种。没时长（老数据 / 外链）就给空串，列表上不显示那条斜杠。"""
+        if not self.时长:
+            return ""
+        return "%d:%02d" % (self.时长 // 60, self.时长 % 60)
+
+    def 能放(self):
+        """有本地音频就一定能放；只有网易云 ID 的，前台得靠外链，付费歌放不出来。
+
+        为什么不在模板里写 `if 歌.音频`：这个判断到处要用（列表灰掉、队列跳过、
+        播放器换源），写成方法省得每处重复，也免得哪天规则变了漏改。
+        """
+        return bool(self.音频)
+
+
+class 歌单(models.Model):
+    """一个歌单。emo时间左边那一列，点哪个切哪个。
+
+    为什么用多对多而不是外键：一首歌本来就该能同时在「深夜」和「单曲循环」里，
+    这是歌单系统的基本常识，外键会逼着用户二选一。
+    """
+
+    名字 = models.CharField("歌单名", max_length=60, unique=True)
+    说明 = models.CharField("一句话说明", max_length=160, blank=True, default="")
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    建单时间 = models.DateTimeField("建单时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "歌单（emo时间）"
+        ordering = ["排序", "建单时间"]
+        indexes = [models.Index(fields=["排序", "建单时间"])]
+
+    def __str__(self):
+        return self.名字
+
+    def 首数(self):
+        return self.歌曲们.filter(已上架=True).count()
 
 
 class 推荐视频(models.Model):

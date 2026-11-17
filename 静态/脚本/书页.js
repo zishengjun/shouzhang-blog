@@ -261,6 +261,13 @@
     if (链.target && 链.target !== "_self") return;
     if (链.hasAttribute("download")) return;
 
+    // 带 data-不换页 的链接：页面自己管，别当站内跳转接管。
+    // 音乐台的歌曲行就是这样 —— 它要点一下原地放歌，而不是跳到「?歌=N」那个地址。
+    // 为什么不能只靠事.defaultPrevented：下面要 stopPropagation，
+    // 而这里是 capture 阶段，先于页面自己的冒泡监听跑，
+    // 页面的处理器根本没机会 preventDefault（踩过：列表点了没反应）。
+    if (链.closest("[data-不换页]")) return;
+
     var 址;
     try { 址 = new URL(链.href, location.href); } catch (错) { return; }
     if (!可接管(址)) return;

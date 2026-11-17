@@ -88,6 +88,7 @@
       <div class="导航组">
         <div class="后导航标">多媒体</div>
         <a class="后导航项{% if 后台栏目 == '歌单' %} 选中{% endif %}" href="{% url '后台歌单' %}">歌单管理<small>emo时间</small></a>
+        <a class="后导航项{% if 后台栏目 == '歌单夹' %} 选中{% endif %}" href="{% url '后台歌单夹' %}">歌单分组<small>建歌单</small></a>
         <a class="后导航项{% if 后台栏目 == '视频' %} 选中{% endif %}" href="{% url '后台视频' %}">视频管理<small>视频推荐</small></a>
       </div>
 

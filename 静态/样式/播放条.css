@@ -1,0 +1,648 @@
+/* ============================================================
+   常驻播放条
+   ------------------------------------------------------------
+   位置：fixed 在视口底部（不放进 .整页，见 播放条.html 的说明）。
+   风格：继续用手帐那套变量（--帐纸 / --帐墨 / --帐楷 / --帐影）。
+        但**不能直接挂 body.手帐页 下** —— 它要在每一页都好看，
+        而 body 的类会随 SPA 换页变（手帐页 / 首屏页 / 空间页…）。
+        所以变量在这里自己兜一份，缺了就用这里的默认值。
+
+   三种样子（和 emo 页的「深夜来信」是一套东西）：
+     整条  data-形="整"     横在底部：邮票封面 · 控制 · 当前这句歌词 · 进度
+     小条  data-形="小"     一张小信纸：邮票 · 歌名 · 当前歌词（带译文）· 放/停
+                            侧栏里有空就贴进侧栏（data-停靠="侧栏"），不压主区；
+                            屏太矮放不下就自动缩成邮票
+     收起  data-收起="是"   只剩一枚盖了邮戳的小邮票（.播小圆），钉在侧栏右下角
+   ============================================================ */
+
+.播放条 {
+  --播纸: #fffdf7;
+  --播纸深: #f2e9d6;
+  --播墨: #2f2a25;
+  --播墨浅: #6c6257;
+  --播墨淡: #a2977f;
+  --播红: #cf4f39;
+  --播蓝: #4a6fa5;
+  --播铅笔: #8a8790;
+  --播线: rgba(110, 90, 60, .18);
+  --播金: #f1c96b;
+  --播楷: "KaiTi", "STKaiti", "楷体", "Kaiti SC", serif;
+  --播影: 0 -2px 4px rgba(60, 40, 10, .06), 0 -14px 30px -18px rgba(60, 40, 10, .5);
+  --播缓: cubic-bezier(.2, .8, .25, 1);
+  /* 邮票齿孔：边上一圈白边里打满小圆孔，中间整块保留 */
+  --播齿孔:
+    radial-gradient(circle, transparent 1.4px, #000 1.7px) 50% 50% / 5px 5px,
+    linear-gradient(#000, #000) 3.5px 3.5px / calc(100% - 7px) calc(100% - 7px) no-repeat;
+
+  position: fixed;
+  left: var(--帐侧宽, 300px);
+  right: 0;
+  bottom: 0;
+  z-index: 90;               /* 压在纸页上方，但低于抽屉罩（100）和转屏提示（200） */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) auto;
+  grid-template-areas: "左 中 右";
+  align-items: center;
+  gap: 8px 22px;
+  padding: 8px 20px 9px;
+  background: linear-gradient(180deg, rgba(255, 253, 247, .97), rgba(246, 240, 227, .99));
+  border-top: 1.5px solid var(--播线);
+  box-shadow: var(--播影);
+  font-family: var(--播楷);
+  color: var(--播墨);
+  transition: transform .38s var(--播缓), opacity .3s;
+}
+
+/* 没在放歌、也没点过「去挑一首」时整条不露 —— 否则每页都糊着一条空播放器 */
+.播放条[data-有歌="否"],
+.播放条[data-收起="是"] {
+  transform: translateY(calc(100% + 20px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------- 左：邮票封面 + 歌名 */
+.播左 {
+  grid-area: 左;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 封面 = 一枚带齿孔的邮票，微微歪着贴；放歌时轻轻晃 */
+.播封 {
+  position: relative;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 50px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 2px 2px rgba(60, 40, 10, .3));
+}
+
+.播封图 {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--播纸深) center / cover no-repeat;
+  box-shadow: inset 0 0 0 3.5px #fffdf7;
+  font-family: var(--播楷);
+  font-size: 18px;
+  color: var(--播墨淡);
+  -webkit-mask: var(--播齿孔);
+          mask: var(--播齿孔);
+}
+
+.播放条[data-态="放"] .播封 { animation: 播晃 3.2s ease-in-out infinite; }
+
+@keyframes 播晃 {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(2deg) translateY(-1px); }
+}
+
+.播字 { min-width: 0; display: grid; gap: 1px; }
+
+.播歌名 {
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.播歌手 {
+  font-size: 13px;
+  color: var(--播墨浅);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.播歌手 a { color: var(--播红); border-bottom: 1px solid currentColor; }
+
+/* ---------------------------------------------------------- 中：控制 · 当前歌词 · 进度 */
+.播中 {
+  grid-area: 中;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "控 词" "控 进";
+  align-items: center;
+  gap: 0 18px;
+  min-width: 0;
+}
+
+.播控 { grid-area: 控; display: flex; align-items: center; gap: 4px; }
+
+.播钮 {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  background: none;
+  font-family: var(--播楷);
+  font-size: 15px;
+  color: var(--播墨);
+  cursor: pointer;
+  transition: transform .18s var(--播缓), background .2s, border-color .2s;
+}
+
+.播钮:hover {
+  background: rgba(255, 253, 247, .9);
+  border-color: var(--播线);
+  transform: translateY(-1px);
+}
+
+/* 放 / 停：一枚红色封蜡（和 emo 页信纸上那枚一样） */
+.播钮.大 {
+  width: 42px;
+  height: 40px;
+  font-size: 15px;
+  border: 0;
+  border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%;
+  background: radial-gradient(circle at 35% 30%, #e8705a, var(--播红) 55%, #a8392a);
+  box-shadow: inset 0 -2px 3px rgba(80, 15, 5, .35), inset 0 2px 2px rgba(255, 255, 255, .3), 0 3px 6px -2px rgba(120, 40, 20, .5);
+  color: #fffdf7;
+}
+.播钮.大:hover { background: radial-gradient(circle at 35% 30%, #e8705a, #c04430 55%, #9c3524); color: #fffdf7; }
+.播钮.大:active { transform: scale(.94, .9); }
+
+.播钮.小 { width: 28px; height: 28px; font-size: 13px; }
+
+/* 循环方式：开着的给它上色，一眼能看出现在是「顺序」还是「单曲」 */
+.播钮[data-开="是"] { color: var(--播红); border-color: rgba(207, 79, 57, .35); }
+
+.播钮:disabled { opacity: .35; cursor: default; transform: none; }
+.播钮[hidden] { display: none; }
+
+/* 当前这一句歌词：红墨水原句，有翻译时后面跟一段铅笔小字 */
+.播当词 {
+  grid-area: 词;
+  min-width: 0;
+  margin: 0 0 1px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14.5px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.播当原 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--播红);
+  font-weight: 700;
+}
+
+.播当译 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--播铅笔);
+}
+
+.播当译:empty { display: none; }
+
+/* 换句时从下面轻轻冒上来 */
+.播当词.换 > span { animation: 播冒 .35s var(--播缓); }
+
+@keyframes 播冒 {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.播进度 {
+  grid-area: 进;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.播时 {
+  flex: 0 0 auto;
+  min-width: 34px;
+  font-family: var(--播楷);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--播墨浅);
+  text-align: center;
+}
+
+.播进度 input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 4px;
+  accent-color: var(--播红);
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------- 右：按钮 */
+.播右 {
+  grid-area: 右;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 整条时只露「缩小」，小条时只露「展开」 */
+.播放条[data-形="整"] #播展开,
+.播放条[data-形="小"] #播缩小 { display: none; }
+
+/* ============================================================
+   小条：一张小信纸（侧栏里有空就贴进侧栏，见文件末尾「停靠在侧栏」）
+   ------------------------------------------------------------
+     第一行：邮票 · 歌名 / 歌手 ············ ▴ ✕
+     第二行：当前这句（红）+ 译文（铅笔）·· 封蜡
+     底边：一道细细的进度线（--进 由 JS 写）
+   ------------------------------------------------------------
+     纸色：之前那张偏黄的米纸贴在夜空侧栏上太扎眼（用户截图反馈）。
+           现在取站里「歌单分隔卡」那张卡其纸 #e9ddc6 再提亮一点 —— #f0e7d4，
+           红线也压暗，整张小纸像从同一本手帐上撕下来的一页。
+   ============================================================ */
+.播放条[data-形="小"] {
+  left: calc(var(--帐侧宽, 300px) + 22px);
+  right: auto;
+  bottom: 18px;
+  width: min(380px, calc(100vw - var(--帐侧宽, 300px) - 44px));
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "左 右" "中 中";
+  gap: 4px 8px;
+  padding: 12px 12px 12px 26px;
+  border: 0;
+  border-radius: 3px;
+  background:
+    /* 底边进度线 */
+    linear-gradient(var(--播蓝), var(--播蓝)) 0 100% / var(--进, 0%) 2.5px no-repeat,
+    /* 信笺左边那道双红线（配卡其纸，红压暗一点） */
+    linear-gradient(90deg, transparent 0 13px, rgba(190, 80, 58, .32) 13px 14px, transparent 14px 16px, rgba(190, 80, 58, .18) 16px 17px, transparent 17px),
+    /* 左上角一点暖光，往下渐渐压深，像纸的厚度 */
+    linear-gradient(160deg, rgba(255, 253, 245, .85) 0%, rgba(255, 253, 245, 0) 46%),
+    #f0e7d4;
+  box-shadow:
+    inset 0 0 0 1px rgba(110, 85, 55, .12),
+    0 1px 1px rgba(70, 50, 20, .1),
+    0 16px 28px -14px rgba(70, 50, 20, .5);
+  transform: rotate(-.8deg);
+}
+
+/* 顶上一截和纸胶带：换成站里那几种胶带里的杏橙，压在卡其纸上不跳 */
+.播放条[data-形="小"]::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 78px;
+  height: 20px;
+  transform: translateX(-50%) rotate(-3deg);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px),
+    rgba(250, 186, 132, .8);
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 88% 0, 92% 10%, 96% 0, 100% 8%, 97% 30%, 100% 55%, 97% 80%, 100% 100%, 3% 100%, 0 80%, 3% 55%, 0 30%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.播放条[data-形="小"] .播封 { width: 36px; height: 42px; }
+.播放条[data-形="小"] .播歌名 { font-size: 14.5px; }
+.播放条[data-形="小"] .播歌手 { font-size: 12px; }
+
+.播放条[data-形="小"] .播中 {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "词 控";
+  gap: 0 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(207, 79, 57, .22);
+}
+
+/* 小条里只留封蜡：上一首 / 下一首 / 循环 / 进度条 / 词 / 队 都收掉 */
+.播放条[data-形="小"] .播控 > :not(.大),
+.播放条[data-形="小"] .播进度,
+.播放条[data-形="小"] #播词钮,
+.播放条[data-形="小"] #播队列钮 { display: none; }
+
+.播放条[data-形="小"] .播钮.大 { width: 36px; height: 34px; font-size: 13px; }
+
+/* 小条里歌词换成上下两行：原句在上、译文在下，读起来像信纸 */
+.播放条[data-形="小"] .播当词 {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  line-height: 21px;
+}
+
+.播放条[data-形="小"] .播当原,
+.播放条[data-形="小"] .播当译 { max-width: 100%; }
+
+/* ---------------------------------------------------------- 歌词板 / 队列板 */
+/* 浮在播放条上方，像从播放条里抽出来的一张纸 */
+.播词板,
+.播队列板 {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  width: min(400px, calc(100vw - 60px));
+  max-height: min(50vh, 400px);
+  padding: 16px 18px;
+  background: #fffdf7;
+  border: 1.5px solid var(--播线);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px rgba(255, 253, 247, .8),
+    0 -3px 8px rgba(60, 40, 10, .08),
+    0 -22px 40px -18px rgba(60, 40, 10, .55);
+}
+
+.播词板 { right: 20px; }
+.播队列板 { right: 20px; width: min(380px, calc(100vw - 60px)); }
+
+.播词板::after,
+.播队列板::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background: var(--播纸);
+  border-right: 1.5px solid var(--播线);
+  border-bottom: 1.5px solid var(--播线);
+  transform: rotate(45deg);
+}
+.播词板::after { right: 118px; }
+.播队列板::after { right: 88px; }
+
+.播词滚 {
+  max-height: min(44vh, 340px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(110, 90, 60, .3) transparent;
+  scroll-behavior: smooth;
+  padding: 6px 0;
+  font-family: var(--播楷);
+  font-size: 15px;
+  line-height: 2;
+  color: var(--播墨浅);
+  text-align: center;
+}
+
+.播词行 {
+  padding: 1px 6px;
+  transition: color .3s, font-size .3s var(--播缓), opacity .3s;
+  opacity: .55;
+}
+
+.播词行.当前 {
+  color: var(--播红);
+  font-size: 17px;
+  font-weight: 700;
+  opacity: 1;
+}
+
+/* 词板里的译文：铅笔小字跟在原句下面 */
+.播词译 {
+  display: block;
+  margin-top: -6px;
+  font-size: 12.5px;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--播铅笔);
+}
+
+.播词空 {
+  margin: 0;
+  padding: 18px 0;
+  text-align: center;
+  color: var(--播墨淡);
+}
+
+/* 队列 */
+.播队头 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1.5px dashed var(--播线);
+}
+.播队头 b { font-size: 15px; }
+.播队头 span { font-size: 12.5px; color: var(--播墨淡); }
+
+.播队列 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(42vh, 320px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--播线) transparent;
+}
+
+.播队列 li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: 13.5px;
+  color: var(--播墨);
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.播队列 li:hover { color: var(--播红); background: rgba(241, 201, 107, .16); }
+.播队列 li.正放 { color: var(--播红); font-weight: 700; }
+
+.播队列 li .序 {
+  flex: 0 0 auto;
+  min-width: 20px;
+  font-family: var(--播楷);
+  font-size: 12px;
+  color: var(--播墨淡);
+  font-variant-numeric: tabular-nums;
+}
+
+.播队列 li .名 {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.播队列 li .人 {
+  flex: 0 0 auto;
+  max-width: 34%;
+  font-size: 12.5px;
+  color: var(--播墨淡);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------- 收起后：一枚盖了邮戳的小邮票 */
+/* 位置：主区左下角（跳过侧栏），不压住侧栏底部的「写作后台 / 我的账户」。
+   --帐侧宽 和 .播放条 的 left 用的是同一个变量，两处要一起看。 */
+.播小圆 {
+  position: fixed;
+  left: calc(var(--帐侧宽, 300px) + 22px);
+  bottom: 22px;
+  z-index: 91;
+  display: none;
+  width: 46px;
+  height: 54px;
+  padding: 0;
+  border: none;
+  background: #f2e9d6 center / cover no-repeat;
+  box-shadow: inset 0 0 0 3.5px #fffdf7;
+  cursor: pointer;
+  transform: rotate(-5deg);
+  filter: drop-shadow(0 4px 6px rgba(60, 40, 10, .45));
+  transition: transform .25s cubic-bezier(.2, .8, .25, 1);
+  -webkit-mask:
+    radial-gradient(circle, transparent 1.4px, #000 1.7px) 50% 50% / 5px 5px,
+    linear-gradient(#000, #000) 3.5px 3.5px / calc(100% - 7px) calc(100% - 7px) no-repeat;
+          mask:
+    radial-gradient(circle, transparent 1.4px, #000 1.7px) 50% 50% / 5px 5px,
+    linear-gradient(#000, #000) 3.5px 3.5px / calc(100% - 7px) calc(100% - 7px) no-repeat;
+}
+
+.播小圆:hover { transform: rotate(2deg) scale(1.08); }
+
+/* 只有在「有歌」+「已收起」两个条件都成立时才露面 */
+.播放条[data-有歌="是"][data-收起="是"] ~ .播小圆 { display: block; }
+
+/* 盖在邮票右下角的红色邮戳：一个圈 + 三道波浪线 */
+.播小圆::before {
+  content: "";
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgba(207, 79, 57, .8);
+  border-radius: 50%;
+  mix-blend-mode: multiply;
+}
+
+.播小圆::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 30%;
+  height: 12px;
+  background: repeating-linear-gradient(180deg, rgba(207, 79, 57, .7) 0 1.5px, transparent 1.5px 5px);
+  -webkit-mask: radial-gradient(4px 3px at 50% 0, transparent 3px, #000 3.5px) 0 0 / 8px 100%;
+          mask: radial-gradient(4px 3px at 50% 0, transparent 3px, #000 3.5px) 0 0 / 8px 100%;
+  mix-blend-mode: multiply;
+  opacity: .75;
+}
+
+/* 放着的时候轻轻晃（停下就不动），代替原来转圈的唱片 */
+.播小圆[data-态="放"] { animation: 播小晃 3.2s ease-in-out infinite; }
+
+@keyframes 播小晃 {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(3deg) translateY(-2px); }
+}
+
+/* 窄屏：侧栏宽度变了，小条 / 小邮票跟着挪，别掉进侧栏里。
+   1100px 以下侧栏收窄到 248px；700px 以下侧栏变成抽屉（不占位），贴屏幕左边就行。 */
+@media (max-width: 1100px) {
+  .播小圆 { left: calc(var(--帐侧宽, 248px) + 18px); bottom: 18px; }
+  .播放条[data-形="小"] { left: calc(var(--帐侧宽, 248px) + 18px); bottom: 14px; }
+}
+
+@media (max-width: 700px) {
+  .播小圆 { left: 14px; bottom: 14px; }
+  .播放条[data-形="小"] { left: 12px; width: calc(100vw - 24px); }
+}
+
+/* ---------------------------------------------------------- 停靠在侧栏（播放器.js 的 量停靠）
+   小信纸贴进侧栏里「安利」和「写作后台」之间那段空着的夜空，不再压主区的内容；
+   宽度让开右边的线圈（线圈中心在 --帐侧宽 处，左右各 13px）。
+   --停靠底 由 JS 量出来：在那段空白里上下居中。
+   这几条比上面的 [data-形="小"] 多一个属性选择器，所以不用管媒体查询的先后。 */
+.播放条[data-形="小"][data-停靠="侧栏"] {
+  left: 14px;
+  bottom: var(--停靠底, 80px);
+  width: calc(var(--帐侧宽, 300px) - 40px);
+  transform: rotate(1deg);
+}
+
+/* 收起时也要滑下去：不写这一条，上面的 rotate 会把「收起」的 translateY 盖掉 */
+.播放条[data-形="小"][data-停靠="侧栏"][data-收起="是"],
+.播放条[data-形="小"][data-停靠="侧栏"][data-有歌="否"] {
+  transform: translateY(calc(100% + 20px)) rotate(1deg);
+}
+
+/* 小邮票：钉在侧栏右下角（侧栏底那两行小字在左边，右边是空的），也不压主区 */
+.播放条[data-停靠="侧栏"] ~ .播小圆 {
+  left: calc(var(--帐侧宽, 300px) - 90px);
+  bottom: 16px;
+}
+
+/* ---------------------------------------------------------- 主区要给播放条让出高度 */
+/* .主区 是自己滚的容器，底部要留出播放条的高度，
+   否则最后一行内容永远被压在播放条底下点不到。
+   收起 / 小条时只给小邮票、小信纸留一截（滚到底才看得到这段空白，平时不占地方）。
+   不支持 :has() 的浏览器走兜底：保守留 92px，功能不受影响。 */
+body.有播放条 .主区 { padding-bottom: 92px; }
+body.有播放条.首屏页 .主区 { padding-bottom: 0; }
+
+@supports selector(:has(*)) {
+  body.有播放条 .主区:has(~ .播放条[data-形="小"]) { padding-bottom: 130px; }
+  body.有播放条 .主区:has(~ .播放条[data-收起="是"]) { padding-bottom: 80px; }
+  body.有播放条 .主区:has(~ .播放条[data-有歌="否"]) { padding-bottom: 0; }
+  /* 小信纸 / 小邮票停在侧栏里时，主区底下什么也不压，不用留白 */
+  body.有播放条 .主区:has(~ .播放条[data-形="小"][data-停靠="侧栏"]) { padding-bottom: 0; }
+}
+
+/* ---------------------------------------------------------- 窄屏 / 竖屏 */
+@media (max-width: 1100px) {
+  .播放条[data-形="整"] { left: var(--帐侧宽, 248px); padding: 7px 14px 8px; gap: 6px 14px; }
+  .播歌名 { font-size: 14.5px; }
+}
+
+/* 手机横屏（高度很矮）：整条压薄，进度条收掉，只留歌词那一行 */
+@media (max-height: 420px) {
+  .播放条[data-形="整"] { padding: 4px 12px 5px; }
+  .播放条[data-形="整"] .播封 { width: 32px; height: 38px; }
+  .播钮.大 { width: 36px; height: 34px; }
+  .播放条[data-形="整"] .播进度 { display: none; }
+  .播放条[data-形="整"] .播中 { grid-template-areas: "控 词"; }
+  body.有播放条 .主区 { padding-bottom: 60px; }
+}
+
+/* 手机竖屏：站里本来就会盖「把手机横过来看」，这里只保证不挡住那颗跳过按钮 */
+@media (max-width: 700px) {
+  .播放条[data-形="整"] {
+    left: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "左 右" "中 中";
+  }
+  .播词板, .播队列板 { right: 12px; width: calc(100vw - 24px); }
+  body.有播放条 .主区 { padding-bottom: 130px; }
+}
+
+/* 系统开了「减少动效」：晃的、冒的、滑的全都停 */
+@media (prefers-reduced-motion: reduce) {
+  .播放条[data-态="放"] .播封, .播小圆[data-态="放"], .播当词.换 > span { animation: none !important; }
+  .播放条 { transition: none; }
+  .播词滚 { scroll-behavior: auto; }
+}

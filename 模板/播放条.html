@@ -1,0 +1,74 @@
+{% comment %}
+================================================================ 常驻播放条
+放在 基页.html 的 .整页 **外面**，这是「切页不断歌」的唯一实现方式：
+
+  书页.js 换页时做的事是 `旧主.innerHTML = 新主.innerHTML`（见 书页.js:151），
+  只替换 .主区 里的东西。把 <audio> 放在 .整页 外面，
+  SPA 换页时它连碰都碰不到，歌就一直放；整页刷新时它才重建（也才有了 min.css 里的恢复逻辑）。
+
+  为什么不用 fixed 定位的视频小窗或者 iframe：
+    · iframe 嵌网易云外链 —— 跨域拿不到播放状态，也读不到歌词，正是这次要解决的问题
+    · fixed 的 <audio> 隐藏元素 —— 可以，但仍然会跟着 .主区 一起被换掉
+
+不做成「只在 emo 页显示」：
+  用户明确要求「跳到其他页面歌还在」。所以它是全站常驻的，
+  但有歌在放 / 暂停过才露出来（下面 .播放条[data-有歌] 控制），空着的时候不挡视线。
+  界面上留了「收起」按钮，收起后变成右下角一个小唱片，不影响看文章。
+{% endcomment %}
+{% comment %}
+三种样子（data-形 + data-收起）：
+  整条   data-形="整"           横在底部的一整条：邮票封面、控制、进度、一行当前歌词
+  小条   data-形="小"           一张小信纸：邮票 + 歌名 + 当前歌词（带译文）+ 放/停
+                                 —— 别的页面默认就是它；贴在侧栏导航下面那段空白里，不压主区内容
+                                 （屏太矮放不下就自动缩成邮票，见 播放器.js 的 量停靠）
+  收起   data-收起="是"         只剩一颗小邮戳（.播小圆），钉在侧栏右下角，点一下回到小条
+emo 页进来总是整条；别的页面记住用户上次选的是「小条」还是「收起」。
+{% endcomment %}
+<div class="播放条" id="播放条" data-有歌="否" data-收起="否" data-形="整" data-态="停" aria-label="音乐播放器">
+  <audio id="全站音频" preload="metadata"></audio>
+
+  <div class="播左">
+    {% comment %}封面做成一枚带齿孔的邮票（和 emo 页信封上那枚是同一张）；小条里点它 = 展开{% endcomment %}
+    <button class="播封" type="button" id="播封" aria-label="展开播放器">
+      <span class="播封图" id="播封图">♪</span>
+    </button>
+    <div class="播字">
+      <b class="播歌名" id="播歌名">还没有放歌</b>
+      <span class="播歌手" id="播歌手">去 <a href="{% url 'emo' %}">emo时间</a> 挑一首</span>
+    </div>
+  </div>
+
+  <div class="播中">
+    <div class="播控">
+      <button class="播钮" type="button" id="播上一首" aria-label="上一首">⏮</button>
+      <button class="播钮 大" type="button" id="播播放" aria-label="播放">▶</button>
+      <button class="播钮" type="button" id="播下一首" aria-label="下一首">⏭</button>
+      <button class="播钮 小" type="button" id="播循环" aria-label="循环方式" title="顺序播放">🔁</button>
+    </div>
+    {% comment %}当前这一句歌词：唱到哪句换哪句；有翻译时底下跟一行铅笔小字{% endcomment %}
+    <p class="播当词" id="播当词" aria-live="off"><span class="播当原" id="播当原">♪</span><span class="播当译" id="播当译"></span></p>
+    <div class="播进度">
+      <span class="播时" id="播已放">0:00</span>
+      <input type="range" id="播进度条" min="0" max="1000" value="0" aria-label="播放进度">
+      <span class="播时" id="播总长">0:00</span>
+    </div>
+  </div>
+
+  <div class="播右">
+    <button class="播钮 小" type="button" id="播词钮" aria-label="显示歌词" title="整首歌词">词</button>
+    <button class="播钮 小" type="button" id="播队列钮" aria-label="播放队列" title="接下来放什么">队</button>
+    <button class="播钮 小 形钮" type="button" id="播缩小" aria-label="缩小成小信纸" title="缩小">▾</button>
+    <button class="播钮 小 形钮" type="button" id="播展开" aria-label="展开成整条" title="展开">▴</button>
+    <button class="播钮 小" type="button" id="播收起" aria-label="收起成一枚邮戳" title="收起">✕</button>
+  </div>
+
+  {% comment %}歌词面板：桌面端贴在播放条上方展开，横条列表页则由页面自己决定放哪{% endcomment %}
+  <div class="播词板" id="播词板" hidden>
+    <div class="播词滚" id="播词滚"><p class="播词空">这首没有歌词</p></div>
+  </div>
+
+  <div class="播队列板" id="播队列板" hidden>
+    <div class="播队头"><b>接下来放</b><span id="播队说明">顺序 · 循环</span></div>
+    <ol class="播队列" id="播队列"></ol>
+  </div>
+</div>

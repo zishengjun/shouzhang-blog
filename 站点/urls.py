@@ -25,6 +25,8 @@ urlpatterns = [
     path("空间/", 视图.空间, name="空间"),
     path("商店/", 视图.商店, name="商店"),   # 老地址，自动跳空间
     path("emo/", 视图.emo, name="emo"),
+    # 歌词按需取：列表页只放一首词的量，其余点哪首取哪首（见 视图.歌词接口）
+    path("emo/词/<int:编号>/", 视图.歌词接口, name="歌词接口"),
     path("文章/<str:别名>/", 视图.文章页, name="文章页"),
     path("分类/<str:别名>/", 视图.分类页, name="分类页"),
     path("标签/<str:别名>/", 视图.标签页, name="标签页"),
@@ -60,6 +62,8 @@ urlpatterns = [
     path("写/附件/", 后台.附件管理, name="附件管理"),
     # 多媒体：emo时间的歌单、视频推荐的片单
     path("写/歌单/", 后台.歌单管理, name="后台歌单"),
+    # 歌单「夹」本身（建 / 改名 / 删 / 排序）——和上面那个管歌的页不同，见视图注释
+    path("写/歌单夹/", 后台.歌单夹管理, name="后台歌单夹"),
     path("写/歌单/新/", 后台.编辑歌曲, name="后台歌曲新"),
     path("写/歌单/<int:编号>/", 后台.编辑歌曲, name="后台歌曲改"),
     path("写/视频/", 后台.视频管理, name="后台视频"),
@@ -173,9 +177,99 @@ def _是附件(路径):
     return 第一段 == 附件目录
 
 
+def _带范围发文件(请求, path, 根):
+    """发文件，并且**支持 Range 请求**（音频/视频拖进度条靠它）。
+
+    为什么不能直接用 django.views.static.serve：
+        Django 5.2 的 serve() 不认 HTTP_RANGE，永远回 200 + 整个文件。
+        浏览器这边表现就是：
+          · audio.currentTime = 100 设不进去（设了立刻弹回 0）
+          · 进度条拖不动，歌词永远停在第 0 句
+          · 8MB 的歌每次都要从头下完才能开始放
+        实测确认过：请求带 Range 仍然回 200、没有 Content-Range。
+
+    只对「可能是音视频」的文件走这条路，别的（图片、附件）维持原样 ——
+    那些没必要多这几行判断，而且它们有各自的缓存/权限逻辑。
+    """
+    import mimetypes
+
+    全路径 = os.path.join(根, path.replace("/", os.sep))
+    if not os.path.isfile(全路径):
+        return serve(请求, path, document_root=根)
+
+    范围 = 请求.META.get("HTTP_RANGE") or ""
+    后缀 = os.path.splitext(path)[1].lower()
+    if not 范围 or 后缀 not in {".mp3", ".m4a", ".aac", ".ogg", ".wav", ".flac",
+                                ".mp4", ".webm", ".ogv", ".mov", ".m4v"}:
+        回应 = serve(请求, path, document_root=根)
+        # 即使是整份发送，也得告诉浏览器「我支持范围请求」，
+        # 否则 Safari 这类浏览器会直接判定「不能 seek」。
+        if 后缀 in {".mp3", ".m4a", ".aac", ".ogg", ".wav", ".flac",
+                    ".mp4", ".webm", ".ogv", ".mov", ".m4v"}:
+            回应["Accept-Ranges"] = "bytes"
+        return 回应
+
+    # ---- 解析 "bytes=start-end"
+    import re
+
+    总长 = os.path.getsize(全路径)
+    匹配 = re.match(r"bytes=(\d*)-(\d*)$", 范围.strip())
+    if not 匹配:
+        from django.http import HttpResponse
+
+        回应 = HttpResponse(status=416)
+        回应["Content-Range"] = "bytes */%d" % 总长
+        return 回应
+
+    起文, 止文 = 匹配.group(1), 匹配.group(2)
+    if 起文:
+        起 = int(起文)
+        止 = int(止文) if 止文 else 总长 - 1
+    elif 止文:
+        # "bytes=-500" = 最后 500 字节
+        起 = max(0, 总长 - int(止文))
+        止 = 总长 - 1
+    else:
+        from django.http import HttpResponse
+
+        return HttpResponse(status=416)
+
+    止 = min(止, 总长 - 1)
+    if 起 > 止 or 起 >= 总长:
+        from django.http import HttpResponse
+
+        回应 = HttpResponse(status=416)
+        回应["Content-Range"] = "bytes */%d" % 总长
+        return 回应
+
+    长度 = 止 - 起 + 1
+
+    def 片():
+        with open(全路径, "rb") as 文件:
+            文件.seek(起)
+            剩 = 长度
+            while 剩 > 0:
+                块 = 文件.read(min(64 * 1024, 剩))
+                if not 块:
+                    break
+                剩 -= len(块)
+                yield 块
+
+    from django.http import StreamingHttpResponse
+
+    回应 = StreamingHttpResponse(
+        片(), status=206,
+        content_type=mimetypes.guess_type(全路径)[0] or "application/octet-stream",
+    )
+    回应["Content-Length"] = str(长度)
+    回应["Content-Range"] = "bytes %d-%d/%d" % (起, 止, 总长)
+    回应["Accept-Ranges"] = "bytes"
+    return 回应
+
+
 def 上传视图(请求, path):
     if not _是附件(path):
-        return serve(请求, path, document_root=settings.MEDIA_ROOT)
+        return _带范围发文件(请求, path, settings.MEDIA_ROOT)
 
     from django.http import HttpResponse
 
@@ -184,11 +278,11 @@ def 上传视图(请求, path):
     规矩 = 附件权限.objects.filter(路径=path).first()
     if 规矩 is None:
         # 没登记过：当公开。这样老附件不会因为升级而全部 404。
-        return serve(请求, path, document_root=settings.MEDIA_ROOT)
+        return _带范围发文件(请求, path, settings.MEDIA_ROOT)
 
     能, 原因 = 规矩.能下吗(请求.user, 签到天数(请求.user))
     if 能:
-        return serve(请求, path, document_root=settings.MEDIA_ROOT)
+        return _带范围发文件(请求, path, settings.MEDIA_ROOT)
 
     # 不能下：给一个说明页，而不是冷冰冰的 404 ——
     # 对方是真人（想拿文件的人），告诉他差什么、怎么补，比拒绝更有用。
