@@ -177,18 +177,34 @@
 
 .播钮.小 { width: 28px; height: 28px; font-size: 13px; }
 
-/* 循环方式：三种状态要一眼分得开
-   以前三档共用一个 🔁、点了只改 title，看着像「按了没反应」（用户反馈）。
-   现在图标由 JS 换（顺序 ⇥ / 列表 🔁 / 单曲 🔂），这里负责：
-     · 循环开着（列表 / 单曲）就上红 —— 和「顺序」区分
-     · 单曲再压一个小圆点，表示只这一首
-   顺序态用一个「›|」形的字符，比 🔁 更能说明「放到头就停」。 */
-#播循环 {
+/* 循环方式：三张 inline SVG（顺序 / 列表 / 单曲），由 播放器.js 的 画循环钮 换。
+   以前三档共用一个 emoji、点了只改 title，看着像「按了没反应」（用户反馈）；
+   后来拿 ⇥ 凑数又被嫌敷衍 —— 现在三张图同一套画法：2px 圆头墨线。
+   这里负责墨线样式和「循环开着就上红」，图标本身在 JS 里。
+   选 .循环钮 而不是 #播循环：id 选择器看着更「强」，但只要按钮换个 id
+   或者被 clone 到别处（比如放大看图标），fill:none 就失效，整块变成黑实心（踩过）。 */
+.循环钮 {
   width: 30px;
   height: 30px;
-  font-size: 15px;
-  line-height: 1;
+  padding: 0;
 }
+
+.循环钮 svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+  transition: transform .18s var(--播缓);
+}
+
+/* 保险两道：SVG 上的 fill="none" 是 HTML 里写的（挪到哪儿都空心），
+   这里再声明一次给内联样式和 !important 之类的意外兜底。 */
+.循环钮 svg,
+.循环钮 svg path { fill: none; }
 
 .播钮[data-开="是"] {
   color: var(--播红);
@@ -196,23 +212,11 @@
   background: rgba(207, 79, 57, .07);
 }
 
-/* 单曲循环：底下一个小点，和列表循环分开 */
-#播循环[data-循环="单曲循环"]::after {
-  content: "";
-  position: absolute;
-  bottom: 2px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-#播循环 { position: relative; }
+/* 顺序态不上红，但线条要够实，别显得比别的键虚弱 */
+.循环钮[data-循环="顺序"] { color: var(--播墨浅); }
 
 /* 按下去那一下给个回弹，手上有反馈 */
-#播循环:active { transform: scale(.9); }
+.循环钮:active svg { transform: scale(.86); }
 
 .播钮:disabled { opacity: .35; cursor: default; transform: none; }
 .播钮[hidden] { display: none; }
@@ -367,13 +371,14 @@
 /* 小条里只留封蜡 + 循环键：上一首 / 下一首 / 进度条 / 词 / 队 都收掉
    循环键留着 —— 以前它也被收掉，在别的页面上（用户日常就在那儿听）根本点不到，
    反馈成「这个键按不动」。它只有 30px，塞得进第二行。 */
-.播放条[data-形="小"] .播控 > :not(.大):not(#播循环),
+.播放条[data-形="小"] .播控 > :not(.大):not(.循环钮),
 .播放条[data-形="小"] .播进度,
 .播放条[data-形="小"] #播词钮,
 .播放条[data-形="小"] #播队列钮 { display: none; }
 
 /* 小条里的循环键缩小一点，和封蜡并排 */
-.播放条[data-形="小"] #播循环 { width: 26px; height: 26px; font-size: 13px; }
+.播放条[data-形="小"] .循环钮 { width: 26px; height: 26px; }
+.播放条[data-形="小"] .循环钮 svg { width: 16px; height: 16px; }
 
 .播放条[data-形="小"] .播钮.大 { width: 36px; height: 34px; font-size: 13px; }
 

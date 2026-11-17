@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="{% static '样式/书.css' %}?v=4">
 <link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
 {% comment %}全站播放条：样式小、每页都用得上，直接挂在基页。脚本在 body 末尾只加载一次。{% endcomment %}
-<link rel="stylesheet" href="{% static '样式/播放条.css' %}?v=5">
+<link rel="stylesheet" href="{% static '样式/播放条.css' %}?v=6">
 {% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
 <script src="{% static '脚本/书.js' %}?v=3"></script>
 {% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}
@@ -127,7 +127,7 @@
 （见 书页.js 的 换脚本）。播放器重跑就等于重新 new 一个 <audio>，歌立马断。
 所以它是普通的全局脚本，整站只加载这一次；换页时它自己不动，音乐就接着放。
 {% endcomment %}
-<script src="{% static '脚本/播放器.js' %}?v=4"></script>
+<script src="{% static '脚本/播放器.js' %}?v=5"></script>
 {% block 脚本 %}{% endblock %}
 <script src="{% static '脚本/转屏.js' %}?v=2"></script>
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>
