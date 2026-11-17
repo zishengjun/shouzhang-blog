@@ -295,6 +295,25 @@ button.帐目录行 {
   height: 100%;
   border: 0;
   background: #000;
+  /* 高清是 <video> 直接放的，用 contain 别把画面拉伸变形 */
+  object-fit: contain;
+}
+
+/* 右上角那枚画质小标：一眼看到现在放的是多少 P
+   （这块原来是官方 iframe 的 480P，现在走本站代理能有 1080P） */
+.院清晰 {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: rgba(20, 16, 12, .6);
+  font-family: var(--帐楷);
+  font-size: 11.5px;
+  letter-spacing: .06em;
+  color: #fff8e8;
+  pointer-events: none;
 }
 
 /* 开映前：海报 + 一颗白色大播放钮；没封面就是一张汽水色彩条 */

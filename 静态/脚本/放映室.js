@@ -81,27 +81,218 @@
     院.dataset.状态 = "停";
   }
 
+  /* ==== 高清：走本站代理的 1080P，不再用官方 iframe 的 480P ====
+     背景：B 站官方嵌入播放器在不登录时只给 480P。但它的 playurl 接口带
+     try_look=1 时会返回真实 1080P 轨道（已实测，1920×1080 能取到流）。
+     本站后端 /视频/取流/<BV>/ 负责要地址，/视频/代理/ 负责同源转发。
+
+     DASH 的麻烦：画面和声音是两个文件，<video> 只能吃一个。
+     所以用 MSE 把两个 SourceBuffer（一个放画面、一个放声音）拼进同一个 <video>。
+     取流失败（网络、B站改规则、视频下架）就回落到官方 iframe，不能让银幕白屏。 */
+  var 取流前缀 = "/视频/取流/";
+
+  function 播高清(片, 容器) {
+    var 播放器 = document.createElement("video");
+    播放器.controls = true;
+    播放器.autoplay = true;
+    播放器.setAttribute("playsinline", "");
+    if (片.封面) 播放器.poster = 片.封面;
+    容器.appendChild(播放器);
+
+    // 画质小标，让人一眼看到现在是多少 P
+    var 标 = document.createElement("span");
+    标.className = "院清晰";
+    标.textContent = "加载中…";
+    容器.appendChild(标);
+
+    var 失败 = function (为什么) {
+      if (window.console) console.warn("高清取流失败：", 为什么);
+      // 回落官方 iframe（480P，但能看）
+      容器.innerHTML = "";
+      挂官方播放器(片, 容器);
+    };
+
+    fetch(取流前缀 + encodeURIComponent(片.B站号) + "/", { credentials: "same-origin" })
+      .then(function (回) {
+        if (!回.ok) throw new Error("取流接口 " + 回.status);
+        return 回.json();
+      })
+      .then(function (包) {
+        if (!包.画面) throw new Error(包.错 || "没有画面轨道");
+        标.textContent = 包.清晰 || "高清";
+        return 拼MSE(播放器, 包);
+      })
+      .catch(function (错) { 失败(错 && 错.message); });
+
+    /* 用 MSE 把画面轨和声音轨拼进同一个 <video>。
+       ===== 核心难点：MSE 只能吃「完整分片」=====
+       B 站高清是分片 MP4（ftyp + moov + sidx + [moof+mdat]×N）。
+       appendBuffer 必须一次吃下一条完整的 moof+mdat；
+       按固定字节数硬切会把分片切散，浏览器直接报
+       "Failed to execute 'appendBuffer'"（实测踩过）。
+       所以后端把 sidx 里的分片表算好一起给过来，这里照着表一片片取。
+       这样既不用整段下载（48MB 要等很久），也不会切碎。 */
+    function 拼MSE(视频, 包) {
+      if (!window.MediaSource && !window.ManagedMediaSource) {
+        throw new Error("浏览器不支持 MediaSource");
+      }
+      var MSE = window.MediaSource || window.ManagedMediaSource;
+      var 源 = new MSE();
+      视频.src = URL.createObjectURL(源);
+
+      return new Promise(function (好, 坏) {
+        var 出过错 = false;
+        var 能播了 = false;
+
+        function 报错(错) {
+          if (出过错) return;
+          出过错 = true;
+          坏(错);
+        }
+
+        视频.addEventListener("canplay", function () {
+          if (!能播了 && !出过错) { 能播了 = true; 好(); }
+        });
+
+        源.addEventListener("sourceopen", function () {
+          var 任务 = [];
+          if (包.画面) 任务.push({ 名: "画面", 址: 包.画面, 片: 包.画面片 || [] });
+          if (包.声音) 任务.push({ 名: "声音", 址: 包.声音, 片: 包.声音片 || [] });
+          if (!任务.length) return 报错(new Error("没有轨道"));
+
+          var 全部完 = 0;
+
+          任务.forEach(function (务) {
+            /* 画面用什么 codec，取决于后端选的是哪条轨（编码字段）。
+               B 站同一分辨率有 H.265 / H.264 / AV1 三种，很多浏览器
+               MSE 不支持 H.265，写错 codec 串会在 appendBuffer 时直接报错。 */
+            var 型;
+            if (务.名 === "画面") {
+              var 编 = 包.编码 || "avc1";
+              if (编 === "hev1") 型 = 'video/mp4; codecs="hev1.1.6.L120.90"';
+              else if (编 === "av01") 型 = 'video/mp4; codecs="av01.0.08M.08"';
+              else 型 = 'video/mp4; codecs="avc1.640028"';
+            } else {
+              型 = 'audio/mp4; codecs="mp4a.40.2"';
+            }
+            if (!MSE.isTypeSupported || !MSE.isTypeSupported(型)) {
+              // 兜底：换一个更常见的写法再试
+              if (务.名 === "画面") {
+                型 = MSE.isTypeSupported('video/mp4; codecs="avc1.42E01E"')
+                  ? 'video/mp4; codecs="avc1.42E01E"'
+                  : 'video/mp4; codecs="avc1.640028"';
+              } else {
+                型 = 'audio/mp4; codecs="mp4a.40.2"';
+              }
+            }
+            var 缓冲;
+            try {
+              缓冲 = 源.addSourceBuffer(型);
+            } catch (错) {
+              return 报错(new Error(务.名 + " 加不进 MSE：" + 错.message));
+            }
+
+            /** 追加一段，等 updateend */
+            function 塞(数据) {
+              return new Promise(function (塞好, 塞坏) {
+                function 成() {
+                  缓冲.removeEventListener("updateend", 成);
+                  缓冲.removeEventListener("error", 败);
+                  塞好();
+                }
+                function 败() {
+                  缓冲.removeEventListener("updateend", 成);
+                  缓冲.removeEventListener("error", 败);
+                  塞坏(new Error(务.名 + " 追加失败（分片被切碎？）"));
+                }
+                缓冲.addEventListener("updateend", 成);
+                缓冲.addEventListener("error", 败);
+                缓冲.appendBuffer(数据);
+              });
+            }
+
+            var 表 = 务.片;
+            if (!表.length) {
+              // 后端没给分片表：退回整段下载（片子短也能用）
+              fetch(务.址, { credentials: "same-origin" })
+                .then(function (回) { return 回.arrayBuffer(); })
+                .then(function (全都) { return 塞(全都); })
+                .then(function () {
+                  全部完 += 1;
+                  if (全部完 === 任务.length && !出过错) {
+                    try { if (源.readyState === "open") 源.endOfStream(); } catch (错) { /* 已结束 */ }
+                  }
+                })
+                .catch(报错);
+              return;
+            }
+
+            /* 一片一片按顺序取。前 6 片先塞（够开播了），
+               后面的慢慢补 —— 不阻塞首次播放。 */
+            var 序 = 0;
+            function 下一片() {
+              if (出过错 || 序 >= 表.length) {
+                if (序 >= 表.length) {
+                  全部完 += 1;
+                  if (全部完 === 任务.length && !出过错) {
+                    try { if (源.readyState === "open") 源.endOfStream(); } catch (错) { /* 已结束 */ }
+                  }
+                }
+                return Promise.resolve();
+              }
+              var 段 = 表[序];
+              序 += 1;
+              return fetch(务.址, {
+                credentials: "same-origin",
+                headers: { Range: "bytes=" + 段.起 + "-" + 段.止 }
+              })
+                .then(function (回) {
+                  if (!回.ok && 回.status !== 206) throw new Error(务.名 + " 第 " + 序 + " 片 " + 回.status);
+                  return 回.arrayBuffer();
+                })
+                .then(function (块) { return 塞(块); })
+                .then(下一片);
+            }
+            下一片().catch(报错);
+          });
+        });
+
+        // 兜底：真等不到就回落 official iframe，别让人对着黑屏
+        setTimeout(function () {
+          if (视频.readyState < 2 && !出过错) 报错(new Error("超时"));
+        }, 15000);
+      });
+    }
+  }
+
+  function 挂官方播放器(片, 容器) {
+    var 播放器 = document.createElement("iframe");
+    播放器.src = "//player.bilibili.com/player.html?bvid=" + encodeURIComponent(片.B站号) + "&autoplay=1&danmaku=0&high_quality=1";
+    播放器.setAttribute("allowfullscreen", "true");
+    播放器.setAttribute("allow", "autoplay; fullscreen; picture-in-picture");
+    播放器.setAttribute("scrolling", "no");
+    播放器.setAttribute("frameborder", "0");
+    播放器.title = 片.标题;
+    容器.appendChild(播放器);
+  }
+
   function 开映() {
     var 片 = 清单[当前序];
     画面.innerHTML = "";
-    var 播放器;
     if (片.本地) {
-      播放器 = document.createElement("video");
+      var 播放器 = document.createElement("video");
       播放器.src = 片.本地;
       播放器.controls = true;
       播放器.autoplay = true;
       播放器.setAttribute("playsinline", "");
       if (片.封面) 播放器.poster = 片.封面;
+      画面.appendChild(播放器);
+    } else if (片.B站号) {
+      // B 站的片：先试 1080P（本站代理），取不到再回落官方 iframe
+      播高清(片, 画面);
     } else {
-      播放器 = document.createElement("iframe");
-      播放器.src = "//player.bilibili.com/player.html?bvid=" + encodeURIComponent(片.B站号) + "&autoplay=1&danmaku=0&high_quality=1";
-      播放器.setAttribute("allowfullscreen", "true");
-      播放器.setAttribute("allow", "autoplay; fullscreen; picture-in-picture");
-      播放器.setAttribute("scrolling", "no");
-      播放器.setAttribute("frameborder", "0");
-      播放器.title = 片.标题;
+      挂官方播放器(片, 画面);
     }
-    画面.appendChild(播放器);
     院.dataset.状态 = "映";
   }
 

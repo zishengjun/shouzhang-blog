@@ -1,0 +1,394 @@
+# -*- coding: utf-8 -*-
+"""B 站高清取流（放映室用）
+
+为什么单独一个文件：这块和别处不一样 —— 它要去 B 站取第三方视频流，
+规则、参数、过期时间都是 B 站定的，单独放一处好维护，也免得污染 views.py。
+
+===== 它解决什么 =====
+B 站官方嵌入播放器（player.bilibili.com）在不登录时只给 480P。
+但 playurl 接口加一个 **try_look=1**（「未登录也试试看高清」），
+就会返回真实的 1080P 轨道 —— 实测 1920×1080、码率 1.68Mbps，能取到流。
+
+===== DASH 有个麻烦 =====
+B 站高清是 DASH 格式：**画面和声音是两个文件**，直接丢给 <video> 只有一边。
+所以前端要用 MSE（MediaSource）把两条轨拼起来，而那要求同源 ——
+于是这里做两件事：
+  1. /视频/取流/<BV号>/  → 返回 {视频: 本站代理地址, 音频: 本站代理地址, ...}
+  2. /视频/代理/?u=真实地址 → 同源转发，支持 Range（拖进度条要靠它）
+
+===== 链接会过期 =====
+B 站给的流地址带 deadline，大约 2 小时。所以**不缓存死**，每次取流都现要。
+前端每次开映调一次取流接口就行，代价很小。
+
+===== 边界 =====
+· 只用 try_look（B 站自己给未登录访客的口子），不碰用户账号、不要 SESSDATA
+· 只代理 bilibili 系的地址（见 _可代理），不做通用代理被人当跳板用
+· 取流失败时前端会回落到官方 iframe，不会白屏
+"""
+import json
+import urllib.parse
+import urllib.request
+
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
+
+# B 站接口不认 Python 默认的 UA，会直接 403
+_B站头 = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Referer": "https://www.bilibili.com/",
+}
+
+# 只允许代理这些域名下的地址：防止本接口被人当成开放代理
+_可代理域 = (
+    ".bilivideo.com",
+    ".bilivideo.cn",
+    ".hdslb.com",
+    ".bilibili.com",
+)
+
+_BV长度 = 12
+
+
+def _取json(址, 超时=15):
+    with urllib.request.urlopen(urllib.request.Request(址, headers=_B站头), timeout=超时) as 回:
+        return json.loads(回.read().decode("utf-8"))
+
+
+def 取视频流(请求, 号):
+    """给放映室用：拿一部 B 站视频的 1080P（尽量高）画面轨 + 声音轨。
+
+    返回的地址是本站的代理地址，前端可以直接喂给 MSE。
+    """
+    try:
+        包 = _要流地址((号 or "").strip())
+    except ValueError as 错:
+        return JsonResponse({"错": str(错)}, status=400)
+    except Exception as 错:
+        return JsonResponse({"错": str(错)}, status=502)
+
+    # 顺手把分片表算出来给前端：MSE 只能吃完整分片（见 _解析sidx 的说明）。
+    # 算不出来不算错 —— 前端会退回「整段下载」那条老路。
+    for 键 in ("画面", "声音"):
+        原 = 包.get(键) or ""
+        if not 原:
+            包[键 + "片"] = []
+            continue
+        try:
+            址 = urllib.parse.unquote(原.split("u=", 1)[1])
+            总 = _要总长(址)
+            包[键 + "总长"] = 总
+            包[键 + "片"] = _扫分片(址, 总)
+        except Exception as 错:
+            包[键 + "片"] = []
+            包[键 + "片错"] = str(错)
+
+    return JsonResponse(包)
+
+
+def _要流地址(号):
+    """要一部片的播放地址（核心逻辑，取视频流 和 分片表 都用它）。"""
+    if not (号.startswith("BV") and len(号) == _BV长度):
+        raise ValueError("BV 号不对")
+
+    # 先要 cid：playurl 必须带
+    看 = _取json("https://api.bilibili.com/x/web-interface/view?bvid=" + 号)
+    if 看.get("code") != 0:
+        raise RuntimeError("B 站没给这个视频：%s" % 看.get("message"))
+
+    页们 = 看["data"].get("pages") or []
+    if not 页们:
+        raise RuntimeError("这个视频没有分P")
+    cid = 页们[0]["cid"]
+
+    # try_look=1 是拿到高清的关键；qn=120 要最高，B 站按能力给
+    参 = urllib.parse.urlencode({
+        "bvid": 号, "cid": cid, "qn": 120, "fnval": 16, "fourk": 1, "try_look": 1,
+    })
+    播 = _取json("https://api.bilibili.com/x/player/playurl?" + 参)
+    if 播.get("code") != 0:
+        raise RuntimeError("B 站拒绝取流：%s" % 播.get("message"))
+
+    数 = 播["data"]
+    轨组 = 数.get("dash") or {}
+    视们 = 轨组.get("video") or []
+    音们 = 轨组.get("audio") or []
+    if not 视们:
+        raise RuntimeError("这个视频没有可取的画面轨")
+
+    # ===== 选哪条轨：优先 H.264（avc1），其次才看分辨率 =====
+    # 为什么不能简单取「码率最高那条」：B 站同一分辨率会给好几条编码 ——
+    #   hev1(H.265) / avc1(H.264) / av01(AV1)
+    # 其中 H.265 码率最低、体积最小，B 站常把它排前面；
+    # 但很多浏览器（尤其 Windows 上的 Chrome/Edge，没装 HEVC 扩展时）
+    # MSE 根本不支持 hev1，appendBuffer 直接报错（实测踩过两次）。
+    # 所以先按「浏览器一定能解」的 H.264 挑，同一个编码里再取分辨率最高的。
+    # 万一某个视频没有 H.264 轨，才退回按分辨率取。
+    _编 = 7   # codecid: 7=avc1(H.264), 12=hev1(H.265), 13=av01(AV1)
+
+    def 排序(v):
+        return (
+            1 if v.get("codecid") == _编 else 0,   # H.264 优先
+            v.get("height") or 0,
+            v.get("bandwidth") or 0,
+        )
+
+    视 = max(视们, key=排序)
+    音 = max(音们, key=lambda a: (a.get("bandwidth") or 0)) if 音们 else None
+
+    return {
+        "标题": 看["data"].get("title", ""),
+        "画面": 代理地址(视.get("baseUrl") or 视.get("base_url") or ""),
+        "声音": 代理地址(音.get("baseUrl") or 音.get("base_url") or "") if 音 else "",
+        "宽": 视.get("width"),
+        "高": 视.get("height"),
+        # 告诉前端这条轨是什么编码，前端好写对 MSE 的 codec 串
+        "编码": {7: "avc1", 12: "hev1", 13: "av01"}.get(视.get("codecid"), "avc1"),
+        "清晰": _画质名(视.get("height")),
+        "分P": [{"cid": p["cid"], "标题": p.get("part", "")} for p in 页们],
+    }
+
+
+def _画质名(高):
+    if not 高:
+        return ""
+    if 高 >= 1080:
+        return "%dP" % 高
+    return "%dP" % 高
+
+
+def _可代理(址):
+    """只放行 B 站的视频/图片域名，别的一律拒绝。"""
+    try:
+        解 = urllib.parse.urlparse(址)
+    except Exception:
+        return False
+    主机 = (解.hostname or "").lower()
+    if not 主机:
+        return False
+    return any(主机.endswith(域.lstrip(".")) for 域 in _可代理域)
+
+
+def 代理流(请求):
+    """同源转发 B 站的流：支持 Range，前端才能拖进度条。
+
+    为什么必须代理：B 站的流地址是跨域的，MSE 要求同源（或带 CORS 头允许），
+    代理一层最稳，也顺便把 Referer 带对了（不带会被 B 站拒绝）。
+    """
+    原址 = (请求.GET.get("u") or "").strip()
+    if not 原址 or not _可代理(原址):
+        return HttpResponse("不允许的地址", status=403)
+
+    头 = dict(_B站头)
+    # 把浏览器的 Range 原样转过去，B 站会回 206 + Content-Range
+    段 = 请求.META.get("HTTP_RANGE")
+    if 段:
+        头["Range"] = 段
+
+    try:
+        回 = urllib.request.urlopen(urllib.request.Request(原址, headers=头), timeout=30)
+    except Exception as 错:
+        return HttpResponse("取流失败：%s" % 错, status=502)
+
+    def 边读边发():
+        try:
+            while True:
+                块 = 回.read(64 * 1024)
+                if not 块:
+                    break
+                yield 块
+        finally:
+            回.close()
+
+    响应 = StreamingHttpResponse(
+        边读边发(),
+        status=回.status,
+        content_type=回.headers.get("Content-Type") or "application/octet-stream",
+    )
+    # 这两行是拖进度条的关键：告诉浏览器「支持分段」+ 总长多少
+    长度 = 回.headers.get("Content-Range")
+    if 长度:
+        响应["Content-Range"] = 长度
+    if 回.headers.get("Content-Length"):
+        响应["Content-Length"] = 回.headers["Content-Length"]
+    响应["Accept-Ranges"] = "bytes"
+    # 允许同一源下的 <video> / MSE 用；不需要开 CORS（同源）
+    响应["Cache-Control"] = "no-store"
+    return 响应
+
+
+def 分片表(请求):
+    """把一部片的视频轨切成「MSE 能整段吃下去」的分片清单。
+
+    ===== 为什么需要这个接口 =====
+    B 站的高清是分片 MP4（fMP4）：ftyp + moov + sidx + [moof + mdat] × N。
+    MSE 的 appendBuffer 必须拿到**完整的分片**（moof 头 + 它对应的 mdat），
+    按固定字节数（比如 1MB）硬切会把 moof 和 mdat 切散，
+    浏览器报 "Failed to execute appendBuffer"（实测踩过）。
+
+    所以这里先把整个文件扫一遍，找出每个 moof 的偏移，
+    再按「上一段结束 ~ 这一段结束」划出分片，前端照单取就不会碎。
+
+    返回：
+      {总长, 片们: [{起, 止}], 清晰, 宽, 高}
+    分片一般 120~170KB，一条 33 分钟的视频三百多条 —— 数组不大，一次给完。
+    """
+    号 = (请求.GET.get("号") or "").strip()
+    轨 = (请求.GET.get("轨") or "画面").strip()
+    if not (号.startswith("BV") and len(号) == _BV长度):
+        return JsonResponse({"错": "BV 号不对"}, status=400)
+
+    try:
+        包 = _要流地址(号)
+    except Exception as 错:
+        return JsonResponse({"错": str(错)}, status=502)
+
+    原址 = 包.get("画面" if 轨 != "声音" else "声音")
+    if not 原址:
+        return JsonResponse({"错": "没有这条轨"}, status=404)
+
+    try:
+        总长 = _问总长(原址)
+    except Exception as 错:
+        return JsonResponse({"错": "问总长失败：%s" % 错}, status=502)
+
+    try:
+        片们 = _扫分片(原址, 总长)
+    except Exception as 错:
+        return JsonResponse({"错": "扫分片失败：%s" % 错}, status=502)
+
+    return JsonResponse({
+        "轨": 轨,
+        "总长": 总长,
+        "片们": 片们,
+        "清晰": 包.get("清晰", ""),
+        "宽": 包.get("宽"),
+        "高": 包.get("高"),
+        "地址": 代理地址(原址),
+    })
+
+
+def 代理地址(原址):
+    return "/视频/代理/?u=" + urllib.parse.quote(原址, safe="")
+
+
+def _要总长(址):
+    """问一下这条流总共多少字节（Range: 0-0 的 Content-Range 末尾就是总长）。"""
+    头 = dict(_B站头)
+    头["Range"] = "bytes=0-0"
+    with urllib.request.urlopen(urllib.request.Request(址, headers=头), timeout=20) as 回:
+        段 = 回.headers.get("Content-Range") or ""
+    总 = 段.split("/")[-1].strip()
+    if not 总.isdigit():
+        raise ValueError("拿不到总长（Content-Range=%r）" % 段)
+    return int(总)
+
+
+def _扫分片(址, 总长, 最多取=8 * 1024 * 1024, 分块=1024 * 1024):
+    """扫出所有 moof 的偏移，按 moof 边界切成分片。
+
+    怎么扫：从文件头往下读，每读到一段就找顶层的 'moof' 标记。
+    简单可靠的做法是整段下载后按 box 走 —— 但 48MB 整段下太慢，
+    所以只读前 8MB（一条 33 分钟的片子前 8MB 就有几十条分片），
+    剩下的按「平均分片长度」推 —— 不，那样不保险。
+
+    实际做法：fMP4 的 sidx 里写着每条分片的字节长度（sidx 在文件头，
+    很小），直接读 sidx 就能拿到精确的分片表，不用把整个文件下下来。
+    """
+    头 = dict(_B站头)
+    # 文件头通常只有几十 KB（ftyp + moov + sidx），1MB 足够
+    头["Range"] = "bytes=0-%d" % (分块 - 1)
+    with urllib.request.urlopen(urllib.request.Request(址, headers=头), timeout=30) as 回:
+        头段 = 回.read()
+
+    片们 = _解析sidx(头段)
+    if 片们:
+        return 片们[:5000]
+
+    # 没有 sidx（少数片源）就退回扫 moof：把前 8MB 里的 moof 找出来
+    return _按moof扫(址, 总长, 最多取)
+
+
+def _解析sidx(数据):
+    """从 sidx box 里取出每个分片的大小，累加成 [起, 止] 区间。
+
+    sidx 结构（ISO BMFF）：
+      4 字节长度 + 'sidx' + version/flags(4) + reference_ID(4) + timescale(4)
+      version 0: earliest_presentation_time(4) + first_offset(4)
+      version 1: earliest_presentation_time(8) + first_offset(8)
+      然后 reserved(2) + reference_count(2)
+      reference_count 个 12 字节：reference_type(1bit)+size(31bit) + duration(4) + SAP(4)
+    """
+    位 = 数据.find(b"sidx")
+    if 位 < 0:
+        return []
+    位 -= 4                      # 回到 box 长度字段
+    长 = int.from_bytes(数据[位:位 + 4], "big")
+    盒 = 数据[位:位 + 长]
+    if len(盒) < 长:
+        return []
+
+    ver = 盒[8]
+    基 = 12 + 4 + 4          # 长度(4)+类型(4)+ver/flags(4)+reference_ID(4)+timescale(4)
+    基 += (8 if ver == 1 else 4) + (8 if ver == 1 else 4)
+    # reserved(2) + reference_count(2)
+    if 基 + 4 > len(盒):
+        return []
+    条数 = int.from_bytes(盒[基 + 2:基 + 4], "big")
+    基 += 4
+
+    # 第一条分片之前还有 ftyp+moov+sidx 本身，first_offset 是相对 sidx 结束的偏移
+    首偏 = int.from_bytes(
+        盒[12 + 4 + 4 + (8 if ver == 1 else 4):12 + 4 + 4 + (8 if ver == 1 else 4) * 2], "big")
+    起 = 位 + 长 + 首偏
+
+    片们 = []
+    for i in range(条数):
+        处 = 基 + i * 12
+        if 处 + 12 > len(盒):
+            break
+        引用 = int.from_bytes(盒[处:处 + 4], "big")
+        大 = 引用 & 0x7FFFFFFF
+        if 引用 >> 31:      # 引用了别的 sidx，不是媒体分片
+            continue
+        片们.append({"起": 起, "止": 起 + 大 - 1})
+        起 += 大
+
+    # 关键：MSE 第一次 appendBuffer 必须带初始化段（ftyp + moov）。
+    # 第一个媒体分片是从 sidx 之后开始的（实测 5803），前面那 5.8KB 是
+    # ftyp + moov + sidx；少了它浏览器不知道画面是什么编码，
+    # 直接报 "Failed to execute 'appendBuffer'"（踩过两次）。
+    # 所以把「文件开头 ~ 第一片之前」单独作为一片放到最前面。
+    if 片们 and 片们[0]["起"] > 0:
+        片们.insert(0, {"起": 0, "止": 片们[0]["起"] - 1})
+
+    return 片们
+
+
+def _按moof扫(址, 总长, 最多取):
+    """没有 sidx 时的兜底：把前面若干 MB 抓下来，按 moof 切。"""
+    头 = dict(_B站头)
+    读 = min(总长, 最多取)
+    头["Range"] = "bytes=0-%d" % (读 - 1)
+    with urllib.request.urlopen(urllib.request.Request(址, headers=头), timeout=60) as 回:
+        数据 = 回.read()
+
+    偏们 = []
+    位 = 0
+    while True:
+        位 = 数据.find(b"moof", 位)
+        if 位 < 0:
+            break
+        偏们.append(位 - 4)
+        位 += 4
+    if not 偏们:
+        # 一个 moof 都没有：当成普通 MP4，整段算一片
+        return [{"起": 0, "止": 总长 - 1}]
+
+    片们 = []
+    for i, 起 in enumerate(偏们):
+        止 = (偏们[i + 1] - 1) if i + 1 < len(偏们) else 读 - 1
+        片们.append({"起": 起, "止": 止})
+    # 最后一片接到底
+    if 片们 and 偏们:
+        片们[-1]["止"] = 总长 - 1
+    return 片们

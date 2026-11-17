@@ -12,6 +12,7 @@ import 文章.后台视图 as 后台
 import 文章.账号视图 as 账号
 import 文章.写作接口 as 写作接口
 import 文章.views as 视图
+import 文章.哔哩取流 as 哔哩取流
 
 urlpatterns = [
     # 前台
@@ -27,6 +28,9 @@ urlpatterns = [
     path("emo/", 视图.emo, name="emo"),
     # 歌词按需取：列表页只放一首词的量，其余点哪首取哪首（见 视图.歌词接口）
     path("emo/词/<int:编号>/", 视图.歌词接口, name="歌词接口"),
+    # 放映室的高清取流：前端每次开映调一次（B 站给的是带时限的地址，不能存死）
+    path("视频/取流/<str:号>/", 哔哩取流.取视频流, name="视频取流"),
+    path("视频/代理/", 哔哩取流.代理流, name="视频代理"),
     path("文章/<str:别名>/", 视图.文章页, name="文章页"),
     path("分类/<str:别名>/", 视图.分类页, name="分类页"),
     path("标签/<str:别名>/", 视图.标签页, name="标签页"),
