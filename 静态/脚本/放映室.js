@@ -91,80 +91,111 @@
      取流失败（网络、B站改规则、视频下架）就回落到官方 iframe，不能让银幕白屏。 */
   var 取流前缀 = "/视频/取流/";
 
+  /* 换一场：控制条上「‹ 上一场 / 下一场 ›」用。
+     为什么单独一个函数：点击票根那条路带着撕票动画和出处更新，
+     而这里只是「换下一部」，共用 填票 + 开映 就行，不走撕票。 */
+  function 换一场(方向) {
+    if (!清单.length) return;
+    var 新序 = 当前序 + 方向;
+    if (新序 < 0) 新序 = 清单.length - 1;
+    if (新序 >= 清单.length) 新序 = 0;
+    当前序 = 新序;
+    填票(清单[当前序]);
+    开映();
+    记看过(清单[当前序].编号);
+  }
   /* ==== 自制播放控制条 ====
-     为什么不用原生 controls：浏览器那套黑灰控件和手帐纸完全不搭（用户反馈图二）。
-     现在做成贴在画面底边的一条米色纸：播放键是红色封蜡、进度是墨线、
-     时间用衬线体，和站里别的按钮是同一套语言。
+     为什么不用原生 controls：浏览器那套黑灰控件和手帐纸完全不搭（用户两次反馈）。
 
-     行为：
-       · 点画面中间 = 放 / 停（和站里播放条一个习惯）
-       · 鼠标不动 2.5 秒后自动淡出，动了就回来（不挡画面）
-       · 空格 = 放 / 停，← → = 后退 / 前进 5 秒
-       · 右到左依次是：时间 · 进度 · 音量 · 全屏 */
+     ===== 这一版的思路 =====
+     不做什么「盖在画面上的一条黑条」，而是做成**贴在银幕下沿的一张纸工具条**：
+       · 底边一条牛皮纸色的窄条，左边一截和纸胶带，像贴在票上的
+       · 进度沿用 emo 页的那套语言 —— **虚线邮路 + 纸飞机**，飞过的地方变实
+       · 按钮是纸上的小印章/小圆贴，不是发光图标
+
+     ===== 功能（用户点名要的）=====
+       上一场 / 放停（红色封蜡）/ 下一场
+       倍速：0.5 0.75 1 1.25 1.5 2，做成一张「放映速度」小卡片弹出来
+       音量：真的能拖的滑块（不是只能静音），带静音开关
+       进度：点哪跳哪，可拖；时间在右边
+       全屏
+     键盘：空格放停，← → 前后 5 秒，↑ ↓ 音量
+     鼠标停 2.5 秒淡出，动一下回来。 */
   function 装控制条(视频, 容器) {
+    /* 全局开关：所有挂在 document 上的监听都收在这一个对象后面，只挂一份。
+       初始化必须放在函数最前面 —— 后面好几处都要用（收速卡、键盘、拖动）。
+       这是踩过的坑：装控制条 每开映一次就跑一遍，直接挂 keydown 的话
+       换 3 次片就有 3 个处理器，按一次空格被切换 3 次（放→停→放），
+       表现就是「空格时灵时不灵」。 */
+    var 键开关 = window.__放映室键控;
+    if (!键开关) {
+      键开关 = window.__放映室键控 = { 视频: null };
+    }
+
     var 条 = document.createElement("div");
     条.className = "院控";
-
-    // ---- 左：放 / 停
-    var 放钮 = document.createElement("button");
-    放钮.type = "button";
-    放钮.className = "院控钮 主";
-    放钮.setAttribute("aria-label", "播放");
-    放钮.innerHTML = "▶";
-    条.appendChild(放钮);
-
-    // ---- 时间：当前 / 总长
-    var 时 = document.createElement("span");
-    时.className = "院控时";
-    var 已放 = document.createElement("b");
-    已放.textContent = "0:00";
-    var 斜 = document.createElement("i");
-    斜.textContent = "/";
-    var 总长 = document.createElement("span");
-    总长.textContent = "0:00";
-    时.appendChild(已放);
-    时.appendChild(斜);
-    时.appendChild(总长);
-    条.appendChild(时);
-
-    // ---- 进度：一条墨线，走了的部分是红的
-    var 轨 = document.createElement("div");
-    轨.className = "院控轨";
-    轨.setAttribute("role", "slider");
-    轨.setAttribute("aria-label", "播放进度");
-    轨.setAttribute("tabindex", "0");
-    var 实 = document.createElement("span");
-    实.className = "院控实";
-    轨.appendChild(实);
-    var 点 = document.createElement("span");
-    点.className = "院控点";
-    轨.appendChild(点);
-    条.appendChild(轨);
-
-    // ---- 音量
-    var 音钮 = document.createElement("button");
-    音钮.type = "button";
-    音钮.className = "院控钮";
-    音钮.setAttribute("aria-label", "静音");
-    音钮.textContent = "🔊";
-    条.appendChild(音钮);
-
-    // ---- 全屏
-    var 全钮 = document.createElement("button");
-    全钮.type = "button";
-    全钮.className = "院控钮";
-    全钮.setAttribute("aria-label", "全屏");
-    全钮.textContent = "⛶";
-    条.appendChild(全钮);
-
+    条.innerHTML =
+      '<span class="院控胶带" aria-hidden="true"></span>' +
+      '<div class="院控行">' +
+      '  <button class="院钮 上一" type="button" aria-label="上一场" title="上一场">‹</button>' +
+      '  <button class="院钮 主" type="button" aria-label="播放" title="放 / 停（空格）">▶</button>' +
+      '  <button class="院钮 下一" type="button" aria-label="下一场" title="下一场">›</button>' +
+      '  <span class="院邮路" role="slider" tabindex="0" aria-label="播放进度">' +
+      '    <span class="院路线"><i></i></span>' +
+      '    <svg class="院纸机" viewBox="0 0 24 24" aria-hidden="true">' +
+      '      <path d="M2 12 21 4l-5.2 16-4.3-6.1L2 12z" fill="currentColor"/>' +
+      '    </svg>' +
+      '  </span>' +
+      '  <span class="院控时"><b>0:00</b><i>/</i><span>0:00</span></span>' +
+      '  <span class="院音量">' +
+      '    <button class="院钮 音" type="button" aria-label="静音" title="静音 / 开声">🔊</button>' +
+      '    <span class="院音条" role="slider" tabindex="0" aria-label="音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">' +
+      '      <span class="院音轨"><i></i></span>' +
+      '      <span class="院音点"></span>' +
+      '    </span>' +
+      '  </span>' +
+      '  <span class="院速盒">' +
+      '    <button class="院钮 速" type="button" aria-label="播放速度" title="放映速度">1×</button>' +
+      '    <span class="院速卡" hidden>' +
+      '      <b>放映速度</b>' +
+      '      <span class="院速们">' +
+      '        <button type="button" data-速="0.5">0.5×</button>' +
+      '        <button type="button" data-速="0.75">0.75×</button>' +
+      '        <button type="button" data-速="1">1×</button>' +
+      '        <button type="button" data-速="1.25">1.25×</button>' +
+      '        <button type="button" data-速="1.5">1.5×</button>' +
+      '        <button type="button" data-速="2">2×</button>' +
+      '      </span>' +
+      '    </span>' +
+      '  </span>' +
+      '  <button class="院钮 全屏" type="button" aria-label="全屏" title="全屏">⛶</button>' +
+      '</div>';
     容器.appendChild(条);
 
-    // ---- 行为
+    var 放钮 = 条.querySelector(".主");
+    var 上钮 = 条.querySelector(".上一");
+    var 下钮 = 条.querySelector(".下一");
+    var 邮路 = 条.querySelector(".院邮路");
+    var 路线 = 条.querySelector(".院路线");
+    var 路实 = 条.querySelector(".院路线 i");
+    var 纸机 = 条.querySelector(".院纸机");
+    var 已放 = 条.querySelector(".院控时 b");
+    var 总长 = 条.querySelector(".院控时 span");
+    var 音钮 = 条.querySelector(".音");
+    var 音条 = 条.querySelector(".院音条");
+    var 音实 = 条.querySelector(".院音轨 i");
+    var 音点 = 条.querySelector(".院音点");
+    var 速钮 = 条.querySelector(".速");
+    var 速卡 = 条.querySelector(".院速卡");
+    var 速们 = Array.prototype.slice.call(条.querySelectorAll("[data-速]"));
+    var 全钮 = 条.querySelector(".全屏");
+
     function 秒转字(秒) {
       if (!isFinite(秒) || 秒 < 0) 秒 = 0;
-      var 分 = Math.floor(秒 / 60);
+      var 时 = Math.floor(秒 / 3600);
+      var 分 = Math.floor(秒 % 3600 / 60);
       var 余 = Math.floor(秒 % 60);
-      return 分 + ":" + (余 < 10 ? "0" : "") + 余;
+      return (时 ? 时 + ":" + (分 < 10 ? "0" : "") : "") + 分 + ":" + (余 < 10 ? "0" : "") + 余;
     }
 
     function 刷新时间() {
@@ -172,27 +203,37 @@
       总长.textContent = 秒转字(视频.duration);
       var 比 = 视频.duration ? (视频.currentTime / 视频.duration) : 0;
       var 百分 = Math.max(0, Math.min(1, 比)) * 100;
-      实.style.width = 百分 + "%";
-      点.style.left = 百分 + "%";
-      轨.setAttribute("aria-valuenow", Math.round(百分));
+      路实.style.width = 百分 + "%";
+      纸机.style.left = 百分 + "%";
+      邮路.setAttribute("aria-valuenow", Math.round(百分));
     }
 
     function 刷新放停() {
       var 在放 = !视频.paused;
-      放钮.innerHTML = 在放 ? "❚❚" : "▶";
+      放钮.textContent = 在放 ? "❚❚" : "▶";
       放钮.setAttribute("aria-label", 在放 ? "暂停" : "播放");
       条.classList.toggle("在放", 在放);
     }
 
-    放钮.addEventListener("click", function (事) {
-      事.stopPropagation();
-      if (视频.paused) 视频.play(); else 视频.pause();
-    });
+    function 刷新音量() {
+      var 比 = 视频.muted ? 0 : 视频.volume;
+      var 百分 = Math.round(比 * 100);
+      音实.style.width = 百分 + "%";
+      音点.style.left = 百分 + "%";
+      音条.setAttribute("aria-valuenow", 百分);
+      音钮.textContent = 比 === 0 ? "🔇" : (比 < 0.5 ? "🔉" : "🔊");
+    }
 
-    // 点画面 = 放 / 停（但别跟底下的按钮抢）
-    视频.addEventListener("click", function () {
+    function 放停() {
       if (视频.paused) 视频.play(); else 视频.pause();
-    });
+    }
+
+    放钮.addEventListener("click", function (事) { 事.stopPropagation(); 放停(); });
+    视频.addEventListener("click", 放停);
+
+    // 上一场 / 下一场：交给外面的换片逻辑（放映室.js 里已经有一份）
+    上钮.addEventListener("click", function (事) { 事.stopPropagation(); 换一场(-1); });
+    下钮.addEventListener("click", function (事) { 事.stopPropagation(); 换一场(1); });
 
     视频.addEventListener("play", 刷新放停);
     视频.addEventListener("pause", 刷新放停);
@@ -200,68 +241,178 @@
     视频.addEventListener("loadedmetadata", 刷新时间);
     视频.addEventListener("durationchange", 刷新时间);
 
-    // 拖进度：按下就跟着走，松开才真的跳
+    // ---- 进度：点哪跳哪，可拖（同样用 mouse + touch 双套）
     var 在拖 = false;
     function 拖到(事) {
-      var 框 = 轨.getBoundingClientRect();
-      var 比 = Math.max(0, Math.min(1, (事.clientX - 框.left) / 框.width));
-      if (视频.duration) 视频.currentTime = 比 * 视频.duration;
+      var 框 = 路线.getBoundingClientRect();
+      var 横 = (事.touches && 事.touches[0]) ? 事.touches[0].clientX : 事.clientX;
+      var 比 = Math.max(0, Math.min(1, (横 - 框.left) / 框.width));
+      if (isFinite(视频.duration)) 视频.currentTime = 比 * 视频.duration;
       刷新时间();
     }
-    轨.addEventListener("pointerdown", function (事) {
+    邮路.addEventListener("mousedown", function (事) {
+      事.preventDefault();
+      事.stopPropagation();
       在拖 = true;
-      轨.setPointerCapture && 轨.setPointerCapture(事.pointerId);
       拖到(事);
     });
-    轨.addEventListener("pointermove", function (事) { if (在拖) 拖到(事); });
-    轨.addEventListener("pointerup", function () { 在拖 = false; });
-    轨.addEventListener("pointercancel", function () { 在拖 = false; });
+    邮路.addEventListener("touchstart", function (事) {
+      事.stopPropagation();
+      在拖 = true;
+      拖到(事);
+    }, { passive: true });
+    // 抬起时清掉拖动状态（真正的 mousemove 统一由上面那份 document 监听转发）
+    键开关.清拖 = function () { 在拖 = false; 拖音 = false; };
 
-    // 音量
+    // ---- 音量：真的能拖
+    /* 用 mouse + touch 双套事件，不用 pointer：
+       实测 CDP 派发的 mouse 事件不会触发 pointerdown（有些环境里两者不通），
+       而真机上手机又是 touch —— 两套都挂最稳。 */
+    var 拖音 = false;
+    function 音到(事) {
+      var 框 = 音条.getBoundingClientRect();
+      var 横 = (事.touches && 事.touches[0]) ? 事.touches[0].clientX : 事.clientX;
+      var 比 = Math.max(0, Math.min(1, (横 - 框.left) / 框.width));
+      视频.muted = 比 === 0;
+      视频.volume = 比;
+      刷新音量();
+    }
+    音条.addEventListener("mousedown", function (事) {
+      事.preventDefault();
+      事.stopPropagation();
+      拖音 = true;
+      音到(事);
+    });
+    音条.addEventListener("touchstart", function (事) {
+      事.stopPropagation();
+      拖音 = true;
+      音到(事);
+    }, { passive: true });
+
     音钮.addEventListener("click", function (事) {
       事.stopPropagation();
       视频.muted = !视频.muted;
-      音钮.textContent = 视频.muted ? "🔇" : "🔊";
+      刷新音量();
     });
 
-    // 全屏：优先让整个银幕连控制条一起全屏
+    // ---- 倍速：弹一张小卡片
+    速钮.addEventListener("click", function (事) {
+      事.stopPropagation();
+      速卡.hidden = !速卡.hidden;
+      条.classList.toggle("速开", !速卡.hidden);
+    });
+    速们.forEach(function (钮) {
+      钮.addEventListener("click", function (事) {
+        事.stopPropagation();
+        var 速 = parseFloat(钮.dataset.速) || 1;
+        视频.playbackRate = 速;
+        速钮.textContent = (速 === 1 ? "1" : String(速)) + "×";
+        速们.forEach(function (别) { 别.classList.toggle("当前", 别 === 钮); });
+        速卡.hidden = true;
+        条.classList.remove("速开");
+      });
+    });
+    /* 点别处收掉速度卡：走同一个全局开关，只挂一份 */
+    键开关.收速卡 = function () {
+      速卡.hidden = true;
+      条.classList.remove("速开");
+    };
+    if (!键开关.点了别处) {
+      键开关.点了别处 = true;
+      document.addEventListener("click", function () {
+        var 关 = window.__放映室键控;
+        if (关 && 关.收速卡) 关.收速卡();
+      });
+    }
+
+    // ---- 全屏
     全钮.addEventListener("click", function (事) {
       事.stopPropagation();
-      var 框 = 容器;
       if (document.fullscreenElement) {
         document.exitFullscreen();
-      } else if (框.requestFullscreen) {
-        框.requestFullscreen();
+      } else if (容器.requestFullscreen) {
+        容器.requestFullscreen();
       } else if (视频.webkitEnterFullscreen) {
-        视频.webkitEnterFullscreen();   // iOS 只能全屏 video 本身
+        视频.webkitEnterFullscreen();
       }
     });
-
-    // 键盘：空格放停、左右 5 秒（输入框里打字不抢）
-    document.addEventListener("keydown", function (事) {
-      if (!document.body.contains(视频)) return;
-      var 标 = 事.target;
-      if (标 && (/INPUT|TEXTAREA|SELECT/.test(标.tagName) || 标.isContentEditable)) return;
-      if (事.code === "Space") {
-        事.preventDefault();
-        if (视频.paused) 视频.play(); else 视频.pause();
-      } else if (事.key === "ArrowLeft") {
-        事.preventDefault();
-        视频.currentTime = Math.max(0, 视频.currentTime - 5);
-      } else if (事.key === "ArrowRight") {
-        事.preventDefault();
-        视频.currentTime = Math.min(视频.duration || 0, 视频.currentTime + 5);
-      }
+    视频.addEventListener("webkitbeginfullscreen", function () {
+      容器.classList.add("院全屏");
     });
 
-    // 鼠标停下 2.5 秒就淡出，不挡画面
+    /* ===== 把「当前这一场」的引用交给全局开关 =====
+       （开关本身在函数开头建好；这里只更新指向，处理器不重复挂） */
+    // 每次都把「当前这一场的引用」换掉，处理器本身不重复挂
+    键开关.视频 = 视频;
+    键开关.露 = 露出来;
+    键开关.放停 = 放停;
+    键开关.刷新音量 = 刷新音量;
+    键开关.全屏 = function () { 全钮.click(); };
+    键开关.拖进 = 拖到;
+    键开关.拖音到 = 音到;
+    键开关.取拖进 = function () { return 在拖; };
+    键开关.取拖音 = function () { return 拖音; };
+
+    if (!键开关.已挂) {
+      键开关.已挂 = true;
+
+      // ---- 键盘：只挂一份，永远操作「当前这一场」
+      document.addEventListener("keydown", function (事) {
+        var 片 = 键开关.视频;
+        if (!片 || !document.body.contains(片)) return;
+        var 标 = 事.target;
+        if (标 && (/INPUT|TEXTAREA|SELECT/.test(标.tagName) || 标.isContentEditable)) return;
+
+        if (事.code === "Space" || 事.key === " ") {
+          事.preventDefault();
+          事.stopPropagation();
+          键开关.放停();
+        } else if (事.key === "ArrowLeft") {
+          事.preventDefault();
+          片.currentTime = Math.max(0, 片.currentTime - 5);
+        } else if (事.key === "ArrowRight") {
+          事.preventDefault();
+          片.currentTime = Math.min(片.duration || 0, 片.currentTime + 5);
+        } else if (事.key === "ArrowUp") {
+          事.preventDefault();
+          片.volume = Math.min(1, 片.volume + 0.1);
+          片.muted = false;
+          键开关.刷新音量();
+        } else if (事.key === "ArrowDown") {
+          事.preventDefault();
+          片.volume = Math.max(0, 片.volume - 0.1);
+          键开关.刷新音量();
+        } else if (事.key === "f" || 事.key === "F") {
+          事.preventDefault();
+          键开关.全屏();
+        }
+      });
+
+      // ---- 拖动用的 document 级监听，也只挂一份
+      document.addEventListener("mousemove", function (事) {
+        if (键开关.取拖进 && 键开关.取拖进()) 键开关.拖进(事);
+        if (键开关.取拖音 && 键开关.取拖音()) 键开关.拖音到(事);
+      });
+      document.addEventListener("touchmove", function (事) {
+        if (键开关.取拖进 && 键开关.取拖进()) 键开关.拖进(事);
+        if (键开关.取拖音 && 键开关.取拖音()) 键开关.拖音到(事);
+      }, { passive: true });
+      ["mouseup", "touchend", "touchcancel"].forEach(function (型) {
+        document.addEventListener(型, function () {
+          if (键开关.清拖) 键开关.清拖();
+        });
+      });
+    }
+
+    // ---- 鼠标停 2.5 秒淡出，动一下回来
     var 隐计时;
     function 露出来() {
       条.classList.remove("隐");
       容器.classList.remove("控隐");
       clearTimeout(隐计时);
       隐计时 = setTimeout(function () {
-        if (!视频.paused) {
+        // 速度卡开着、或者正在拖，就别淡出
+        if (!视频.paused && !条.classList.contains("速开") && !在拖 && !拖音) {
           条.classList.add("隐");
           容器.classList.add("控隐");
         }
@@ -269,15 +420,50 @@
     }
     容器.addEventListener("mousemove", 露出来);
     容器.addEventListener("mouseleave", function () {
-      if (!视频.paused) { 条.classList.add("隐"); 容器.classList.add("控隐"); }
+      if (!视频.paused && !条.classList.contains("速开")) {
+        条.classList.add("隐");
+        容器.classList.add("控隐");
+      }
     });
     露出来();
 
     刷新放停();
     刷新时间();
+    刷新音量();
   }
 
+  /* 每次开映给一个「这一场」的序号。
+     为什么要它：换片是「清空容器 + 重新装」。上一部片还在下载分片时
+     用户点了下一场，旧的那串 Promise 里任何一步失败都会调 失败()，
+     把**新装好的播放器**整个清掉换成 iframe（实测踩过：
+     点下一场后掉回 480P）。
+     除了认场号，还要**主动掐断旧的**（下面 收尾器）：留着它继续跑，
+     它 append 到已经销毁的 SourceBuffer 上会报错，报错里带着
+     「分片被切碎」这种误导人的话，排查时会一直往错的方向找。 */
+  var 场号 = 0;
+  var 旧场收尾 = null;
+
   function 播高清(片, 容器) {
+    // 先把上一场彻底停掉，再开始新的
+    if (旧场收尾) { try { 旧场收尾(); } catch (错) { /* 已经停了 */ } 旧场收尾 = null; }
+
+    var 本场 = ++场号;
+    var 作废 = false;
+    var 还活着 = function () { return !作废 && 本场 === 场号; };
+
+    /* 这一场所有的在途请求 + 定时器，收尾时要真的掐掉。
+       只靠「还活着()」标志位不够：旧的下载还在往外发请求，
+       那些请求回来时数据已经没用了，还会挤占带宽，
+       更要紧的是 appendBuffer 打到已销毁的 SourceBuffer 上会报 error
+       —— 那个 error 虽然是旧的、被过滤掉了，但它出现过一次
+       就说明时序是乱的（实测换片偶发掉回 480P 就是这个）。
+       所以：登记起来，换场时 abort 掉。 */
+    var 在途 = [];
+    var 定器 = [];
+
+    function 记请求(控) { 在途.push(控); return 控; }
+    function 记定时(号) { 定器.push(号); return 号; }
+
     var 播放器 = document.createElement("video");
     /* 关掉原生控件，换成站里自己的那一条 ——
        原生控件是浏览器的黑灰样式，和这套手帐纸完全不搭（用户反馈）。
@@ -289,6 +475,23 @@
     容器.appendChild(播放器);
     装控制条(播放器, 容器);
 
+    /* 这一场的收尾：把「下一场」要用到的资源收干净。 */
+    旧场收尾 = function () {
+      作废 = true;
+      // 1) 掐掉所有没回来的请求
+      在途.forEach(function (控) { try { 控.abort(); } catch (错) { /* 已完成 */ } });
+      在途.length = 0;
+      // 2) 清掉定时器（超时兜底那个不该在下一场里还响）
+      定器.forEach(function (号) { clearTimeout(号); });
+      定器.length = 0;
+      // 3) 让 video 把 MSE 资源交回浏览器
+      try {
+        播放器.pause();
+        播放器.removeAttribute("src");
+        播放器.load();
+      } catch (错) { /* 已经没了 */ }
+    };
+
     // 画质小标，让人一眼看到现在是多少 P
     var 标 = document.createElement("span");
     标.className = "院清晰";
@@ -296,23 +499,86 @@
     容器.appendChild(标);
 
     var 失败 = function (为什么) {
+      if (!还活着()) return;              // 已经换到下一场了，别去动新画面
+      // 双保险：这一场的 video 已经被移出文档或换掉了，
+      // 说明是旧那一场的残留回调，不能拿它去改新画面。
+      if (播放器 !== 容器.querySelector("video")) return;
+      if (!document.body.contains(播放器)) return;
       if (window.console) console.warn("高清取流失败：", 为什么);
       // 回落官方 iframe（480P，但能看）
       容器.innerHTML = "";
       挂官方播放器(片, 容器);
     };
 
-    fetch(取流前缀 + encodeURIComponent(片.B站号) + "/", { credentials: "same-origin" })
+    var 取控 = new AbortController();
+    记请求(取控);
+    fetch(取流前缀 + encodeURIComponent(片.B站号) + "/",
+          { credentials: "same-origin", signal: 取控.signal })
       .then(function (回) {
         if (!回.ok) throw new Error("取流接口 " + 回.status);
         return 回.json();
       })
       .then(function (包) {
+        if (!还活着()) return;              // 已经换场，这条结果不要了
         if (!包.画面) throw new Error(包.错 || "没有画面轨道");
         标.textContent = 包.清晰 || "高清";
-        return 拼MSE(播放器, 包);
+
+        /* ★ 先试「直连」：装了「梦夏手账」扩展的浏览器能自己拉流，
+             数据完全走用户自己的网络 —— 本站服务器一个字节都不中转。
+             怎么判断能不能直连：扩展会在 <html> 上打标记（见 试探直连），
+             没有标记就拿第一条分片做一次小探测（只要 1 字节），
+             成了就全程直连；403/报错就退回代理，不影响任何人。
+             探测很便宜（几 KB），但换来的是「装了扩展的人零中转」。 */
+        return 试探直连(包).then(function (能直连) {
+          if (!还活着()) return;
+          标.textContent = (包.清晰 || "高清") + (能直连 ? " · 直连" : "");
+          标.title = 能直连
+            ? "用的是你自己的网络直连 B 站，本站服务器不中转"
+            : "经本站服务器中转（在「网站空间」装「梦夏手账」扩展可走直连）";
+          标.classList.toggle("直连", !!能直连);
+          return 拼MSE(播放器, 包, 能直连);
+        });
       })
-      .catch(function (错) { 失败(错 && 错.message); });
+      .catch(function (错) {
+        if (错 && 错.name === "AbortError") return;   // 主动取消，不算失败
+        失败(错 && 错.message);
+      });
+
+    /* 试一下这台的浏览器能不能直接拿 B 站的流。
+       ===== 两条判据，先看便宜的那条 =====
+       1. 装了「梦夏手账」扩展的浏览器，<html> 上会有 data-梦夏手账="1"
+          （扩展的 打招呼.js 在 document_start 就打上了）。
+          有标记 → 直接认定能直连，**不用探测**，省掉一次往返。
+       2. 没标记 → 还是探一下：可能有人装的是老版扩展（不带标记，
+          但规则一样生效）。探成了照样直连，探不成才走代理。
+
+       探测判据：拿画面第一条分片取 1 个字节。
+       能 → true（装了扩展）；被 403 / 抛错 → false（走本站代理）。 */
+    function 试探直连(包) {
+      var 直 = 包.画面直连;
+      var 片 = (包.画面片 || [])[0];
+      if (!直 || !片) return Promise.resolve(false);
+
+      // 扩展已经明确说「我在这儿」，不用再花 1.5 秒探
+      try {
+        if (document.documentElement.getAttribute("data-梦夏手账") === "1") {
+          return Promise.resolve(true);
+        }
+      } catch (错) { /* 读不到就当没装，走下面的探测 */ }
+
+      var 控 = new AbortController();
+      记请求(控);
+      // 探测也别拖太久：1.5 秒还不回来就当不行
+      var 超 = 记定时(setTimeout(function () { try { 控.abort(); } catch (错) {} }, 1500));
+      return fetch(直 + (直.indexOf("?") >= 0 ? "&" : "?") +
+                   "起=" + 片.起 + "&止=" + 片.起,
+                   { signal: 控.signal })
+        .then(function (回) {
+          clearTimeout(超);
+          return 回.ok || 回.status === 206;
+        })
+        .catch(function () { clearTimeout(超); return false; });
+    }
 
     /* 用 MSE 把画面轨和声音轨拼进同一个 <video>。
        ===== 核心难点：MSE 只能吃「完整分片」=====
@@ -321,8 +587,13 @@
        按固定字节数硬切会把分片切散，浏览器直接报
        "Failed to execute 'appendBuffer'"（实测踩过）。
        所以后端把 sidx 里的分片表算好一起给过来，这里照着表一片片取。
-       这样既不用整段下载（48MB 要等很久），也不会切碎。 */
-    function 拼MSE(视频, 包) {
+       这样既不用整段下载（48MB 要等很久），也不会切碎。
+
+       ===== 直连 vs 中转 =====
+       能直连（浏览器装了「梦夏手账」扩展）时，分片直接从 B 站拉，
+       本站服务器零流量；否则走 /视频/代理/ 中转。
+       切地址只需要换 务.址，取法完全一样。 */
+    function 拼MSE(视频, 包, 能直连) {
       if (!window.MediaSource && !window.ManagedMediaSource) {
         throw new Error("浏览器不支持 MediaSource");
       }
@@ -330,12 +601,18 @@
       var 源 = new MSE();
       视频.src = URL.createObjectURL(源);
 
+      /* 挑地址：能直连就用 B 站原始地址，否则用本站代理。
+         直连时范围参数和代理一样（?起=&止=）：B 站的 CDN 认这两个参数吗？
+         不认 —— 所以直连时改用标准的 Range 头，这才是 B 站要的写法。 */
+      var 画面址 = 能直连 ? 包.画面直连 : 包.画面;
+      var 声音址 = 能直连 ? 包.声音直连 : 包.声音;
+
       return new Promise(function (好, 坏) {
         var 出过错 = false;
         var 能播了 = false;
 
         function 报错(错) {
-          if (出过错) return;
+          if (出过错 || !还活着()) return;   // 旧那一场的残留报错，直接丢掉
           出过错 = true;
           坏(错);
         }
@@ -346,8 +623,8 @@
 
         源.addEventListener("sourceopen", function () {
           var 任务 = [];
-          if (包.画面) 任务.push({ 名: "画面", 址: 包.画面, 片: 包.画面片 || [] });
-          if (包.声音) 任务.push({ 名: "声音", 址: 包.声音, 片: 包.声音片 || [] });
+          if (画面址) 任务.push({ 名: "画面", 址: 画面址, 片: 包.画面片 || [] });
+          if (声音址) 任务.push({ 名: "声音", 址: 声音址, 片: 包.声音片 || [] });
           if (!任务.length) return 报错(new Error("没有轨道"));
 
           var 全部完 = 0;
@@ -424,13 +701,13 @@
                注意：appendBuffer 必须按顺序追加，所以「下载」可以并行，
                「塞进缓冲」还是要排队。 */
             var 序 = 0;
-            var 在途 = 0;
+            var 在飞 = 0;             // 在途请求数（注意别和外层的 在途 数组重名）
             var 预取数 = 3;          // 同时抓 3 片
             var 塞队 = Promise.resolve();   // 追加要串行
 
             function 取一片() {
-              if (出过错 || 序 >= 表.length) {
-                if (在途 === 0 && 序 >= 表.length) {
+              if (出过错 || !还活着() || 序 >= 表.length) {
+                if (在飞 === 0 && 序 >= 表.length) {
                   全部完 += 1;
                   if (全部完 === 任务.length && !出过错) {
                     // 全部下完才允许 endOfStream
@@ -444,27 +721,49 @@
               var 段 = 表[序];
               var 我 = 序;
               序 += 1;
-              在途 += 1;
+              在飞 += 1;
 
               /* 范围走查询参数，不走 Range 头 ——
                  线上前面有 nginx，Range 头会被吃掉，导致每个分片请求
                  都拖回整个文件（实测：19.8MB / 46 秒）。
                  用 ?起=&止= 把范围写进 URL，中间层没法忽略它。 */
               取(段, 我).then(function (块) {
-                在途 -= 1;
+                在飞 -= 1;
+                if (!还活着()) return;            // 换场了，别再往旧缓冲里写
                 // 排队追加，保证顺序
-                塞队 = 塞队.then(function () { return 塞(块); }).catch(报错);
+                塞队 = 塞队.then(function () {
+                  if (!还活着()) return;          // 排队期间换场了也不行
+                  return 塞(块);
+                }).catch(报错);
                 取一片();   // 立刻补一片
               }).catch(function (错) {
-                在途 -= 1;
+                在飞 -= 1;
+                if (错 && 错.name === "AbortError") return;   // 主动取消
                 报错(错);
               });
             }
 
             function 取(段, 序名) {
-              var 址 = 务.址 + (务.址.indexOf("?") >= 0 ? "&" : "?") +
-                "起=" + 段.起 + "&止=" + 段.止;
-              return fetch(址, { credentials: "same-origin" }).then(function (回) {
+              var 控 = new AbortController();
+              记请求(控);
+              var 请求;
+              if (能直连) {
+                /* 直连：直接向 B 站要，用标准 Range 头。
+                   B 站的 CDN 不认 ?起=&止= 那种写法，只认 Range。 */
+                请求 = fetch(务.址, {
+                  signal: 控.signal,
+                  headers: { Range: "bytes=" + 段.起 + "-" + 段.止 },
+                });
+              } else {
+                /* 中转：走本站代理，范围写进查询参数。
+                   为什么不发 Range 头 —— 线上前面有 nginx，会把 Range 头吃掉
+                   （实测：带 Range 头回来的是 200 + 整个文件、46 秒）。
+                   查询参数中间层忽略不掉。 */
+                var 址 = 务.址 + (务.址.indexOf("?") >= 0 ? "&" : "?") +
+                  "起=" + 段.起 + "&止=" + 段.止;
+                请求 = fetch(址, { credentials: "same-origin", signal: 控.signal });
+              }
+              return 请求.then(function (回) {
                 if (!回.ok && 回.status !== 206) throw new Error(务.名 + " 片 " + 序名 + " " + 回.status);
                 return 回.arrayBuffer();
               });
@@ -483,9 +782,9 @@
            所以判据改成「一直没开播过」（从来没到过 readyState>=2）。 */
         var 开播过 = false;
         视频.addEventListener("playing", function () { 开播过 = true; }, { once: true });
-        setTimeout(function () {
+        记定时(setTimeout(function () {
           if (!开播过 && 视频.readyState < 2 && !出过错) 报错(new Error("超时"));
-        }, 25000);
+        }, 25000));
       });
     }
   }

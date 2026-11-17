@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "梦夏手账",
+  "version": "1.0",
+  "description": "让这个站的放映室直连 B 站视频流，1080P 不经过站长的服务器。",
+  "icons": {
+    "16": "图标/16.png",
+    "32": "图标/32.png",
+    "48": "图标/48.png",
+    "128": "图标/128.png"
+  },
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "*://*.bilivideo.com/*",
+    "*://*.bilivideo.cn/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "直连规则",
+        "enabled": true,
+        "path": "规则.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://127.0.0.1/*",
+        "*://localhost/*",
+        "*://zishumengxia.xyz/*"
+      ],
+      "js": [
+        "打招呼.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

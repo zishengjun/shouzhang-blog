@@ -135,10 +135,19 @@ def _要流地址(号):
     视 = max(视们, key=排序)
     音 = max(音们, key=lambda a: (a.get("bandwidth") or 0)) if 音们 else None
 
+    视址 = 视.get("baseUrl") or 视.get("base_url") or ""
+    音址 = (音.get("baseUrl") or 音.get("base_url") or "") if 音 else ""
+
     return {
         "标题": 看["data"].get("title", ""),
-        "画面": 代理地址(视.get("baseUrl") or 视.get("base_url") or ""),
-        "声音": 代理地址(音.get("baseUrl") or 音.get("base_url") or "") if 音 else "",
+        "画面": 代理地址(视址),
+        "声音": 代理地址(音址) if 音 else "",
+        # ===== 直连地址（给装了浏览器扩展的用户用）=====
+        # 装了「B站直连」扩展的浏览器，能把这些地址自己拉下来 —— 数据完全走
+        # 用户自己的网络，本站服务器一个字节都不用中转。
+        # 没装扩展的浏览器拿这些地址会被 B 站 403（防盗链），所以默认走上面的代理。
+        "画面直连": 视址,
+        "声音直连": 音址,
         "宽": 视.get("width"),
         "高": 视.get("height"),
         # 告诉前端这条轨是什么编码，前端好写对 MSE 的 codec 串

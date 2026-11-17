@@ -119,6 +119,34 @@ def 静态视图(请求, path):
         return serve(请求, path, document_root=根)
 
     后缀 = os.path.splitext(path)[1].lower()
+
+    # ---- 扩展包：单独伺候，因为它跟别的静态文件规矩不一样
+    #
+    # 为什么不能交给 serve() 自己猜 MIME：
+    #   .crx 在 Python 的 mimetypes 里**根本没有登记**（实测 guess_type 返回 None），
+    #   serve() 于是发 application/octet-stream。浏览器看到这个类型，
+    #   有的会当普通文件存下来（这倒没问题），但 Chrome/Edge 的扩展安装流程
+    #   认的是 application/x-chrome-extension —— 给对了，拖进扩展页才不会被当成
+    #   「损坏的压缩包」。
+    #
+    # 为什么不加 Content-Disposition: attachment 让它强制下载：
+    #   加了以后地址栏直接打开那个 .crx 会变成下载而不是安装，而我们要的正是安装。
+    #   站里的下载入口是那个 JSON 里的 download 属性 + 空间页的按钮，已经够明确了。
+    #
+    # 为什么 .crx/.zip 的缓存只给 1 小时：
+    #   这两个是「改了就要让大家拿到新的」的东西。给一年缓存的话，
+    #   我修一版扩展、换了个文件名都不变（就叫 梦夏手账.crx），
+    #   老访客会一直拿到旧包。1 小时既省流量，又不至于卡住更新。
+    if 后缀 in (".crx", ".zip") and "空间" in path and os.path.isfile(全路径):
+        from django.http import FileResponse
+
+        类型 = "application/x-chrome-extension" if 后缀 == ".crx" else "application/zip"
+        回应 = FileResponse(open(全路径, "rb"), content_type=类型)
+        回应["Content-Length"] = str(os.path.getsize(全路径))
+        回应["Cache-Control"] = "public, max-age=3600"
+        _加修改时间(回应, 全路径)
+        return 回应
+
     接受压缩 = "gzip" in (请求.META.get("HTTP_ACCEPT_ENCODING") or "").lower()
 
     if 接受压缩 and 可压缩Path(全路径) and os.path.isfile(全路径):
@@ -129,7 +157,7 @@ def 静态视图(请求, path):
                 from django.http import HttpResponse
                 from mimetypes import guess_type
 
-                out = HttpResponse(压好, content_type=guess_type(全路径)[0] or "application/octet-stream")
+                out = HttpResponse(压好, content_type=_类型(全路径))
                 out["Content-Encoding"] = "gzip"
                 out["Content-Length"] = str(len(压好))
                 out["Vary"] = "Accept-Encoding"
@@ -143,7 +171,31 @@ def 静态视图(请求, path):
     回应 = serve(请求, path, document_root=根)
     if 后缀 == ".cur":
         回应["Cache-Control"] = "public, max-age=31536000, immutable"
+    # serve() 给的 Content-Type 是干巴巴的 "text/html"，没有 charset。
+    # 浏览器能靠页面里的 <meta charset> 自救，但 curl / 编辑器预览 / 阅读器
+    # 不看 meta，中文就成了乱码。这里补上，只动头不动内容。
+    if 回应.get("Content-Type", "").startswith("text/") and \
+            "charset" not in 回应.get("Content-Type", ""):
+        回应["Content-Type"] = _类型(全路径)
     return 回应
+
+
+def _类型(全路径):
+    """猜 MIME，并且给 HTML 补上 charset。
+
+    为什么要补：
+        serve() 和 guess_type() 给出的都是干巴巴的 "text/html"，
+        没有 charset。浏览器只能靠 <meta charset> 自救 ——
+        本站的静态页都有那一行，所以平时看不出区别。
+        但这个头会漏给别的工具（curl、编辑器预览、某些阅读器），
+        它们不看 meta，中文就成了乱码。补上只有好处。
+    """
+    from mimetypes import guess_type
+
+    类型 = guess_type(全路径)[0] or "application/octet-stream"
+    if 类型.startswith("text/") and "charset" not in 类型:
+        类型 += "; charset=utf-8"
+    return 类型
 
 
 def _加修改时间(回应, 全路径):
