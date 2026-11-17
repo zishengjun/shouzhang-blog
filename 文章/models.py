@@ -517,6 +517,18 @@ class 推荐视频(models.Model):
         help_text="mp4 / webm / ogv / mov / m4v",
     )
     封面 = models.ImageField("封面", upload_to="视频封面/", blank=True, null=True)
+    # 出处：B 站的片子要写清是谁做的、原页在哪。
+    # 为什么单独两栏而不是从 BV 号临时拼：作者名得显示出来（BV 号人看不懂），
+    # 而「点一下去原页」需要一个能点的链接；以后换平台（比如搬运自 YouTube）
+    # 也只改这两栏，不用动模板。
+    作者 = models.CharField(
+        "作者 / UP 主", max_length=60, blank=True, default="",
+        help_text="片子的作者。B 站的填 UP 主名字，比如：阿猪的人生公式",
+    )
+    原页 = models.URLField(
+        "原页面地址", max_length=300, blank=True, default="",
+        help_text="点出处跳到的地方。B 站填 https://www.bilibili.com/video/BVxxxx，留空会按 BV 号自动补",
+    )
     片单 = models.CharField("片单", max_length=20, blank=True, default="", help_text="比如：番剧、电影、MV、学习")
     一句话 = models.CharField(
         "一句话推荐", max_length=120, blank=True, default="",
@@ -553,6 +565,30 @@ class 推荐视频(models.Model):
 
     def 来源(self):
         return "本地" if self.视频文件 else "B站"
+
+    def 原页址(self):
+        """点「出处」跳去的地方。
+
+        优先用填好的 原页；没填又知道 BV 号，就按 B 站的地址规则补一个 ——
+        这样导入的片子不用一条条手填也能点。本地片没有原页，返回空串。
+        """
+        if self.原页:
+            return self.原页
+        if self.B站号:
+            return "https://www.bilibili.com/video/" + self.B站号
+        return ""
+
+    def 作者显示(self):
+        """展示用的作者名。没填就按来源给个说法，别让页面上出现空的一块。"""
+        if self.作者:
+            return self.作者
+        return "" if self.视频文件 else "B站原片"
+
+    def 出处说明(self):
+        """一行能读懂的出处，比如「B站 · 阿猪的人生公式」。"""
+        谁 = self.作者显示()
+        站 = "本地上传" if self.视频文件 else "B站"
+        return (站 + " · " + 谁) if 谁 else 站
 
     def 短推荐(self):
         """卡片和电影票上用的那一句：优先「一句话」，没填就从感慨里抠开头。"""

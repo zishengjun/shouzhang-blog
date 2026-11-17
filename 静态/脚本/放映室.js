@@ -91,13 +91,203 @@
      取流失败（网络、B站改规则、视频下架）就回落到官方 iframe，不能让银幕白屏。 */
   var 取流前缀 = "/视频/取流/";
 
+  /* ==== 自制播放控制条 ====
+     为什么不用原生 controls：浏览器那套黑灰控件和手帐纸完全不搭（用户反馈图二）。
+     现在做成贴在画面底边的一条米色纸：播放键是红色封蜡、进度是墨线、
+     时间用衬线体，和站里别的按钮是同一套语言。
+
+     行为：
+       · 点画面中间 = 放 / 停（和站里播放条一个习惯）
+       · 鼠标不动 2.5 秒后自动淡出，动了就回来（不挡画面）
+       · 空格 = 放 / 停，← → = 后退 / 前进 5 秒
+       · 右到左依次是：时间 · 进度 · 音量 · 全屏 */
+  function 装控制条(视频, 容器) {
+    var 条 = document.createElement("div");
+    条.className = "院控";
+
+    // ---- 左：放 / 停
+    var 放钮 = document.createElement("button");
+    放钮.type = "button";
+    放钮.className = "院控钮 主";
+    放钮.setAttribute("aria-label", "播放");
+    放钮.innerHTML = "▶";
+    条.appendChild(放钮);
+
+    // ---- 时间：当前 / 总长
+    var 时 = document.createElement("span");
+    时.className = "院控时";
+    var 已放 = document.createElement("b");
+    已放.textContent = "0:00";
+    var 斜 = document.createElement("i");
+    斜.textContent = "/";
+    var 总长 = document.createElement("span");
+    总长.textContent = "0:00";
+    时.appendChild(已放);
+    时.appendChild(斜);
+    时.appendChild(总长);
+    条.appendChild(时);
+
+    // ---- 进度：一条墨线，走了的部分是红的
+    var 轨 = document.createElement("div");
+    轨.className = "院控轨";
+    轨.setAttribute("role", "slider");
+    轨.setAttribute("aria-label", "播放进度");
+    轨.setAttribute("tabindex", "0");
+    var 实 = document.createElement("span");
+    实.className = "院控实";
+    轨.appendChild(实);
+    var 点 = document.createElement("span");
+    点.className = "院控点";
+    轨.appendChild(点);
+    条.appendChild(轨);
+
+    // ---- 音量
+    var 音钮 = document.createElement("button");
+    音钮.type = "button";
+    音钮.className = "院控钮";
+    音钮.setAttribute("aria-label", "静音");
+    音钮.textContent = "🔊";
+    条.appendChild(音钮);
+
+    // ---- 全屏
+    var 全钮 = document.createElement("button");
+    全钮.type = "button";
+    全钮.className = "院控钮";
+    全钮.setAttribute("aria-label", "全屏");
+    全钮.textContent = "⛶";
+    条.appendChild(全钮);
+
+    容器.appendChild(条);
+
+    // ---- 行为
+    function 秒转字(秒) {
+      if (!isFinite(秒) || 秒 < 0) 秒 = 0;
+      var 分 = Math.floor(秒 / 60);
+      var 余 = Math.floor(秒 % 60);
+      return 分 + ":" + (余 < 10 ? "0" : "") + 余;
+    }
+
+    function 刷新时间() {
+      已放.textContent = 秒转字(视频.currentTime);
+      总长.textContent = 秒转字(视频.duration);
+      var 比 = 视频.duration ? (视频.currentTime / 视频.duration) : 0;
+      var 百分 = Math.max(0, Math.min(1, 比)) * 100;
+      实.style.width = 百分 + "%";
+      点.style.left = 百分 + "%";
+      轨.setAttribute("aria-valuenow", Math.round(百分));
+    }
+
+    function 刷新放停() {
+      var 在放 = !视频.paused;
+      放钮.innerHTML = 在放 ? "❚❚" : "▶";
+      放钮.setAttribute("aria-label", 在放 ? "暂停" : "播放");
+      条.classList.toggle("在放", 在放);
+    }
+
+    放钮.addEventListener("click", function (事) {
+      事.stopPropagation();
+      if (视频.paused) 视频.play(); else 视频.pause();
+    });
+
+    // 点画面 = 放 / 停（但别跟底下的按钮抢）
+    视频.addEventListener("click", function () {
+      if (视频.paused) 视频.play(); else 视频.pause();
+    });
+
+    视频.addEventListener("play", 刷新放停);
+    视频.addEventListener("pause", 刷新放停);
+    视频.addEventListener("timeupdate", 刷新时间);
+    视频.addEventListener("loadedmetadata", 刷新时间);
+    视频.addEventListener("durationchange", 刷新时间);
+
+    // 拖进度：按下就跟着走，松开才真的跳
+    var 在拖 = false;
+    function 拖到(事) {
+      var 框 = 轨.getBoundingClientRect();
+      var 比 = Math.max(0, Math.min(1, (事.clientX - 框.left) / 框.width));
+      if (视频.duration) 视频.currentTime = 比 * 视频.duration;
+      刷新时间();
+    }
+    轨.addEventListener("pointerdown", function (事) {
+      在拖 = true;
+      轨.setPointerCapture && 轨.setPointerCapture(事.pointerId);
+      拖到(事);
+    });
+    轨.addEventListener("pointermove", function (事) { if (在拖) 拖到(事); });
+    轨.addEventListener("pointerup", function () { 在拖 = false; });
+    轨.addEventListener("pointercancel", function () { 在拖 = false; });
+
+    // 音量
+    音钮.addEventListener("click", function (事) {
+      事.stopPropagation();
+      视频.muted = !视频.muted;
+      音钮.textContent = 视频.muted ? "🔇" : "🔊";
+    });
+
+    // 全屏：优先让整个银幕连控制条一起全屏
+    全钮.addEventListener("click", function (事) {
+      事.stopPropagation();
+      var 框 = 容器;
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (框.requestFullscreen) {
+        框.requestFullscreen();
+      } else if (视频.webkitEnterFullscreen) {
+        视频.webkitEnterFullscreen();   // iOS 只能全屏 video 本身
+      }
+    });
+
+    // 键盘：空格放停、左右 5 秒（输入框里打字不抢）
+    document.addEventListener("keydown", function (事) {
+      if (!document.body.contains(视频)) return;
+      var 标 = 事.target;
+      if (标 && (/INPUT|TEXTAREA|SELECT/.test(标.tagName) || 标.isContentEditable)) return;
+      if (事.code === "Space") {
+        事.preventDefault();
+        if (视频.paused) 视频.play(); else 视频.pause();
+      } else if (事.key === "ArrowLeft") {
+        事.preventDefault();
+        视频.currentTime = Math.max(0, 视频.currentTime - 5);
+      } else if (事.key === "ArrowRight") {
+        事.preventDefault();
+        视频.currentTime = Math.min(视频.duration || 0, 视频.currentTime + 5);
+      }
+    });
+
+    // 鼠标停下 2.5 秒就淡出，不挡画面
+    var 隐计时;
+    function 露出来() {
+      条.classList.remove("隐");
+      容器.classList.remove("控隐");
+      clearTimeout(隐计时);
+      隐计时 = setTimeout(function () {
+        if (!视频.paused) {
+          条.classList.add("隐");
+          容器.classList.add("控隐");
+        }
+      }, 2500);
+    }
+    容器.addEventListener("mousemove", 露出来);
+    容器.addEventListener("mouseleave", function () {
+      if (!视频.paused) { 条.classList.add("隐"); 容器.classList.add("控隐"); }
+    });
+    露出来();
+
+    刷新放停();
+    刷新时间();
+  }
+
   function 播高清(片, 容器) {
     var 播放器 = document.createElement("video");
-    播放器.controls = true;
+    /* 关掉原生控件，换成站里自己的那一条 ——
+       原生控件是浏览器的黑灰样式，和这套手帐纸完全不搭（用户反馈）。
+       自制的放在画面底边上，像给片子配了一条「放映机操作条」。 */
+    播放器.controls = false;
     播放器.autoplay = true;
     播放器.setAttribute("playsinline", "");
     if (片.封面) 播放器.poster = 片.封面;
     容器.appendChild(播放器);
+    装控制条(播放器, 容器);
 
     // 画质小标，让人一眼看到现在是多少 P
     var 标 = document.createElement("span");
@@ -336,6 +526,51 @@
     document.getElementById("片信息").textContent = [片.片单, 片.片长].filter(Boolean).join(" · ");
     document.getElementById("推荐语").textContent = 片.一句话;
     document.getElementById("票号").textContent = "No." + 补零(片.编号, 4);
+
+    /* 出处：换片要跟着换作者和「去原页」的链接。
+       没有原页（本地片）就把链改成不带 href 的样子，别留一个点了没反应的空链。 */
+    var 出处 = document.getElementById("院出处");
+    if (出处) {
+      出处.innerHTML = "";
+      var 字 = document.createElement("span");
+      字.className = "院出处字";
+      字.textContent = "出处";
+      出处.appendChild(字);
+
+      var 链;
+      if (片.原页) {
+        链 = document.createElement("a");
+        链.className = "院出处链";
+        链.href = 片.原页;
+        链.target = "_blank";
+        链.rel = "noopener noreferrer";
+        链.title = "去原页面看（新标签打开）";
+      } else {
+        链 = document.createElement("span");
+        链.className = "院出处链 静";
+      }
+
+      var 站 = document.createElement("i");
+      站.className = "院出处站";
+      站.textContent = 片.本地 ? "本地上传" : "B站";
+
+      var 谁 = document.createElement("b");
+      // 保留 id：上面那套「重建」依赖它，验收脚本也按它取作者名
+      谁.id = "出处作者";
+      谁.textContent = 片.作者 || (片.本地 ? "本地上传" : "B站原片");
+
+      链.appendChild(站);
+      链.appendChild(谁);
+
+      if (片.原页) {
+        链.id = "出处链";
+        var 去 = document.createElement("span");
+        去.className = "院出处去";
+        去.textContent = "去原页 ↗";
+        链.appendChild(去);
+      }
+      出处.appendChild(链);
+    }
 
     // 我的感慨：按段落重排，标点原样（用 textContent + <br>，不拼 HTML 字符串）
     var 感慨 = document.getElementById("感慨");

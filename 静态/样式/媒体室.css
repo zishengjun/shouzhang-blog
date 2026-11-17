@@ -314,6 +314,153 @@ button.帐目录行 {
   letter-spacing: .06em;
   color: #fff8e8;
   pointer-events: none;
+  transition: opacity .3s;
+}
+
+/* ============================================================
+   自制播放控制条
+   ------------------------------------------------------------
+   原生 <video controls> 是浏览器那套黑灰控件，和手帐纸完全不搭（用户反馈）。
+   换成一条贴在画面底边的米色纸带：
+     放/停    红色封蜡（和 emo 的「读信」按钮同一颗）
+     时间     衬线体，当前 / 总长
+     进度     一道墨线，走过的是红墨，末端一枚小圆点
+     音量/全屏 两个淡淡的圆形按钮
+   鼠标停 2.5 秒自动淡出，动一下回来，不挡画面。
+   ============================================================ */
+.院控 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 11px;
+  /* 底边一条渐变，让白字在亮画面上也看得清，又不遮画面主体 */
+  background: linear-gradient(180deg, rgba(20, 16, 12, 0) 0%, rgba(20, 16, 12, .55) 46%, rgba(20, 16, 12, .78) 100%);
+  font-family: var(--帐楷);
+  color: #fff8e8;
+  transition: opacity .35s, transform .35s var(--帐缓);
+}
+
+/* 淡出：整条滑下去一点、透明 */
+.院控.隐 {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+/* 鼠标不在画面上时连指针也藏起来，看片更沉 */
+.院画面.控隐 { cursor: none; }
+
+/* 全屏时控制条贴在屏幕底 */
+.院画面:fullscreen .院控 { padding-bottom: 18px; }
+
+/* ---- 放 / 停：一枚红色封蜡，和 emo 信纸上那颗同款 */
+.院控钮 {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1.5px solid rgba(255, 248, 232, .32);
+  border-radius: 50%;
+  background: rgba(255, 248, 232, .1);
+  font-family: var(--帐楷);
+  font-size: 13px;
+  line-height: 1;
+  color: #fff8e8;
+  cursor: pointer;
+  transition: background .18s, border-color .18s, transform .18s var(--帐缓);
+}
+
+.院控钮:hover {
+  background: rgba(255, 248, 232, .22);
+  border-color: rgba(255, 248, 232, .6);
+  transform: translateY(-1px);
+}
+
+.院控钮.主 {
+  width: 38px;
+  height: 36px;
+  border: 0;
+  border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%;
+  background: radial-gradient(circle at 35% 30%, #e8705a, var(--帐红) 55%, #a8392a);
+  box-shadow: inset 0 -2px 3px rgba(80, 15, 5, .35), inset 0 2px 2px rgba(255, 255, 255, .3), 0 3px 6px -2px rgba(120, 40, 20, .5);
+  font-size: 13px;
+}
+
+.院控钮.主:hover { background: radial-gradient(circle at 35% 30%, #e8705a, #c04430 55%, #9c3524); }
+
+/* ---- 时间：衬线体，数字等宽 */
+.院控时 {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--帐衬线);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 248, 232, .85);
+}
+
+.院控时 b { font-weight: 700; color: #fff8e8; }
+.院控时 i { font-style: normal; opacity: .5; }
+
+/* ---- 进度：一道墨线 */
+.院控轨 {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 22px;          /* 加高一点，好点中 */
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.院控轨::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 248, 232, .28);
+}
+
+.院控实 {
+  position: absolute;
+  left: 0;
+  height: 3px;
+  width: 0;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #e8705a, var(--帐红));
+}
+
+.院控点 {
+  position: absolute;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 50%;
+  background: #fff8e8;
+  box-shadow: 0 0 0 2px rgba(207, 79, 57, .85), 0 2px 5px rgba(0, 0, 0, .4);
+  transition: transform .15s;
+}
+
+.院控轨:hover .院控点 { transform: scale(1.25); }
+
+/* 手机竖屏：控制条更紧凑 */
+@media (max-width: 760px) {
+  .院控 { gap: 8px; padding: 8px 10px 9px; }
+  .院控时 { font-size: 11px; }
+  .院控钮 { width: 26px; height: 26px; font-size: 12px; }
+  .院控钮.主 { width: 32px; height: 30px; }
 }
 
 /* 开映前：海报 + 一颗白色大播放钮；没封面就是一张汽水色彩条 */
@@ -465,6 +612,88 @@ button.帐目录行 {
   color: #283a5e;
   white-space: pre-line;
 }
+
+/* ---- 出处：票根下方那一条小字
+   为什么要它：片是别人的，站里只是借来看，必须写清谁做的、点得回原页。
+   样式上像票面印的一行小字（衬线体、墨色淡），不抢片名的位置。 */
+.院出处 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(110, 140, 190, .45);
+  font-family: var(--帐衬线);
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+}
+
+.院出处字 {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid rgba(110, 140, 190, .5);
+  border-radius: 2px;
+  font-family: var(--帐楷);
+  font-size: 11px;
+  letter-spacing: .16em;
+  color: rgba(40, 58, 94, .7);
+}
+
+.院出处链 {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  color: var(--帐墨浅);
+  text-decoration: none;
+}
+
+/* 整条都能点，指上去整行亮起来 —— 让人知道「这里可以跳走」 */
+a.院出处链:hover {
+  color: var(--帐红);
+}
+
+a.院出处链:hover .院出处去 {
+  background: var(--帐红);
+  color: #fffdf7;
+  border-color: var(--帐红);
+}
+
+.院出处站 {
+  flex: 0 0 auto;
+  font-family: var(--帐楷);
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(40, 58, 94, .55);
+}
+
+.院出处链 b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--帐楷);
+  font-weight: 700;
+  font-size: 13px;
+  color: inherit;
+}
+
+/* 「去原页 ↗」做成一枚小签，指上去才变实 */
+.院出处去 {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid rgba(207, 79, 57, .4);
+  border-radius: 2px;
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  color: var(--帐红);
+  transition: background .18s, color .18s, border-color .18s;
+}
+
+/* 本地片没有原页：静的那一份，不着重 */
+.院出处链.静 { color: var(--帐墨浅); }
 
 .院推荐语:empty::before { content: "（还没写推荐语，先看了再说～）"; color: var(--帐墨淡); }
 

@@ -6,7 +6,7 @@
 
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=6">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=7">
 {% comment %}
 排片表：把下面那面「拍立得墙」换成排片表 + 一叠票根。
 单独一份样式，不改进 手帐.css —— 主页和动态页也在用那一份，一点都不能漏过去。
@@ -91,6 +91,25 @@
             <p class="院片信息" id="片信息">{{ 当前片.片单 }}{% if 当前片.片单 and 当前片.片长 %} · {% endif %}{{ 当前片.片长 }}</p>
             <p class="院星章" id="星章">推荐 {% for 星 in 星位 %}<i{% if 星 <= 当前片.推荐指数 %} class="亮"{% endif %}>★</i>{% endfor %}</p>
             <p class="院推荐语" id="推荐语">{{ 当前片.短推荐 }}</p>
+
+            {% comment %}
+            出处：必须写清是谁做的、原页在哪 —— 这是对作者的尊重，也是版权底线。
+            做成票根下方的一条「小字 + 可点的箭头」，点进去就是原视频页面。
+            换片时由 放映室.js 一起换（id = 出处作者 / 出处链）。
+            {% endcomment %}
+            <p class="院出处" id="院出处">
+              {% if 当前片 and 当前片.原页址 %}
+              <span class="院出处字">出处</span>
+              <a class="院出处链" id="出处链" href="{{ 当前片.原页址 }}" target="_blank" rel="noopener noreferrer">
+                <i class="院出处站">{{ 当前片.来源 }}</i>
+                <b id="出处作者">{{ 当前片.作者显示 }}</b>
+                <span class="院出处去">去原页 ↗</span>
+              </a>
+              {% elif 当前片 %}
+              <span class="院出处字">出处</span>
+              <span class="院出处链 静"><i class="院出处站">{{ 当前片.来源 }}</i><b>{{ 当前片.作者显示|default:"本地上传" }}</b></span>
+              {% endif %}
+            </p>
 
             {% comment %}我的感慨：按空行分段，排成几行横线信纸的样子{% endcomment %}
             <div class="院感慨" id="感慨">
@@ -261,5 +280,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=16"></script>
+<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=18"></script>
 {% endblock %}
