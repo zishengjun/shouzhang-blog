@@ -169,18 +169,37 @@ def _可代理(址):
 
 
 def 代理流(请求):
-    """同源转发 B 站的流：支持 Range，前端才能拖进度条。
+    """同源转发 B 站的流。
 
-    为什么必须代理：B 站的流地址是跨域的，MSE 要求同源（或带 CORS 头允许），
-    代理一层最稳，也顺便把 Referer 带对了（不带会被 B 站拒绝）。
+    ===== 为什么不用 HTTP Range 头 =====
+    本地测得好好的，线上却完全失效：请求带 Range: bytes=0-2047，
+    回来的却是 200 + 整个 19.8MB，Content-Range 也没有（实测）。
+    原因是线上前面挂了 nginx，请求头在那个环节被吃掉 / 没转给 Django。
+    表现就是「每个分片请求都拖回整个文件」→ 400 个分片 = 灾难,
+    前端 15 秒超时 → 回落到官方 iframe → 用户看到 360P。
+
+    所以范围改成走**查询参数**（?起=&止=），不依赖中间层是否转发 Range 头。
+    兼容三种写法，优先级从高到低：
+      1. ?起=123&止=456      ← 前端现在用这个，最可靠
+      2. Range 头            ← 本地 / 直连时还能用
+      3. 都不给              ← 整段下发
     """
     原址 = (请求.GET.get("u") or "").strip()
     if not 原址 or not _可代理(原址):
         return HttpResponse("不允许的地址", status=403)
 
+    起 = (请求.GET.get("起") or "").strip()
+    止 = (请求.GET.get("止") or "").strip()
+
     头 = dict(_B站头)
-    # 把浏览器的 Range 原样转过去，B 站会回 206 + Content-Range
-    段 = 请求.META.get("HTTP_RANGE")
+    段 = ""
+    if 起.isdigit() and 止.isdigit():
+        段 = "bytes=%s-%s" % (起, 止)
+    else:
+        # 查询参数没给，再看看有没有 Range 头（本地直连 / 别的代理会转发）
+        原始 = 请求.META.get("HTTP_RANGE")
+        if 原始:
+            段 = 原始
     if 段:
         头["Range"] = 段
 
@@ -204,14 +223,10 @@ def 代理流(请求):
         status=回.status,
         content_type=回.headers.get("Content-Type") or "application/octet-stream",
     )
-    # 这两行是拖进度条的关键：告诉浏览器「支持分段」+ 总长多少
-    长度 = 回.headers.get("Content-Range")
-    if 长度:
-        响应["Content-Range"] = 长度
-    if 回.headers.get("Content-Length"):
-        响应["Content-Length"] = 回.headers["Content-Length"]
+    for 键 in ("Content-Range", "Content-Length"):
+        if 回.headers.get(键):
+            响应[键] = 回.headers[键]
     响应["Accept-Ranges"] = "bytes"
-    # 允许同一源下的 <video> / MSE 用；不需要开 CORS（同源）
     响应["Cache-Control"] = "no-store"
     return 响应
 
@@ -284,28 +299,34 @@ def _要总长(址):
 
 
 def _扫分片(址, 总长, 最多取=8 * 1024 * 1024, 分块=1024 * 1024):
-    """扫出所有 moof 的偏移，按 moof 边界切成分片。
+    """把一条流切成「MSE 能整段吃、又足够小」的分片。
 
-    怎么扫：从文件头往下读，每读到一段就找顶层的 'moof' 标记。
-    简单可靠的做法是整段下载后按 box 走 —— 但 48MB 整段下太慢，
-    所以只读前 8MB（一条 33 分钟的片子前 8MB 就有几十条分片），
-    剩下的按「平均分片长度」推 —— 不，那样不保险。
+    ===== 分片要多细 =====
+    太粗：线上实测 sidx 一条 800KB~1MB，下载 1~2.8 秒，8 片就是 14 秒，
+          播到后面缓冲跟不上就卡。
+    太细：每片都要一次 HTTP 往返，400 片就是 400 次，反而更慢
+          （实测为了细化去抓 60 个段，接口耗时从 0.9s 涨到 13.4s）。
 
-    实际做法：fMP4 的 sidx 里写着每条分片的字节长度（sidx 在文件头，
-    很小），直接读 sidx 就能拿到精确的分片表，不用把整个文件下下来。
+    折中：**按 sidx 的原生条目分片**，一条一片。
+    一条通常正好是一秒的画面，下载快、追加快，
+    前端还能连播时提前预取。这也是 B 站自己播放器的分块粒度。
+
+    ===== 关键：初始化段 =====
+    第一次 appendBuffer 必须带 ftyp+moov，否则浏览器解析不了。
+    它在第一个媒体分片之前，单独作为一片放最前面。
     """
     头 = dict(_B站头)
-    # 文件头通常只有几十 KB（ftyp + moov + sidx），1MB 足够
     头["Range"] = "bytes=0-%d" % (分块 - 1)
     with urllib.request.urlopen(urllib.request.Request(址, headers=头), timeout=30) as 回:
         头段 = 回.read()
 
     片们 = _解析sidx(头段)
-    if 片们:
-        return 片们[:5000]
+    if not 片们:
+        片们 = _按moof扫(址, 总长, 最多取)
 
-    # 没有 sidx（少数片源）就退回扫 moof：把前 8MB 里的 moof 找出来
-    return _按moof扫(址, 总长, 最多取)
+    if 片们 and 片们[0]["起"] > 0:
+        片们.insert(0, {"起": 0, "止": 片们[0]["起"] - 1})
+    return 片们[:5000]
 
 
 def _解析sidx(数据):

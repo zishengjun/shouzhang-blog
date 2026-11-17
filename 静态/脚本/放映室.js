@@ -227,40 +227,75 @@
               return;
             }
 
-            /* 一片一片按顺序取。前 6 片先塞（够开播了），
-               后面的慢慢补 —— 不阻塞首次播放。 */
+            /* 一片一片按顺序取，但**提前预取**：
+               线上实测每片 1~2.8 秒，纯串行的话缓冲永远追不上播放，
+               播到中间就卡。所以保持在途请求数 = 预取数，
+               下完一片立刻补一片，让网络一直满着。
+               注意：appendBuffer 必须按顺序追加，所以「下载」可以并行，
+               「塞进缓冲」还是要排队。 */
             var 序 = 0;
-            function 下一片() {
+            var 在途 = 0;
+            var 预取数 = 3;          // 同时抓 3 片
+            var 塞队 = Promise.resolve();   // 追加要串行
+
+            function 取一片() {
               if (出过错 || 序 >= 表.length) {
-                if (序 >= 表.length) {
+                if (在途 === 0 && 序 >= 表.length) {
                   全部完 += 1;
                   if (全部完 === 任务.length && !出过错) {
-                    try { if (源.readyState === "open") 源.endOfStream(); } catch (错) { /* 已结束 */ }
+                    // 全部下完才允许 endOfStream
+                    塞队.then(function () {
+                      try { if (源.readyState === "open") 源.endOfStream(); } catch (错) { /* 已结束 */ }
+                    });
                   }
                 }
-                return Promise.resolve();
+                return;
               }
               var 段 = 表[序];
+              var 我 = 序;
               序 += 1;
-              return fetch(务.址, {
-                credentials: "same-origin",
-                headers: { Range: "bytes=" + 段.起 + "-" + 段.止 }
-              })
-                .then(function (回) {
-                  if (!回.ok && 回.status !== 206) throw new Error(务.名 + " 第 " + 序 + " 片 " + 回.status);
-                  return 回.arrayBuffer();
-                })
-                .then(function (块) { return 塞(块); })
-                .then(下一片);
+              在途 += 1;
+
+              /* 范围走查询参数，不走 Range 头 ——
+                 线上前面有 nginx，Range 头会被吃掉，导致每个分片请求
+                 都拖回整个文件（实测：19.8MB / 46 秒）。
+                 用 ?起=&止= 把范围写进 URL，中间层没法忽略它。 */
+              取(段, 我).then(function (块) {
+                在途 -= 1;
+                // 排队追加，保证顺序
+                塞队 = 塞队.then(function () { return 塞(块); }).catch(报错);
+                取一片();   // 立刻补一片
+              }).catch(function (错) {
+                在途 -= 1;
+                报错(错);
+              });
             }
-            下一片().catch(报错);
+
+            function 取(段, 序名) {
+              var 址 = 务.址 + (务.址.indexOf("?") >= 0 ? "&" : "?") +
+                "起=" + 段.起 + "&止=" + 段.止;
+              return fetch(址, { credentials: "same-origin" }).then(function (回) {
+                if (!回.ok && 回.status !== 206) throw new Error(务.名 + " 片 " + 序名 + " " + 回.status);
+                return 回.arrayBuffer();
+              });
+            }
+
+            // 先起 预取数 个，之后每个完成后自动补
+            for (var k = 0; k < Math.min(预取数, 表.length); k++) 取一片();
           });
         });
 
-        // 兜底：真等不到就回落 official iframe，别让人对着黑屏
+        /* 兜底：真等不到就回落 official iframe。
+           注意别误杀 —— 用户反馈「播一会儿自己跳回 B 站 360P」，
+           除了长度线上的 Range 问题，这个超时钩子也有嫌疑：
+           播放中途缓冲耗尽时 readyState 会暂时掉下来，
+           如果这时候正好撞上计时器，就会被判成失败。
+           所以判据改成「一直没开播过」（从来没到过 readyState>=2）。 */
+        var 开播过 = false;
+        视频.addEventListener("playing", function () { 开播过 = true; }, { once: true });
         setTimeout(function () {
-          if (视频.readyState < 2 && !出过错) 报错(new Error("超时"));
-        }, 15000);
+          if (!开播过 && 视频.readyState < 2 && !出过错) 报错(new Error("超时"));
+        }, 25000);
       });
     }
   }
