@@ -16,7 +16,40 @@
   if (!清单.length) return;
 
   var 画面 = document.getElementById("院画面");
-  var 录像带们 = Array.prototype.slice.call(document.querySelectorAll(".片卡"));
+  // 排片表上的每一张票根（原来是 .片卡 的拍立得墙，现在换成排片表）
+  var 录像带们 = Array.prototype.slice.call(document.querySelectorAll(".场次"));
+
+  /* ==== 看过的片：存浏览器里（和 emo 的「我的信箱」同一个做法，不用登录）
+     为什么要记：票根上盖一枚「已映」章，一眼看得出哪些点开过、哪些还没看。
+     这是排片表这类实物天然会有的信息 —— 换成网格卡片就没地方放它。 */
+  var 看过键 = "梦夏看过的片";
+
+  function 读看过() {
+    try {
+      var 表 = JSON.parse(localStorage.getItem(看过键) || "[]");
+      return Array.isArray(表) ? 表.map(String) : [];
+    } catch (错) { return []; }
+  }
+
+  function 记看过(编号) {
+    try {
+      var 表 = 读看过();
+      var 键 = String(编号);
+      if (表.indexOf(键) >= 0) return;
+      表.push(键);
+      if (表.length > 200) 表 = 表.slice(-200);   // 别让 localStorage 无限长
+      localStorage.setItem(看过键, JSON.stringify(表));
+      // 记完立刻把章盖上（只写存储不重画，界面上看不到）
+      画看过();
+    } catch (错) { /* 存不下就算了，不能影响开映 */ }
+  }
+
+  function 画看过() {
+    var 表 = 读看过();
+    录像带们.forEach(function (带) {
+      带.classList.toggle("已映", 表.indexOf(String(带.dataset.编号)) >= 0);
+    });
+  }
 
   var 当前序 = 0;
   for (var 序 = 0; 序 < 清单.length; 序++) {
@@ -109,7 +142,10 @@
     for (var 序 = 0; 序 < 星们.length; 序++) 星们[序].classList.toggle("亮", 序 < 片.推荐指数);
 
     录像带们.forEach(function (带) {
-      带.classList.toggle("当前", 带.dataset.编号 === String(片.编号));
+      var 是这张 = 带.dataset.编号 === String(片.编号);
+      带.classList.toggle("当前", 是这张);
+      // 排片表上正在放的那一场：票根盖「放映中」章
+      带.classList.toggle("在映", 是这张);
     });
     院.dataset.当前 = String(片.编号);
     if (window.history && history.replaceState) {
@@ -120,18 +156,35 @@
   var 开映钮 = document.getElementById("开映钮");
   if (开映钮) 开映钮.addEventListener("click", 开映);
 
+  /* 撕票：把这一张从排片表上「撕下来」。
+     单独抽成函数，并且整段包 try —— 动画是锦上添花，
+     绝不能因为它出岔子而影响后面的「记看过 / 开映」（之前就吃过这个亏：
+     动画那段一旦抛错，后面真正要干的活儿一行都没跑，页面看着就是「点了没反应」）。 */
+  function 撕票(带) {
+    try {
+      var 少动 = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (少动) return;
+      带.classList.remove("撕票");
+      void 带.offsetWidth;
+      带.classList.add("撕票");
+    } catch (错) { /* 动画失败不影响功能 */ }
+  }
+
   录像带们.forEach(function (带) {
     带.addEventListener("click", function (事件) {
       事件.preventDefault();
       for (var 序 = 0; 序 < 清单.length; 序++) {
         if (String(清单[序].编号) === 带.dataset.编号) {
           if (序 === 当前序 && 院.dataset.状态 === "映") return;   // 正在放的就是它，不打断
+          撕票(带);
+          记看过(带.dataset.编号);
           当前序 = 序;
-          填票(清单[序]);
-          挂海报(清单[序]);
+          // 每一步都单独兜住：哪一步出岔子都不能连累「开映」。
+          // 之前就是因为前面的动画/记数一旦抛错，后面真正要干的活儿全没跑，
+          // 用户看到的只是「点了没反应」，而控制台里也未必留痕。
+          try { 填票(清单[序]); } catch (错) { if (window.console) console.error("填票失败", 错); }
           开映();
-          // 换片后把银幕滚进视野：主区是内部滚动容器，scrollIntoView 会滚它
-          画面.scrollIntoView({ behavior: "smooth", block: "center" });
+          try { 画面.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (错) { /* 滚不动就算了 */ }
           return;
         }
       }
@@ -151,4 +204,7 @@
       });
     });
   });
+
+  // 进来先按浏览器里记的把「已映」章盖上
+  画看过();
 })();

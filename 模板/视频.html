@@ -7,6 +7,11 @@
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
 <link data-页面样式 rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=5">
+{% comment %}
+排片表：把下面那面「拍立得墙」换成排片表 + 一叠票根。
+单独一份样式，不改进 手帐.css —— 主页和动态页也在用那一份，一点都不能漏过去。
+{% endcomment %}
+<link data-页面样式 rel="stylesheet" href="{% static '样式/排片表.css' %}?v=2">
 {% endblock %}
 
 {% block 主区 %}
@@ -109,34 +114,78 @@
         </article>
       </section>
 
-      <!-- ======================================================== 拍立得墙：片单 -->
+      <!-- ======================================================== 排片表：一叠票根 -->
       {% if 片们 %}
-      <h2 class="帐墙题"><span>墙上还贴着</span><b>{{ 片们|length }}</b><span>张海报</span></h2>
-      <div class="帐墙">
-        {% for 张 in 片拍立得 %}
-        <article class="帐拍立得 片卡 {{ 张.胶带位置 }}{% if 当前片 and 张.篇.pk == 当前片.pk %} 当前{% endif %}" style="--倾角:{{ 张.倾角 }}" data-编号="{{ 张.篇.pk }}" data-片单="{{ 张.篇.片单 }}">
-          <span class="帐胶带 {{ 张.胶带色 }}"></span>
-          <span class="帐编号">No.{{ 张.编号|stringformat:"02d" }}</span>
-          <a class="帐相片 室相{% if not 张.篇.封面 %} 无封面{% endif %}" href="?部={{ 张.篇.pk }}" aria-label="放《{{ 张.篇.标题 }}》"{% if 张.篇.封面 %} style="background:url('{{ 张.篇.封面.url }}') center / cover"{% endif %}>
-            <span class="室播贴">▶</span>
+      {% comment %}
+      为什么从「拍立得墙」换成排片表：
+        墙上贴照片是静态陈列，看久了只是一面网格；这一页是放映室，
+        放映室门口该有的东西是**排片表** —— 一行一个场次，撕一张票就能进去看。
+        这也是全站一致的做法（emo 抽信、空档抽纸）：实物 + 一次真实的手上动作。
+        每张票根上的厅号、场次、时长、片单，都不是装饰 —— 全是库里真有的数据。
+
+      结构：
+        .排片        整张排片表（压在纸上的米色板子，顶上贴胶带）
+          .排片首    表头：今日排片 / 几部 / 累计时长
+          .场次      一个场次 = 一张票根，本身就是 <a href="?部=">，没 JS 也能用
+            .票厅    左边竖条：厅号（第几部）
+            .票身    中间：封面小图 + 片名 + 一句话 + 片单
+            .票根    右边：时长 / 星星 / 撕口
+      正在放的那一场：.在映（厅号变红 + 盖「放映中」章）
+      看过的（点开过）那几场：.已映（票根上盖一枚淡红「已映」章）
+      {% endcomment %}
+      <section class="排片" aria-label="今日排片">
+        <span class="帐胶带 杏橙 排片胶带"></span>
+        <div class="排片首">
+          <b>今日排片</b>
+          <span><i>{{ 片们|length }}</i> 场</span>
+          <span class="排片注">撕一张票，就放到上面的银幕上</span>
+        </div>
+
+        <div class="场次们">
+          {% for 张 in 片拍立得 %}
+          {% comment %}
+          data-不换页 是必须的（踩过）：
+            书.js 在 document 的捕获阶段拦所有站内 <a>，它会先 preventDefault + stopPropagation，
+            于是放映室.js 绑在这张票上的冒泡监听根本收不到 —— 表现就是「点了没反应，
+            地址栏变了、银幕不动」。带了这个标记，书页.js 才放行，交给本页自己处理。
+            emo 页的歌曲行、两个信箱签也都是这么标的。
+          {% endcomment %}
+          <a class="场次{% if 当前片 and 张.篇.pk == 当前片.pk %} 在映{% endif %}"
+             href="?部={{ 张.篇.pk }}" data-不换页
+             data-编号="{{ 张.篇.pk }}" data-片单="{{ 张.篇.片单 }}"
+             aria-label="放《{{ 张.篇.标题 }}》">
+            <span class="票厅">
+              <i>{{ 张.编号|stringformat:"02d" }}</i>
+              <b>厅</b>
+            </span>
+            <span class="票身">
+              <span class="票图{% if not 张.篇.封面 %} 空{% endif %}"
+                    {% if 张.篇.封面 %}style="background-image:url('{{ 张.篇.封面.url }}')"{% endif %}>
+                {% if not 张.篇.封面 %}<i>{{ 张.篇.标题|slice:":1" }}</i>{% endif %}
+              </span>
+              <span class="票字">
+                <b class="票名">{{ 张.篇.标题 }}</b>
+                {% if 张.篇.短推荐 %}<i class="票语">{{ 张.篇.短推荐|truncatechars:44 }}</i>{% endif %}
+              </span>
+            </span>
+            <span class="票根">
+              <span class="票长">{{ 张.篇.片长|default:"随时" }}</span>
+              <span class="票星">{% for 星 in 星位 %}{% if 星 <= 张.篇.推荐指数 %}★{% else %}☆{% endif %}{% endfor %}</span>
+              {% if 张.篇.片单 %}<span class="票单">{{ 张.篇.片单 }}</span>{% endif %}
+            </span>
+            {% comment %}齿孔撕口：一排小圆孔，点下去这张像从排片表上撕下来{% endcomment %}
+            <span class="票孔" aria-hidden="true"></span>
+            <span class="票章" aria-hidden="true">放映中</span>
+            <span class="票印" aria-hidden="true">已映</span>
           </a>
-          <div class="帐相注">
-            <div class="帐相签">
-              {% if 张.篇.片单 %}<span class="帐分类签">{{ 张.篇.片单 }}</span>{% else %}<span></span>{% endif %}
-              <time class="室星">{{ 张.篇.get_推荐指数_display }}</time>
-            </div>
-            <h3 class="帐相题"><a href="?部={{ 张.篇.pk }}">{{ 张.篇.标题 }}</a></h3>
-            {% if 张.篇.短推荐 %}<p class="帐相摘">{{ 张.篇.短推荐 }}</p>{% endif %}
-            <p class="帐相脚"><span>{{ 张.篇.片长|default:"随时可看" }}</span><span>{{ 张.篇.来源 }}</span></p>
-          </div>
-        </article>
-        {% endfor %}
-      </div>
+          {% endfor %}
+        </div>
+      </section>
       {% else %}
       <div class="帐空">
         <span class="帐胶带 柠檬"></span>
-        <p>海报墙还是空白的</p>
-        <small>{% if request.user.is_staff %}去 <a href="{% url '后台视频' %}">写作后台 → 视频管理</a> 贴上第一张海报{% else %}过几天再来看看吧～{% endif %}</small>
+        <p>排片表还是空的</p>
+        <small>{% if request.user.is_staff %}去 <a href="{% url '后台视频' %}">写作后台 → 视频管理</a> 排上第一场{% else %}过几天再来看看吧～{% endif %}</small>
       </div>
       {% endif %}
     </div>
@@ -179,5 +228,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=4"></script>
+<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=9"></script>
 {% endblock %}

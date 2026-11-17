@@ -1,0 +1,342 @@
+/* ============================================================
+   排片表 —— 视频推荐页下面那一叠票根
+   ------------------------------------------------------------
+   只给 视频.html 用。手帐.css 是主页 / 分类页 / 动态页共用的，
+   那几页一点都不能动，所以这一份单独放。
+
+   为什么是排片表：
+     这一页是放映室，门口该有的就是排片表 —— 一行一个场次，
+     撕一张票就进去看。和 emo 抽信、空间抽纸是同一个动作：
+     实物 + 一次真实的「手上动作」。
+
+   材质清单（全部取自 手帐.css，没有一样是外来的）：
+     米色纸底        --帐纸 / --帐卡纸
+     红色              --帐红
+     楷体 / 衬线      --帐楷 / --帐衬线
+     和纸胶带          .帐胶带（杏橙，和信纸上那条同款）
+     齿孔             和 emo 信封上的邮票同一套画法（radial-gradient 打孔）
+   ============================================================ */
+
+.排片 {
+  position: relative;
+  margin: 6px 0 34px;
+  padding: 18px 20px 20px;
+  background:
+    /* 左上角一点暖光，像纸被灯照着 */
+    linear-gradient(160deg, rgba(255, 253, 245, .8), rgba(255, 253, 245, 0) 42%),
+    var(--帐卡纸);
+  border: 1px solid rgba(110, 85, 55, .22);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .6),
+    0 1px 2px rgba(70, 50, 20, .1),
+    0 18px 34px -20px rgba(70, 50, 20, .5);
+}
+
+/* 顶上一截胶带，和站里别处的便签一个做法 */
+.排片胶带 {
+  top: -12px;
+  left: 46px;
+  transform: rotate(-4deg);
+}
+
+/* ---- 表头：像排片板上手写的那一行 */
+.排片首 {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 0 2px 10px;
+  border-bottom: 1.5px dashed rgba(110, 90, 60, .32);
+  font-family: var(--帐楷);
+  color: var(--帐墨浅);
+}
+
+.排片首 b {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--帐墨);
+  letter-spacing: .06em;
+}
+
+.排片首 > span {
+  font-size: 13px;
+}
+
+.排片首 i {
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 16px;
+  color: var(--帐红);
+}
+
+.排片首 .排片注 {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+}
+
+/* ---- 场次们：一行一场 */
+.场次们 {
+  display: grid;
+  gap: 8px;
+}
+
+/* ---- 一张票根 */
+.场次 {
+  --票纸: #fdf8ec;
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: stretch;
+  min-height: 66px;
+  padding: 0;
+  border: 1px solid rgba(110, 85, 55, .22);
+  border-radius: 2px;
+  background: var(--票纸);
+  color: var(--帐墨);
+  text-decoration: none;
+  box-shadow: 0 1px 1px rgba(70, 50, 20, .07);
+  transition: transform .22s var(--帐缓), box-shadow .22s, background .22s;
+}
+
+.场次:hover,
+.场次:focus-visible {
+  transform: translateX(3px);
+  background: #fffdf7;
+  box-shadow: 0 2px 3px rgba(70, 50, 20, .1), 0 10px 18px -12px rgba(70, 50, 20, .6);
+  outline: none;
+}
+
+.场次:focus-visible { box-shadow: 0 0 0 2px var(--帐红); }
+
+/* 左边厅号：红墨印在票的副券上，中间一道齿孔虚线隔开 */
+.票厅 {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+  border-right: 1.5px dashed rgba(110, 85, 55, .3);
+  font-family: var(--帐衬线);
+  color: var(--帐红);
+}
+
+.票厅 i {
+  font-style: italic;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.票厅 b {
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: .16em;
+  color: var(--帐墨淡);
+}
+
+/* 中间：小封面 + 字 */
+.票身 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 9px 12px;
+}
+
+.票图 {
+  flex: 0 0 auto;
+  width: 58px;
+  height: 40px;
+  border-radius: 1px;
+  background: var(--帐纸深) center / cover no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(110, 85, 55, .2);
+}
+
+/* 没封面：一块素纸，写片名第一个字，像排片表上手写的 */
+.票图.空 {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #efe6d2, #ded0b6);
+}
+
+.票图.空 i {
+  font-family: var(--帐楷);
+  font-style: normal;
+  font-size: 19px;
+  color: #8a7a5e;
+}
+
+.票字 {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.票名 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--帐楷);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.场次:hover .票名 { color: var(--帐红); }
+
+.票语 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--帐楷);
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--帐墨浅);
+}
+
+/* 右边：时长 / 星 / 片单，像票根上印的三行小字 */
+.票根 {
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  gap: 2px;
+  padding: 9px 14px 9px 10px;
+  font-family: var(--帐衬线);
+  font-size: 11.5px;
+  color: var(--帐墨淡);
+  white-space: nowrap;
+}
+
+.票长 {
+  font-variant-numeric: tabular-nums;
+}
+
+.票星 {
+  font-size: 10px;
+  letter-spacing: .04em;
+  color: rgba(207, 79, 57, .55);
+}
+
+.票单 {
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  color: var(--帐墨淡);
+}
+
+/* ---- 齿孔撕口：票根和票身之间那一排小孔
+   和 emo 信封上贴邮票用的是同一套打孔画法（radial-gradient 挖圆孔） */
+.票孔 {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 96px;
+  width: 5px;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--帐纸) 1.6px, transparent 1.8px) 50% 0 / 5px 8px repeat-y;
+  opacity: .9;
+}
+
+/* ---- 「放映中」章：正在放的那一场，红章斜着盖在时长上（和 emo 邮戳同一种红） */
+.票章 {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  padding: 2px 7px;
+  border: 1.5px solid rgba(207, 79, 57, .75);
+  border-radius: 2px;
+  background: rgba(255, 253, 247, .92);
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  color: var(--帐红);
+  transform: translateY(-50%) rotate(-8deg) scale(.86);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s, transform .3s var(--帐缓);
+}
+
+.场次.在映 .票章 {
+  opacity: 1;
+  transform: translateY(-50%) rotate(-8deg) scale(1);
+}
+
+/* 在映那一场：整张票泛红、厅号实心红；票根上那几行小字暂时让开，别被章压住 */
+.场次.在映 {
+  background: #fff6f2;
+  border-color: rgba(207, 79, 57, .45);
+  box-shadow: inset 0 0 0 1px rgba(207, 79, 57, .22), 0 2px 3px rgba(70, 50, 20, .1);
+}
+
+.场次.在映 .票厅 i { color: var(--帐红); }
+.场次.在映 .票根 { opacity: 0; }
+
+/* ---- 「已映」章：点开看过的那几场，票角上留一枚淡红方章
+   放在票身右上角（不是压在票根上），和「放映中」错开，两个都看得见 */
+.票印 {
+  position: absolute;
+  left: 50px;
+  top: 6px;
+  padding: 0 5px;
+  border: 1px solid rgba(207, 79, 57, .45);
+  border-radius: 2px;
+  font-family: var(--帐楷);
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: .12em;
+  color: rgba(207, 79, 57, .7);
+  transform: rotate(-7deg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+
+.场次.已映 .票印 { opacity: 1; }
+
+/* ---- 撕票：点下去这张从排片表上撕下来（整张往上一提、向右一扯） */
+.场次.撕票 { animation: 撕票 .52s var(--帐缓); }
+
+@keyframes 撕票 {
+  0% { transform: none; }
+  30% { transform: translate(6px, -4px) rotate(1.2deg); }
+  60% { transform: translate(3px, 0) rotate(-.6deg); }
+  100% { transform: none; }
+}
+
+/* 筛选时被藏起来的场次（放映室.js 会给 .hidden） */
+.场次[hidden] { display: none; }
+
+/* ---- 窄屏：票根那三行小字换行到底下，别把片名挤没 */
+@media (max-width: 760px) {
+  .场次 {
+    grid-template-columns: 46px minmax(0, 1fr);
+    grid-template-areas: "厅 身" "厅 根";
+  }
+  .票厅 { grid-area: 厅; }
+  .票身 { grid-area: 身; padding-bottom: 4px; }
+  .票根 {
+    grid-area: 根;
+    justify-items: start;
+    grid-auto-flow: column;
+    gap: 10px;
+    padding: 0 12px 9px;
+  }
+  .票孔 { display: none; }
+  .票印 { left: auto; right: 10px; bottom: 5px; }
+  .票章 { top: 12px; right: 8px; transform: rotate(-8deg); }
+  .场次.在映 .票章 { transform: rotate(-8deg); }
+  .排片首 .排片注 { display: none; }
+  .排片 { padding: 14px 12px 14px; }
+}
+
+/* 系统开了「减少动效」：不撕 */
+@media (prefers-reduced-motion: reduce) {
+  .场次.撕票 { animation: none; }
+  .场次, .票章, .票印 { transition: none; }
+}
