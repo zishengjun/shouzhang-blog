@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>梦夏手账 · 设置</title>
+<style>
+  /* 跟站里同一套纸色，扩展自己的页面也要像手帐 */
+  :root {
+    --纸: #f6f0e3;
+    --乳白: #fffdf7;
+    --纸深: #ece3cf;
+    --墨: #2f2a25;
+    --墨浅: #6c6257;
+    --墨淡: #a2977f;
+    --红: #cf4f39;
+    --红浅: #e07a63;
+    --绿: #5aa87f;
+    --线: rgba(110, 90, 60, .16);
+    --楷: "KaiTi", "STKaiti", "楷体", "Kaiti SC", serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-width: 380px;
+    max-width: 460px;
+    padding: 18px 20px 20px;
+    background: var(--纸);
+    color: var(--墨);
+    font-family: var(--楷);
+    font-size: 14px;
+    line-height: 1.85;
+  }
+
+  .头 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+
+  .标 {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    flex: none;
+  }
+
+  .题 { font-size: 19px; letter-spacing: .06em; }
+  .版 { font-size: 11.5px; color: var(--墨淡); letter-spacing: .08em; }
+
+  .说 {
+    margin: 10px 0 14px;
+    font-size: 13.5px;
+    color: var(--墨浅);
+  }
+
+  .卡 {
+    padding: 13px 15px;
+    margin-bottom: 12px;
+    background: var(--乳白);
+    border: 1px solid var(--线);
+    border-radius: 3px;
+  }
+
+  .卡题 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-size: 14.5px;
+  }
+
+  .灯 {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--墨淡);
+  }
+
+  .灯.好 { background: var(--绿); box-shadow: 0 0 0 3px rgba(90, 168, 127, .18); }
+  .灯.差 { background: var(--墨淡); }
+
+  .卡体 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--墨浅);
+  }
+
+  .卡体 b {
+    font-weight: normal;
+    color: var(--墨);
+    border-bottom: 2px solid rgba(207, 79, 57, .3);
+    padding-bottom: 1px;
+  }
+
+  .钮们 { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  button {
+    padding: 7px 16px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    font-family: inherit;
+    font-size: 13.5px;
+    letter-spacing: .06em;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+
+  .主 {
+    background: var(--红);
+    color: var(--乳白);
+  }
+
+  .主:hover { background: var(--红浅); }
+
+  .次 {
+    background: none;
+    color: var(--墨浅);
+    border-color: var(--线);
+  }
+
+  .次:hover { color: var(--红); border-color: rgba(207, 79, 57, .4); }
+
+  /* 风险提示：这一点必须说清楚，不能藏着 */
+  .提醒 {
+    margin: 0;
+    padding: 11px 13px;
+    font-size: 12.5px;
+    line-height: 1.9;
+    color: var(--墨浅);
+    background: rgba(246, 218, 110, .18);
+    border-left: 3px solid rgba(207, 79, 57, .5);
+    border-radius: 0 2px 2px 0;
+  }
+
+  .提醒 b { color: var(--红); font-weight: normal; }
+
+  .脚 {
+    margin: 14px 0 0;
+    font-size: 11.5px;
+    color: var(--墨淡);
+    text-align: center;
+    letter-spacing: .06em;
+  }
+</style>
+</head>
+<body>
+
+<div class="头">
+  <img class="标" src="图标/128.png" alt="">
+  <div>
+    <div class="题">梦夏手账</div>
+    <div class="版">v<span id="版本">1.2</span></div>
+  </div>
+</div>
+
+<p class="说">
+  这个扩展让放映室的片子从 B 站直接送到你电脑，不经过站长的服务器。
+</p>
+
+<!-- ========== 账号 ========== -->
+<div class="卡">
+  <p class="卡题">
+    <span class="灯" id="账号灯"></span>
+    <span id="账号题">读一下你的 B 站账号</span>
+  </p>
+  <p class="卡体" id="账号说">正在检查……</p>
+
+  <div class="钮们" id="账号钮们">
+    <button class="主" id="给权限" hidden>用我的 B 站账号</button>
+    <button class="次" id="撤权限" hidden>撤销授权</button>
+    <button class="次" id="重查" hidden>重新检查</button>
+  </div>
+</div>
+
+<!-- ========== 说明 ========== -->
+<p class="提醒" id="提醒">
+  接入账号后能看 <b>4K</b>（B 站的 4K 是大会员专属，不登录只给到 1080P）。
+  Cookie <b>只留在你自己的浏览器里</b>：由扩展直接去问 B 站，
+  交回来的只有视频地址。站长的服务器全程不参与，也拿不到你的 Cookie。
+  <br><br>
+  <b>不给也完全能用</b>，只是最高 1080P。
+</p>
+
+<p class="脚">梦夏手账 · 只改请求头，不上报任何数据</p>
+
+<script src="设置.js"></script>
+</body>
+</html>

@@ -37,7 +37,15 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 密钥文件 = os.path.join(根目录, "备份", "梦夏手账_私钥.pem")
 
 # 打进包里的东西。图标目录整个带上；_ 开头的跳过（临时/草稿）
-要打的 = ["manifest.json", "规则.json", "打招呼.js", "图标"]
+要打的 = [
+    "manifest.json",
+    "规则.json",
+    "打招呼.js",
+    "后台.js",
+    "设置.html",
+    "设置.js",
+    "图标",
+]
 
 魔数 = b"Cr24"
 版本 = 3

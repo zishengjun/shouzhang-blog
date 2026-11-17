@@ -1,25 +1,21 @@
 /*
- * 打招呼.js —— 梦夏手账扩展的「我在这儿」标记
+ * 打招呼.js —— 页面和扩展之间的桥
  *
- * 只做一件事：在页面根元素上留两个属性，告诉站里的脚本「扩展装上了、是哪个版本」。
+ * 两个作用：
+ *   1. 给 <html> 打标记，让站里的脚本知道「扩展在」
+ *   2. 当传话筒：页面脚本没法直接调 chrome.* 接口，
+ *      只能通过 window.postMessage 交给这里，再由这里问后台
  *
- * 为什么用属性、不用消息通道：
- *   content script 跑在隔离世界里，但 DOM 是共用的。
- *   放映室.js 只要读一下 document.documentElement 的属性就知道能不能走直连，
- *   不用 sendMessage（那个是异步的，等回来第一片可能已经开始下了）。
+ * ===== 为什么用 postMessage 而不是直接暴露函数 =====
+ *   content script 跑在隔离世界里，和页面共享 DOM 但**不共享 JS 变量**。
+ *   页面拿不到 chrome.runtime，这里也拿不到页面的变量。
+ *   postMessage 是唯一两边都能用的通道。
  *
- * 为什么是 document_start：
- *   放映室.js 可能在 readyState 还是 loading 的时候就要判断。
- *   document_start 比页面里任何脚本都早，属性一定先就位。
- *
- * 为什么只注入顶层页面（manifest 里没写 all_frames）：
- *   网站空间里的应用跑在 iframe 里，那些 iframe 不会重复打标；
- *   安装向导要判断时直接读 window.top.document（同源，读得到）。
- *
- * 为什么不带 declarativeNetRequestFeedback：
- *   那个权限会在扩展页显示「读取你的浏览记录」这类提示，装的人会犹豫。
- *   本扩展只改 B 站视频流的两个请求头，用不上它。
+ * ===== 安全 =====
+ *   只接受同源的消息（event.origin 必须是本站），
+ *   只转发白名单里的几种「要」，别的网页就算往这个窗口发消息也进不来。
  */
+
 (function () {
   var 标记 = "data-梦夏手账";
   var 版本标 = "data-梦夏手账-版";
@@ -33,12 +29,53 @@
     return true;
   }
 
-  // 绝大多数情况下 document_start 时 <html> 已经有了，直接打；
-  // 万一还没有（极早期 / XML 文档），等它出现再打。
   if (!打标()) {
     var 观察 = new MutationObserver(function () {
       if (打标()) 观察.disconnect();
     });
     观察.observe(document, { childList: true, subtree: true });
   }
+
+  /* ---------------- 传话筒 ---------------- */
+
+  // 页面发消息时带的消息名，前后缀固定，避免和页面里的其它 postMessage 撞车
+  var 问 = "梦夏手账:问";
+  var 答 = "梦夏手账:答";
+
+  window.addEventListener("message", function (事) {
+    // 只认同源。别的网页嵌我们、或者我们嵌别人，一律不理。
+    if (事.source !== window) return;
+    if (事.origin !== location.origin) return;
+
+    var 包 = 事.data;
+    if (!包 || 包.类型 !== 问 || !包.序号) return;
+
+    // 只转发认识的几种
+    var 认得 = ["状态", "取地址", "有权限"];
+    if (认得.indexOf(包.要) < 0) return;
+
+    try {
+      chrome.runtime.sendMessage(
+        { 要: 包.要, bv: 包.bv, 高: 包.高 },
+        function (回) {
+          // 扩展被禁用/出错时 chrome.runtime.lastError 会有值，别让它冒到控制台
+          var 错 = chrome.runtime.lastError;
+          window.postMessage(
+            {
+              类型: 答,
+              序号: 包.序号,
+              结果: 回 || null,
+              错: 错 ? String(错.message || 错) : null,
+            },
+            location.origin
+          );
+        }
+      );
+    } catch (错) {
+      window.postMessage(
+        { 类型: 答, 序号: 包.序号, 结果: null, 错: String(错) },
+        location.origin
+      );
+    }
+  });
 })();
