@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "梦夏手账",
-  "version": "1.0",
+  "version": "1.1",
   "description": "让这个站的放映室直连 B 站视频流，1080P 不经过站长的服务器。",
   "icons": {
     "16": "图标/16.png",
@@ -13,8 +13,7 @@
     "declarativeNetRequest"
   ],
   "host_permissions": [
-    "*://*.bilivideo.com/*",
-    "*://*.bilivideo.cn/*"
+    "*://*/*"
   ],
   "declarative_net_request": {
     "rule_resources": [
