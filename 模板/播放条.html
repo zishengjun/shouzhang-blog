@@ -43,7 +43,8 @@ emo 页进来总是整条；别的页面记住用户上次选的是「小条」�
       <button class="播钮" type="button" id="播上一首" aria-label="上一首">⏮</button>
       <button class="播钮 大" type="button" id="播播放" aria-label="播放">▶</button>
       <button class="播钮" type="button" id="播下一首" aria-label="下一首">⏭</button>
-      <button class="播钮 小" type="button" id="播循环" aria-label="循环方式" title="顺序播放">🔁</button>
+      {% comment %}循环方式：三档各自一个图标（顺序 ⇥ / 列表 🔁 / 单曲 🔂），由 播放器.js 的 画循环钮 换{% endcomment %}
+      <button class="播钮 小" type="button" id="播循环" aria-label="循环方式" title="顺序播放" data-循环="顺序">⇥</button>
     </div>
     {% comment %}当前这一句歌词：唱到哪句换哪句；有翻译时底下跟一行铅笔小字{% endcomment %}
     <p class="播当词" id="播当词" aria-live="off"><span class="播当原" id="播当原">♪</span><span class="播当译" id="播当译"></span></p>

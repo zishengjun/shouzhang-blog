@@ -177,8 +177,42 @@
 
 .播钮.小 { width: 28px; height: 28px; font-size: 13px; }
 
-/* 循环方式：开着的给它上色，一眼能看出现在是「顺序」还是「单曲」 */
-.播钮[data-开="是"] { color: var(--播红); border-color: rgba(207, 79, 57, .35); }
+/* 循环方式：三种状态要一眼分得开
+   以前三档共用一个 🔁、点了只改 title，看着像「按了没反应」（用户反馈）。
+   现在图标由 JS 换（顺序 ⇥ / 列表 🔁 / 单曲 🔂），这里负责：
+     · 循环开着（列表 / 单曲）就上红 —— 和「顺序」区分
+     · 单曲再压一个小圆点，表示只这一首
+   顺序态用一个「›|」形的字符，比 🔁 更能说明「放到头就停」。 */
+#播循环 {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.播钮[data-开="是"] {
+  color: var(--播红);
+  border-color: rgba(207, 79, 57, .35);
+  background: rgba(207, 79, 57, .07);
+}
+
+/* 单曲循环：底下一个小点，和列表循环分开 */
+#播循环[data-循环="单曲循环"]::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#播循环 { position: relative; }
+
+/* 按下去那一下给个回弹，手上有反馈 */
+#播循环:active { transform: scale(.9); }
 
 .播钮:disabled { opacity: .35; cursor: default; transform: none; }
 .播钮[hidden] { display: none; }
@@ -330,11 +364,16 @@
   border-top: 1px solid rgba(207, 79, 57, .22);
 }
 
-/* 小条里只留封蜡：上一首 / 下一首 / 循环 / 进度条 / 词 / 队 都收掉 */
-.播放条[data-形="小"] .播控 > :not(.大),
+/* 小条里只留封蜡 + 循环键：上一首 / 下一首 / 进度条 / 词 / 队 都收掉
+   循环键留着 —— 以前它也被收掉，在别的页面上（用户日常就在那儿听）根本点不到，
+   反馈成「这个键按不动」。它只有 30px，塞得进第二行。 */
+.播放条[data-形="小"] .播控 > :not(.大):not(#播循环),
 .播放条[data-形="小"] .播进度,
 .播放条[data-形="小"] #播词钮,
 .播放条[data-形="小"] #播队列钮 { display: none; }
+
+/* 小条里的循环键缩小一点，和封蜡并排 */
+.播放条[data-形="小"] #播循环 { width: 26px; height: 26px; font-size: 13px; }
 
 .播放条[data-形="小"] .播钮.大 { width: 36px; height: 34px; font-size: 13px; }
 
