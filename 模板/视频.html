@@ -11,7 +11,7 @@
 排片表：把下面那面「拍立得墙」换成排片表 + 一叠票根。
 单独一份样式，不改进 手帐.css —— 主页和动态页也在用那一份，一点都不能漏过去。
 {% endcomment %}
-<link data-页面样式 rel="stylesheet" href="{% static '样式/排片表.css' %}?v=2">
+<link data-页面样式 rel="stylesheet" href="{% static '样式/排片表.css' %}?v=4">
 {% endblock %}
 
 {% block 主区 %}
@@ -138,11 +138,44 @@
         <div class="排片首">
           <b>今日排片</b>
           <span><i>{{ 片们|length }}</i> 场</span>
+          {% if 页.paginator.num_pages > 1 %}
+          <span class="排片页">第 {{ 页.number }} / {{ 页.paginator.num_pages }} 摞</span>
+          {% endif %}
           <span class="排片注">撕一张票，就放到上面的银幕上</span>
         </div>
 
+        {% comment %}
+        翻页：排片表一页 12 场（视图里的 视频每页场数）。
+        做成侧边凸出来的「票夹舌片」，不是普通的数字按钮 ——
+        排片表是纸的，翻它应该像掀一叠票。
+        {% endcomment %}
+        {% if 页.paginator.num_pages > 1 %}
+        <nav class="票夹页" aria-label="翻排片表">
+          {% if 页.has_previous %}
+          <a class="票舌 上" href="{{ 上页串 }}" data-不换页 rel="prev">‹ 上一摞</a>
+          {% else %}
+          <span class="票舌 上 灰">‹ 上一摞</span>
+          {% endif %}
+
+          <span class="票舌码">
+            {% for 项 in 页码们 %}
+              {% if 项.号 %}
+                {% if 项.当前 %}<b aria-current="page">{{ 项.号 }}</b>
+                {% else %}<a href="{{ 项.串 }}" data-不换页>{{ 项.号 }}</a>{% endif %}
+              {% else %}<span class="灰">…</span>{% endif %}
+            {% endfor %}
+          </span>
+
+          {% if 页.has_next %}
+          <a class="票舌 下" href="{{ 下页串 }}" data-不换页 rel="next">下一摞 ›</a>
+          {% else %}
+          <span class="票舌 下 灰">下一摞 ›</span>
+          {% endif %}
+        </nav>
+        {% endif %}
+
         <div class="场次们">
-          {% for 张 in 片拍立得 %}
+          {% for 张 in 排片张们 %}
           {% comment %}
           data-不换页 是必须的（踩过）：
             书.js 在 document 的捕获阶段拦所有站内 <a>，它会先 preventDefault + stopPropagation，
@@ -228,5 +261,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=9"></script>
+<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=10"></script>
 {% endblock %}

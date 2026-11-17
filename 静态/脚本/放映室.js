@@ -157,17 +157,21 @@
   if (开映钮) 开映钮.addEventListener("click", 开映);
 
   /* 撕票：把这一张从排片表上「撕下来」。
-     单独抽成函数，并且整段包 try —— 动画是锦上添花，
-     绝不能因为它出岔子而影响后面的「记看过 / 开映」（之前就吃过这个亏：
-     动画那段一旦抛错，后面真正要干的活儿一行都没跑，页面看着就是「点了没反应」）。 */
+     用户反馈「没看到撕票，直接就传送上去了」—— 因为开映是同步的，
+     银幕立刻换片 + 页面滚上去，撕票动画被整个盖掉了。
+     所以现在分两步：先撕（这段动画能看见），撕到一半再开映。
+     整段包 try：动画是锦上添花，不能因为它出岔子影响开映（踩过）。 */
   function 撕票(带) {
     try {
       var 少动 = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (少动) return;
+      if (少动) return 0;           // 不撕，立刻开映
       带.classList.remove("撕票");
       void 带.offsetWidth;
       带.classList.add("撕票");
-    } catch (错) { /* 动画失败不影响功能 */ }
+      // 动画完自动摘掉，不然同一张再点一次不会重播
+      setTimeout(function () { 带.classList.remove("撕票"); }, 700);
+      return 380;                   // 撕到看得见了再开映
+    } catch (错) { return 0; }
   }
 
   录像带们.forEach(function (带) {
@@ -176,15 +180,16 @@
       for (var 序 = 0; 序 < 清单.length; 序++) {
         if (String(清单[序].编号) === 带.dataset.编号) {
           if (序 === 当前序 && 院.dataset.状态 === "映") return;   // 正在放的就是它，不打断
-          撕票(带);
+          // 先撕票，撕到看得见了再换银幕 —— 否则开映一上来就把动画盖掉了（用户反馈）
+          var 等 = 撕票(带);
           记看过(带.dataset.编号);
           当前序 = 序;
-          // 每一步都单独兜住：哪一步出岔子都不能连累「开映」。
-          // 之前就是因为前面的动画/记数一旦抛错，后面真正要干的活儿全没跑，
-          // 用户看到的只是「点了没反应」，而控制台里也未必留痕。
-          try { 填票(清单[序]); } catch (错) { if (window.console) console.error("填票失败", 错); }
-          开映();
-          try { 画面.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (错) { /* 滚不动就算了 */ }
+          填票(清单[序]);
+          function 开() {
+            开映();
+            try { 画面.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (错) { /* 滚不动就算了 */ }
+          }
+          if (等) setTimeout(开, 等); else 开();
           return;
         }
       }
