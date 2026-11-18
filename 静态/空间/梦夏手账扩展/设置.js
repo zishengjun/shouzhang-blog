@@ -53,7 +53,7 @@
     测卡.hidden = false;
     测灯.className = "灯";
     测题.textContent = "正在问 B 站……";
-    测说.textContent = "先把缓存清掉，再用你的身份问一次（大概要几秒，解分片表比较慢）。";
+    测说.textContent = "先把缓存清掉，再用你的身份问一次（大概几秒，解分片表比较慢）。";
 
     await 问后台({ 要: "清缓存" });
     var 回 = await 问后台({ 要: "取地址", bv: "BV11i421a7K5", 高: 0 });
@@ -69,25 +69,51 @@
     var 最高 = 回.高 || 0;
     var 有4K = 档们.indexOf(2160) >= 0 || 最高 >= 2160;
 
+    /* 把 B 站**实际返回的每一条轨**列出来。
+       这是判断问题的第一手材料 —— 只看「最高 1080」没法知道
+       是「B 站真没给 4K」还是「给了但我们挑错了」。列出来一眼分清。 */
+    var 轨们 = 回.全部轨 || [];
+    var 表 = "";
+    if (轨们.length) {
+      表 = "<div style='margin-top:9px;padding-top:8px;border-top:1px dashed rgba(110,90,60,.2);font-size:12px;line-height:1.75;font-family:Consolas,monospace;color:#6c6257;'>" +
+        "<span style='opacity:.7'>B 站实际给了这些轨：</span><br>";
+      轨们.forEach(function (t) {
+        表 += "&nbsp;" + t.高 + "p &nbsp;" + t.编码 + " &nbsp;" +
+              (t.码率 / 1000000).toFixed(2) + " Mbps<br>";
+      });
+      表 += "</div>";
+    }
+
+    // 把关键信息都摆出来，别让用户猜
+    var 详情 =
+      "<br><span style='opacity:.75'>身份 mid=" + (回.mid || 0) +
+      (回.mid ? "（认出来了）" : "（访客）") +
+      " · 参数「" + (回.用了参数 || "?") + "」" +
+      "<br>B 站说这片支持：" + ((回.支持描述 || []).join(" / ") || "?") + "</span>";
+
     if (有4K) {
       测灯.className = "灯 好";
       测题.textContent = "能出 4K！";
-      测说.innerHTML = "拿到的档位：" + 档们.map(function (h) { return h + "P"; }).join(" · ") +
-        "<br>回放映室开映，画质菜单里就能选 <b>2160P</b>。";
+      测说.innerHTML = "拿到的档位：" +
+        档们.map(function (h) { return h + "P"; }).join(" · ") +
+        "<br>回放映室开映，画质菜单里就能选 <b>2160P</b>。" + 详情 + 表;
       return;
     }
 
     测灯.className = "灯 差";
     if (!回.带账号) {
       测题.textContent = "没带上账号（mid=0）";
-      测说.innerHTML = "B 站把这次请求当成了访客。<br>" +
-        "请确认：<b>这个浏览器里登录过 bilibili.com</b>，而且没被无痕模式/广告拦截插件挡掉 Cookie。<br>" +
-        "登录好之后点「重新检查」，再来测一次。";
+      测说.innerHTML = "B 站把这次请求当成了访客，所以只给 1080P。<br>" +
+        "请确认：<b>这个浏览器里登录过 bilibili.com</b>，" +
+        "而且没被无痕模式 / 广告拦截插件挡掉 Cookie。<br>" +
+        "登录好之后点「重新检查」，再来测一次。" + 详情 + 表;
     } else {
-      测题.textContent = "账号带上了，但这片最高只有 " + 最高 + "P";
-      测说.innerHTML = "档位：" + (档们.map(function (h) { return h + "P"; }).join(" · ") || "(空)") +
-        "<br>这说明 <b>你的账号还不是大会员</b> —— B 站的 4K 是会员专属。" +
-        "<br>1080P 一样看，不影响。";
+      测题.textContent = "账号认出来了，但 B 站只给到 " + 最高 + "P";
+      测说.innerHTML = "档位：" +
+        (档们.map(function (h) { return h + "P"; }).join(" · ") || "(空)") +
+        "<br><b>这是 B 站当前的答复，不是本站的问题。</b>" +
+        "<br>可能是：这片最高就是 1080P，或者 4K 要更高等级的会员。" +
+        详情 + 表;
     }
   }
 
@@ -119,6 +145,7 @@
       说("差", "问不到后台", (回 && 回.错) || "扩展刚装好时可能还没起来，点「重新检查」");
       重查.hidden = false;
       撤权限.hidden = false;
+      测4k.hidden = false;   // 这种情况也要能测
       return;
     }
     if (!回.登录) {
@@ -127,12 +154,14 @@
          "扩展只读你已登录的 Cookie，不会替你登录。");
       撤权限.hidden = false;
       重查.hidden = false;
+      测4k.hidden = false;
       return;
     }
 
     if (回.大会员) {
       说("好", "已接入：" + (回.名 || "你的账号") + "（大会员）",
-         "这片最高能给到 <b>4K</b>。放映室打开时会自动问一次。");
+         "理论上能给到 <b>4K</b>。但「理论」不算数 —— " +
+         "点下面「测一下能不能出 4K」，当场问 B 站要一次答案。");
     } else {
       说("好", "已接入：" + (回.名 || "你的账号"),
          "但这个账号<b>不是大会员</b>，所以还是 1080P 封顶 —— " +
@@ -140,6 +169,9 @@
     }
     撤权限.hidden = false;
     重查.hidden = false;
+    // ★ 这里原来漏了：授权成功以后测4k 反而藏起来了，
+    //   用户明明最需要这个按钮的时候看不到它。
+    测4k.hidden = false;
   }
 
   function 问后台(消息) {

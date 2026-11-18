@@ -509,15 +509,34 @@
     else 等.好(包.结果);
   });
 
-  function 问扩展(要, 额外) {
+  function 问扩展(要, 额外, 等多少) {
     return new Promise(function (好, 错) {
       if (!有扩展()) { 错(new Error("没有扩展")); return; }
       var 序 = ++桥序号;
       桥等着[序] = { 好: 好, 错: 错 };
-      // 3 秒没回就当扩展没搭理（后台可能刚被回收，正在唤醒）
-      setTimeout(function () {
-        if (桥等着[序]) { delete 桥等着[序]; 错(new Error("扩展没应答")); }
-      }, 3000);
+      /* ===== 超时必须给够，这是踩过的坑 =====
+         一开始写 3 秒，结果 4K 永远出不来。
+         原因：扩展那边要做完这些才回话 ——
+           ① 唤醒 service worker（浏览器闲置会回收它）
+           ② 调 view 接口拿 cid
+           ③ 调 playurl（带账号，4K 的轨道表比 1080P 大好几倍）
+           ④ 对画面轨和声音轨各发 2 次 Range 请求解 sidx 算分片表
+         光是 ④ 就要下好几 MB 的头（B 站的 sidx 在文件中段），
+         3 秒根本不够，于是每次都超时 → 悄悄退回后端 1080P。
+         用户看到的就是「明明是大会员，最高还是 1080P」。
+         给到 20 秒，正常网络 3~6 秒就回来了。 */
+      var 期限 = 等多少 || 20000;
+      var 钟 = setTimeout(function () {
+        if (桥等着[序]) {
+          delete 桥等着[序];
+          错(new Error("扩展没应答（等了 " + Math.round(期限 / 1000) + " 秒）"));
+        }
+      }, 期限);
+      var 原好 = 桥等着[序].好;
+      var 原错 = 桥等着[序].错;
+      桥等着[序].好 = function (值) { clearTimeout(钟); 原好(值); };
+      桥等着[序].错 = function (值) { clearTimeout(钟); 原错(值); };
+
       window.postMessage(
         Object.assign({ 类型: "梦夏手账:问", 序号: 序, 要: 要 }, 额外 || {}),
         location.origin

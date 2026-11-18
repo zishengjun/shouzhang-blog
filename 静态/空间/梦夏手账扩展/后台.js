@@ -146,26 +146,69 @@ async function 要地址(bv, 想要高) {
   const 页 = (看点.data.pages || [])[0];
   if (!页) throw new Error("这个视频没有分P");
 
-  // fnval=4048 = DASH + HDR + 4K + 杜比 + 8K + AV1 全都要
-  const 参 = new URLSearchParams({
-    bvid: bv,
-    cid: 页.cid,
-    qn: "120",
-    fnval: "4048",
-    fourk: "1",
-    try_look: "1",
-  });
+  /* ===== 参数试两组，取画质更高的那一组 =====
+   *
+   * 为什么不能只发一组（这是实测出来的）：
+   *
+   *   「正经登录」组（不带 try_look）：
+   *     真实登录的用户 → 你该给什么给什么（会员能给 4K）✓
+   *     但如果你没登录 / cookie 没带上 → **只给 480P**，比什么都差
+   *
+   *   「试看模式」组（带 try_look=1）：
+   *     没登录 → 能试看到 1080P（这是它存在的意义）
+   *     登录了 → 有的片会反而降级（用户报的「明明是会员却没有 4K」）
+   *
+   * 所以两组都发，比较结果取**画质更高的那个**：
+   *   · 真会员：正经组给 2160，试看组给 1080 → 取 2160 ✓
+   *   · 没登录：正经组给 480，试看组给 1080 → 取 1080 ✓
+   *   · 两种都能用，不用猜用户在什么状态。
+   *
+   * 代价是每次多一个请求（几百毫秒）。为了正确性，值得。
+   */
+  const 参组们 = [
+    { 名: "正经登录", 参: { qn: "120", fnval: "4048", fourk: "1" } },
+    { 名: "试看模式", 参: { qn: "120", fnval: "4048", fourk: "1", try_look: "1" } },
+  ];
 
-  const 播回 = await fetch(
-    "https://api.bilibili.com/x/player/playurl?" + 参.toString(),
-    {
-      // credentials:"include" 才是带账号的正确姿势（见上面注释）
-      credentials: "include",
-      headers: { Referer: "https://www.bilibili.com/" },
+  let 播据 = null;
+  let 用了哪组 = "";
+  let 最好的高 = -1;
+  let 第一次错 = "";
+
+  for (const 组 of 参组们) {
+    const 参 = new URLSearchParams(Object.assign({ bvid: bv, cid: 页.cid }, 组.参));
+    try {
+      const 播回 = await fetch(
+        "https://api.bilibili.com/x/player/playurl?" + 参.toString(),
+        {
+          // credentials:"include" 才是带账号的正确姿势（见上面注释）
+          credentials: "include",
+          headers: { Referer: "https://www.bilibili.com/" },
+        }
+      );
+      const 据 = await 播回.json();
+      if (据.code !== 0) {
+        第一次错 = 第一次错 || (据.message || ("code " + 据.code));
+        continue;
+      }
+      const 试视 = ((据.data && 据.data.dash && 据.data.dash.video) || []);
+      if (!试视.length) {
+        第一次错 = 第一次错 || "这组没有画面轨";
+        continue;
+      }
+      // 这组的最高分辨率
+      const 此高 = Math.max.apply(null, 试视.map((v) => v.height || 0));
+      if (此高 > 最好的高) {
+        最好的高 = 此高;
+        播据 = 据;
+        用了哪组 = 组.名;
+      }
+    } catch (错) {
+      第一次错 = 第一次错 || String(错);
     }
-  );
-  const 播据 = await 播回.json();
-  if (播据.code !== 0) throw new Error("取流被拒：" + 播据.message);
+  }
+
+  if (!播据) throw new Error("取流被拒：" + (第一次错 || "两组参数都没结果"));
 
   const 视们 = ((播据.data.dash || {}).video) || [];
   const 音们 = ((播据.data.dash || {}).audio) || [];
@@ -240,6 +283,20 @@ async function 要地址(bv, 想要高) {
     // 因为 cookie 是浏览器自己带的，我们根本不知道带没带，只能看结果。
     带账号: mid > 0,
     mid: mid,
+    // 排查用：这次用的哪组参数
+    用了参数: 用了哪组,
+    /* 把 B 站返回的**每一条画面轨**都带上。
+       只看「最高 1080」分不清是「B 站真没给 4K」还是
+       「给了但我们挑轨时挑错了」—— 全列出来就一目了然。
+       设置页的「测 4K」会把它显示给用户看。 */
+    全部轨: 视们.map(function (v) {
+      return {
+        高: v.height || 0,
+        宽: v.width || 0,
+        编码: { 7: "H.264", 12: "H.265", 13: "AV1" }[v.codecid] || String(v.codecid),
+        码率: v.bandwidth || 0,
+      };
+    }).sort(function (a, b) { return b.高 - a.高; }),
   };
 
   // 分片表在浏览器里算，别让服务器为 4K 拉任何数据
