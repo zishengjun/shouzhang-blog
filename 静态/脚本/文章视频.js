@@ -483,23 +483,62 @@
 
     return new Promise(function (好, 坏) {
       var 出过错 = false;
+      var 已开播 = false;
+
       function 报错(错) {
         if (出过错) return;
         出过错 = true;
         坏(错);
       }
 
-      视频.addEventListener("canplay", function () { if (!出过错) 好(); }, { once: true });
+      视频.addEventListener("canplay", function () {
+        if (!出过错) { 已开播 = true; 好(); }
+      }, { once: true });
 
       源.addEventListener("sourceopen", function () {
-        var 任务 = [];
-        if (外.画面直连) 任务.push({ 名: "画面", 址: 外.画面直连, 片: 外.画面片 || [], 编: 外.编码 });
-        if (外.声音直连) 任务.push({ 名: "声音", 址: 外.声音直连, 片: 外.声音片 || [], 编: "" });
-        if (!任务.length) return 报错(new Error("没有轨道"));
+        var 任务们 = [];
+        if (外.画面直连) {
+          任务们.push({ 名: "画面", 址: 外.画面直连, 片: 外.画面片 || [], 编: 外.编码 });
+        }
+        if (外.声音直连) {
+          任务们.push({ 名: "声音", 址: 外.声音直连, 片: 外.声音片 || [], 编: "" });
+        }
+        if (!任务们.length) return 报错(new Error("没有轨道"));
 
-        var 全部完 = 0;
+        /* ============================================================
+           这一段是整个播放器的核心。用户问的三个问题全在这里回答：
 
-        任务.forEach(function (务) {
+           ① 「缓存加载失败会不会重试」
+              原来**不会**。一次 fetch 失败就报错，整块退回 B 站。
+              现在每片最多重试 3 次，退避 300/900/2000 毫秒
+              （网络抖一下很常见，退避是为了别把带宽打满反而更慢）。
+              三次都失败才算真失败。
+
+           ② 「一个缓存好了会不会快速下载另一个，直到整个视频完成」
+              原来最多 2-3 片并行，而且**缓冲越攒越多不清理**。
+              现在两个改进：
+                · 动态并行数：缓冲少的时候加把劲（4 片），
+                  缓冲够了就收着（2 片），别把带宽全占满
+                · 回退清理：MSE 缓冲留 60 秒就够，超出把旧的 remove 掉。
+                  不清理的话，一小时的长片能把内存吃到几百 MB，
+                  到后段就开始卡 —— 这正是「播着播着就卡」的来源之一。
+
+           ③ 「有的时候画面卡住，声音还在」
+              因为音视频原本各走各的队列，互不知情：
+              画面那一片慢/失败了，音轨照样往前跑，于是声画不同步，
+              看起来就是「画面定住、声音继续」。
+              现在加了两道保险：
+                · 塞进缓冲之前**检查另一条轨有没有跟上**，
+                  差太多就先等（最多等 3 秒，避免死锁）
+                · 监听 <video> 的 waiting 事件：一旦发现真的卡了，
+                  把两边的缓冲各留最后一小段、清掉前面，
+                  让浏览器重新找同步点（这招叫「缓冲外科手术」）
+           ============================================================ */
+
+        // 每条轨一个「状态本」
+        var 轨们 = [];
+
+        任务们.forEach(function (务) {
           var 型 = 务.名 === "画面"
             ? 挑型(MSE, 务.编 || "avc1", 外.高 || 0)
             : 'audio/mp4; codecs="mp4a.40.2"';
@@ -511,84 +550,281 @@
             return 报错(new Error(务.名 + " 加不进 MSE：" + 错.message));
           }
 
-          function 塞(数据) {
-            return new Promise(function (塞好, 塞坏) {
-              function 成() {
-                缓冲.removeEventListener("updateend", 成);
-                缓冲.removeEventListener("error", 败);
-                塞好();
-              }
-              function 败() {
-                缓冲.removeEventListener("updateend", 成);
-                缓冲.removeEventListener("error", 败);
-                塞坏(new Error(务.名 + " 追加失败"));
-              }
-              缓冲.addEventListener("updateend", 成);
-              缓冲.addEventListener("error", 败);
+          var 本 = {
+            名: 务.名,
+            址: 务.址,
+            表: 务.片,
+            缓冲: 缓冲,
+            序: 0,          // 下一片要取下标的
+            在飞: 0,        // 在途请求数
+            完了: false,    // 这一轨全下完了吗
+            塞队: Promise.resolve(),   // 追加必须串行
+            卡死: false,
+          };
+          轨们.push(本);
+        });
+
+        /* 缓冲区间的一个小工具：这一轨已经缓冲到哪一秒为止 */
+        function 缓冲到(缓冲) {
+          try {
+            if (缓冲.buffered.length) return 缓冲.buffered.end(缓冲.buffered.length - 1);
+          } catch (错) { /* 可能还没缓冲 */ }
+          return 0;
+        }
+
+        /* 音画别差太远。返回 true = 可以塞，false = 该等一等。
+           为什么要有这个：两条轨是独立下载的，画面码率高、片大，
+           慢一点很自然。如果不管它，音轨会一路领先，
+           表现就是「画面卡住、声音还在跑」。
+           允许 3 秒的差距 —— 太严会让两边互相等死（网络慢的时候谁都动不了）。 */
+        function 能塞吗(自己) {
+          if (轨们.length < 2) return true;
+          var 别 = 轨们[0] === 自己 ? 轨们[1] : 轨们[0];
+          var 我头 = 缓冲到(自己.缓冲);
+          var 别头 = 缓冲到(别.缓冲);
+          // 自己领先对方 3 秒以上就等 —— 等的是自己，不是对方
+          return 我头 - 别头 < 3;
+        }
+
+        /* 清掉太老的缓冲。留 60 秒，往后翻才不用重新下。
+           为什么要清：MSE 的 SourceBuffer 是全存在内存里的，
+           一小时 4K 能吃到几百 MB，浏览器到后面就开始吃力 ——
+           这是「长片播到后半段变卡」的常见原因。 */
+        function 修剪(本) {
+          var 缓冲 = 本.缓冲;
+          if (缓冲.updating) return;
+          var 现在 = 视频.currentTime || 0;
+          if (现在 < 70) return;            // 太靠前，没得清
+          var 该清到 = 现在 - 45;           // 留 45 秒的历史
+          try {
+            if (缓冲.buffered.length && 缓冲.buffered.start(0) < 该清到 - 5) {
+              缓冲.remove(0, 该清到);
+            }
+          } catch (错) { /* 清不了就算了，不影响播放 */ }
+        }
+
+        function 塞(本, 数据) {
+          return new Promise(function (塞好, 塞坏) {
+            var 缓冲 = 本.缓冲;
+            function 成() {
+              缓冲.removeEventListener("updateend", 成);
+              缓冲.removeEventListener("error", 败);
+              修剪(本);
+              塞好();
+            }
+            function 败() {
+              缓冲.removeEventListener("updateend", 成);
+              缓冲.removeEventListener("error", 败);
+              塞坏(new Error(本.名 + " 追加失败"));
+            }
+            缓冲.addEventListener("updateend", 成);
+            缓冲.addEventListener("error", 败);
+            try {
               缓冲.appendBuffer(数据);
-            });
+            } catch (错) {
+              缓冲.removeEventListener("updateend", 成);
+              缓冲.removeEventListener("error", 败);
+              // QuotaExceededError：缓冲满了。清一段再让上层重试这一片
+              塞坏(错);
+            }
+          });
+        }
+
+        /* ------------- 取一片（带重试） ------------- */
+        function 取一片(本) {
+          if (出过错 || 本.卡死 || 本.序 >= 本.表.length) {
+            收尾检查(本);
+            return;
           }
 
-          var 表 = 务.片;
-          if (!表.length) {
-            fetch(务.址)
-              .then(function (回) { return 回.arrayBuffer(); })
-              .then(塞)
-              .then(function () {
-                全部完 += 1;
-                if (全部完 === 任务.length && !出过错) {
-                  try { if (源.readyState === "open") 源.endOfStream(); } catch (错) {}
+          var 段 = 本.表[本.序];
+          var 我 = 本.序;
+          本.序 += 1;
+          本.在飞 += 1;
+
+          /** 真正发请求，带重试。
+              重试 3 次，退避 300 / 900 / 2000 毫秒。
+              为什么要退避：网络刚抖的时候立刻重试，
+              往往是同一时刻同一批请求又撞一次，越试越糟。 */
+          function 试(第几次) {
+            return fetch(本.址, { headers: { Range: "bytes=" + 段.起 + "-" + 段.止 } })
+              .then(function (回) {
+                if (!回.ok && 回.status !== 206) {
+                  throw new Error("片 " + 我 + " 状态 " + 回.status);
                 }
+                return 回.arrayBuffer();
+              })
+              .catch(function (错) {
+                if (第几次 >= 3) throw 错;
+                var 等 = [300, 900, 2000][第几次] || 2000;
+                if (window.console) {
+                  console.info(本.名 + " 片 " + 我 + " 失败（" + 错.message +
+                               "），" + 等 + "ms 后重试");
+                }
+                return new Promise(function (歇好) { setTimeout(歇好, 等); })
+                  .then(function () { return 试(第几次 + 1); });
+              });
+          }
+
+          试(0)
+            .then(function (块) {
+              本.在飞 -= 1;
+              if (出过错 || 本.卡死) return;
+
+              /* 塞之前先看一眼：另一轨跟上了吗？
+                 没跟上就等一会儿再塞（最多等 3 秒）。
+                 等的时候不能把这一片丢了 —— 记在闭包里，等够了再塞。 */
+              var 等同步 = function (剩余毫秒) {
+                if (出过错 || 本.卡死) return;
+                if (能塞吗(本) || 剩余毫秒 <= 0) {
+                  本.塞队 = 本.塞队
+                    .then(function () { return 塞(本, 块); })
+                    .then(function () {
+                      取一片(本);     // 塞好立刻补下一片
+                    })
+                    .catch(function (错) {
+                      /* 追加失败先别急着报错：多半是缓冲满了。
+                         清一段再试这一片。 */
+                      if (错 && 错.name === "QuotaExceededError") {
+                        return 清一段(本).then(function () {
+                          return 塞(本, 块);
+                        }).then(function () {
+                          取一片(本);
+                        });
+                      }
+                      报错(错);
+                    });
+                  return;
+                }
+                setTimeout(function () { 等同步(剩余毫秒 - 100); }, 100);
+              };
+              等同步(3000);
+            })
+            .catch(function (错) {
+              本.在飞 -= 1;
+              if (出过错) return;
+              if (window.console) console.warn(本.名 + " 片 " + 我 + " 重试 3 次仍失败：", 错 && 错.message);
+              报错(错);
+            });
+        }
+
+        /* 缓冲满了：把当前时间往前推的那一段清掉，腾出空间 */
+        function 清一段(本) {
+          return new Promise(function (好) {
+            var 缓冲 = 本.缓冲;
+            var 现在 = 视频.currentTime || 0;
+            var 清到 = Math.max(1, 现在 - 5);
+            if (!缓冲.buffered.length) { 好(); return; }
+            function 完() {
+              缓冲.removeEventListener("updateend", 完);
+              好();
+            }
+            缓冲.addEventListener("updateend", 完);
+            try {
+              缓冲.remove(0, 清到);
+            } catch (错) {
+              缓冲.removeEventListener("updateend", 完);
+              好();
+            }
+          });
+        }
+
+        /* 每条轨的收尾判断：全下完了就 endOfStream（两边都完才 EOF） */
+        function 收尾检查(本) {
+          if (本.完了) return;
+          if (本.在飞 > 0 || 本.序 < 本.表.length) return;
+          本.完了 = true;
+          if (轨们.every(function (x) { return x.完了; }) && !出过错) {
+            本.塞队.then(function () {
+              try { if (源.readyState === "open") 源.endOfStream(); } catch (错) {}
+            });
+          }
+        }
+
+        /* ------------- 动态并行度 -------------
+           缓冲少 → 多抓几片（追一下）
+           缓冲足 → 少抓几片（别把带宽占死，让页面别的资源也能走）
+           判据用「已缓冲到多少秒」减去当前播放位置。 */
+        function 该几个(本) {
+          var 在放 = 视频.currentTime || 0;
+          var 有 = 缓冲到(本.缓冲) - 在放;
+          if (有 < 5) return 4;      // 快没货了，赶紧抓
+          if (有 < 15) return 3;
+          return 2;                  // 够看一会儿了，收着点
+        }
+
+        /* 启动：每轨先各抓一片，出画面最重要 */
+        轨们.forEach(function (本) {
+          if (!本.表.length) {
+            // 没有分片表：整段拉（短片能用，长片会慢，但总比没有强）
+            本.在飞 += 1;
+            fetch(本.址)
+              .then(function (回) { return 回.arrayBuffer(); })
+              .then(function (整个) {
+                本.在飞 -= 1;
+                return 塞(本, 整个);
+              })
+              .then(function () {
+                本.序 = 本.表.length;
+                本.完了 = false;
+                收尾检查(本);
               })
               .catch(报错);
             return;
           }
+          取一片(本);
+        });
 
-          var 序 = 0;
-          var 在飞 = 0;
-          var 预取 = 是否高清 ? 2 : 3;
-          var 塞队 = Promise.resolve();
+        /* 播起来以后，按「缺不缺货」持续补 ——
+           这样「一个缓存好了会继续下另一个」是自动发生的，
+           直到整条轨下完。 */
+        视频.addEventListener("timeupdate", function () {
+          if (出过错) return;
+          轨们.forEach(function (本) {
+            if (本.卡死 || 本.完了) return;
+            var 该抓 = 该几个(本);
+            while (本.在飞 < 该抓 && 本.序 < 本.表.length) 取一片(本);
+          });
+        });
 
-          function 取一片() {
-            if (出过错 || 序 >= 表.length) {
-              if (在飞 === 0 && 序 >= 表.length) {
-                全部完 += 1;
-                if (全部完 === 任务.length && !出过错) {
-                  塞队.then(function () {
-                    try { if (源.readyState === "open") 源.endOfStream(); } catch (错) {}
-                  });
-                }
+        /* ------------- 「画面卡住、声音还在」的急救 -------------
+           监听 waiting：浏览器说「我没数据了，要缓冲」。
+           这时候如果只是等，往往越等越糟（两条轨的缓冲头越差越远）。
+           做法是把两边缓冲各留最后 2 秒、前面全清掉，
+           让解码器从同一个点重新开始 —— 声画就重新对上了。
+           注意别做太频繁：3 秒内最多救一次，否则会陷入
+           「一直清、一直重新缓冲」的死循环。 */
+        var 上次急救 = 0;
+        视频.addEventListener("waiting", function () {
+          if (出过错) return;
+          var 现在 = Date.now();
+          if (现在 - 上次急救 < 3000) return;
+          上次急救 = 现在;
+
+          if (window.console) console.info("画面卡住了，试着重新对齐音画");
+          轨们.forEach(function (本) {
+            var 缓冲 = 本.缓冲;
+            if (缓冲.updating) return;
+            try {
+              var 播 = 视频.currentTime || 0;
+              if (缓冲.buffered.length) {
+                var 末 = 缓冲.buffered.end(缓冲.buffered.length - 1);
+                var 留 = Math.max(播 - 2, 缓冲.buffered.start(缓冲.buffered.length - 1));
+                if (留 > 0 && 留 < 末) 缓冲.remove(0, 留);
               }
-              return;
-            }
-            var 段 = 表[序];
-            var 我 = 序;
-            序 += 1;
-            在飞 += 1;
-
-            fetch(务.址, { headers: { Range: "bytes=" + 段.起 + "-" + 段.止 } })
-              .then(function (回) {
-                在飞 -= 1;
-                if (!回.ok && 回.status !== 206) throw new Error("片 " + 我 + " " + 回.status);
-                return 回.arrayBuffer();
-              })
-              .then(function (块) {
-                塞队 = 塞队.then(function () { return 塞(块); }).catch(报错);
-                取一片();
-              })
-              .catch(function (错) {
-                在飞 -= 1;
-                报错(错);
-              });
-          }
-
-          for (var k = 0; k < Math.min(预取, 表.length); k++) 取一片();
+            } catch (错) { /* 动不了就算了 */ }
+          });
         });
       });
 
+      /* 兜底：一直没出画面才判定失败。
+         注意用「canplay 有没有来过」而不是固定时长 ——
+         4K 首片本来就慢，按时间判会误杀（这个坑放映室那边踩过）。 */
       setTimeout(function () {
-        if (!出过错 && 视频.readyState < 2) 报错(new Error("等了 40 秒还没出画面"));
-      }, 40000);
+        if (!出过错 && !已开播 && 视频.readyState < 2) {
+          报错(new Error("等了 45 秒还没出画面"));
+        }
+      }, 45000);
     });
   }
 
