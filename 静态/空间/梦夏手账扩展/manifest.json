@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "梦夏手账",
-  "version": "1.4",
+  "version": "1.5",
   "description": "让这个站的放映室直连 B 站视频流；可选接入你自己的 B 站账号，用来出 4K。",
   "icons": {
     "16": "图标/16.png",
@@ -43,6 +43,7 @@
   ],
   "action": {
     "default_title": "梦夏手账",
+    "default_popup": "弹窗.html",
     "default_icon": {
       "16": "图标/16.png",
       "32": "图标/32.png",
@@ -52,7 +53,7 @@
   },
   "options_ui": {
     "page": "设置.html",
-    "open_in_tab": false
+    "open_in_tab": true
   },
   "background": {
     "service_worker": "后台.js"

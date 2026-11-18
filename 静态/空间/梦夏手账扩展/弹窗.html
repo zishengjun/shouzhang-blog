@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>梦夏手账</title>
+<style>
+  /* ============================================================
+     弹窗 —— 点工具栏图标出来的那个小面板
+     
+     为什么单独做一个而不是用 设置.html：
+       设置.html 是 options 页，会占一整屏，点图标弹出来是个
+       浮动大对话框，太笨重（用户截图里那个 WorkBuddy 那种小卡
+       才是想要的）。
+       弹窗有硬限制：最大 800×600，一般做成 360~400 宽刚好。
+     
+     配色跟站里那套手帐纸一致，不另起一套。
+     ============================================================ */
+  :root {
+    --纸: #f6f0e3;
+    --乳白: #fffdf7;
+    --纸深: #ece3cf;
+    --墨: #2f2a25;
+    --墨浅: #6c6257;
+    --墨淡: #a2977f;
+    --红: #cf4f39;
+    --红浅: #e07a63;
+    --绿: #5aa87f;
+    --线: rgba(110, 90, 60, .16);
+    --楷: "KaiTi", "STKaiti", "楷体", "Kaiti SC", serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    width: 360px;
+    padding: 14px 16px 16px;
+    background: var(--纸);
+    color: var(--墨);
+    font-family: var(--楷);
+    font-size: 13.5px;
+    line-height: 1.8;
+  }
+
+  /* ---------------- 抬头 ---------------- */
+  .头 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 11px;
+  }
+
+  .标 {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    flex: none;
+  }
+
+  .头文 { flex: 1; min-width: 0; }
+  .题 { font-size: 16px; letter-spacing: .05em; }
+  .版 { font-size: 11px; color: var(--墨淡); letter-spacing: .06em; }
+
+  /* ---------------- 状态卡 ---------------- */
+  .卡 {
+    padding: 11px 13px;
+    margin-bottom: 10px;
+    background: var(--乳白);
+    border: 1px solid var(--线);
+    border-radius: 3px;
+  }
+
+  .行 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .灯 {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--墨淡);
+  }
+
+  .灯.好 { background: var(--绿); box-shadow: 0 0 0 3px rgba(90, 168, 127, .17); }
+  .灯.差 { background: var(--墨淡); }
+  .灯.醒 { background: var(--红); }
+
+  .卡题 {
+    flex: 1;
+    font-size: 13.5px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .卡说 {
+    margin: 5px 0 0;
+    font-size: 12px;
+    line-height: 1.75;
+    color: var(--墨浅);
+  }
+
+  .卡说 b { color: var(--墨); font-weight: normal; }
+
+  /* ---------------- 按钮 ---------------- */
+  .钮们 {
+    display: flex;
+    gap: 7px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    padding: 6px 13px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    font-family: inherit;
+    font-size: 12.5px;
+    letter-spacing: .04em;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+    white-space: nowrap;
+  }
+
+  .主 { background: var(--红); color: var(--乳白); }
+  .主:hover { background: var(--红浅); }
+  .主:disabled { background: var(--墨淡); cursor: default; }
+
+  .次 { background: none; color: var(--墨浅); border-color: var(--线); }
+  .次:hover { color: var(--红); border-color: rgba(207, 79, 57, .42); }
+
+  /* ---------------- 自测结果 ---------------- */
+  .测 {
+    margin: 0;
+    padding: 9px 11px;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--墨浅);
+    background: rgba(246, 218, 110, .16);
+    border-left: 3px solid rgba(207, 79, 57, .45);
+    border-radius: 0 2px 2px 0;
+    max-height: 130px;
+    overflow-y: auto;
+    word-break: break-all;
+  }
+
+  .测 b { color: var(--红); font-weight: normal; }
+
+  /* 轨道清单：等宽字体对齐，一行一条 */
+  .轨们 {
+    margin: 6px 0 0;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.65;
+    color: var(--墨浅);
+  }
+
+  .轨们 span { display: block; }
+
+  /* ---------------- 落款 ---------------- */
+  .脚 {
+    margin: 11px 0 0;
+    padding-top: 9px;
+    border-top: 1px dashed var(--线);
+    font-size: 11px;
+    color: var(--墨淡);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    letter-spacing: .04em;
+  }
+
+  .脚 a {
+    color: var(--墨浅);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(110, 90, 60, .3);
+    cursor: pointer;
+  }
+
+  .脚 a:hover { color: var(--红); border-bottom-color: var(--红); }
+
+  /* 滚动条跟站里一样 */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(110, 90, 60, .22);
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<div class="头">
+  <img class="标" src="图标/128.png" alt="">
+  <div class="头文">
+    <div class="题">梦夏手账</div>
+    <div class="版">v<span id="版本">1.5</span></div>
+  </div>
+</div>
+
+<!-- ========== 第一张卡：直连（永远在工作） ========== -->
+<div class="卡">
+  <div class="行">
+    <span class="灯 好"></span>
+    <span class="卡题">放映室直连</span>
+  </div>
+  <p class="卡说">
+    装好就一直在工作。片子的流量从 B 站直接到你电脑，
+    <b>不经过站长服务器</b>。
+  </p>
+</div>
+
+<!-- ========== 第二张卡：账号 ========== -->
+<div class="卡">
+  <div class="行">
+    <span class="灯" id="账号灯"></span>
+    <span class="卡题" id="账号题">读一下你的 B 站账号</span>
+  </div>
+  <p class="卡说" id="账号说">正在检查……</p>
+  <div class="钮们" id="账号钮们">
+    <button class="主" id="给权限" hidden>用我的 B 站账号</button>
+    <button class="次" id="撤权限" hidden>撤销</button>
+    <button class="次" id="测4k" hidden>测能不能出 4K</button>
+  </div>
+</div>
+
+<!-- ========== 自测结果 ========== -->
+<p class="测" id="测框" hidden></p>
+
+<p class="脚">
+  <span>只改两个请求头</span>
+  <a id="打开设置">详细设置 →</a>
+</p>
+
+<script src="弹窗.js"></script>
+</body>
+</html>

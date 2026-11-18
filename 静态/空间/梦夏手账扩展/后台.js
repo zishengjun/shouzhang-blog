@@ -430,7 +430,7 @@ chrome.runtime.onMessage.addListener((消息, 发者, 回话) => {
   return true;   // 异步
 });
 
-/* 点扩展图标 → 打开设置页 */
-chrome.action.onClicked.addListener(() => {
-  chrome.runtime.openOptionsPage();
-});
+/* 注意：这里**不能**再监听 chrome.action.onClicked。
+   清单里给了 default_popup（弹窗.html）以后，点图标会直接弹那个面板，
+   onClicked 根本不会触发；万一以后有人把 popup 去掉，
+   这条监听又会跟选项页抢行为。所以干脆不写。 */

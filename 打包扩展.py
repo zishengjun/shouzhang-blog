@@ -42,6 +42,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
     "规则.json",
     "打招呼.js",
     "后台.js",
+    "弹窗.html",
+    "弹窗.js",
     "设置.html",
     "设置.js",
     "图标",
