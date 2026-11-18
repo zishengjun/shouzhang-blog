@@ -129,6 +129,14 @@
 {% endcomment %}
 <script src="{% static '脚本/播放器.js' %}?v=5"></script>
 {% block 脚本 %}{% endblock %}
+{% comment %}
+升级提示.js 是**全局脚本**（不带 data-页面脚本）：
+  它只在页面真正刷新时查一次「装的扩展是不是旧了」，
+  换页（书页.js 只换 .主区 内容）时不需要重查 —— 同一个浏览器里
+  装的版本又不会因为点赞换页就变。带 data-页面脚本 的话，
+  每翻一页都要多发一个请求，白费。
+{% endcomment %}
+<script src="{% static '脚本/升级提示.js' %}?v=1"></script>
 <script src="{% static '脚本/转屏.js' %}?v=2"></script>
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>
 </body>

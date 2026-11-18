@@ -253,3 +253,109 @@
 
   .登录脚 { margin-top: 10px; font-size: 11.5px; }
 }
+
+/* ============================================================
+   「梦夏手账」扩展升级提示
+   
+   一张贴在右下角的小纸条。为什么不用原生 alert：
+   alert 会打断用户（还得点确定），而且长得跟站里完全不搭。
+   纸条式提示不挡路，用户可以不理它，第二天再说。
+   
+   为什么放右下角：
+   左下角是播放条（只在 emo 页展开）、右下角平时是那颗小唱片。
+   往上错开一点避让，不跟它们打架。
+   ============================================================ */
+.梦夏升 {
+  position: fixed;
+  right: 18px;
+  bottom: 74px;          /* 给右下角那颗小唱片让位 */
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: 340px;
+  padding: 11px 13px 11px 15px;
+  background: var(--帐纸, #f6f0e3);
+  border: 1px solid rgba(110, 85, 55, .32);
+  border-left: 3px solid var(--帐红, #cf4f39);
+  border-radius: 3px;
+  box-shadow: 0 3px 6px rgba(70, 50, 20, .12), 0 16px 30px -16px rgba(70, 50, 20, .6);
+  font-family: var(--帐楷, "KaiTi", serif);
+  transform: translateY(14px);
+  opacity: 0;
+  transition: transform .26s cubic-bezier(.2, .9, .3, 1), opacity .26s;
+}
+
+.梦夏升.在 { transform: none; opacity: 1; }
+
+.梦夏升文 {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.梦夏升文 b {
+  font-weight: 400;
+  font-size: 13.5px;
+  color: var(--帐墨, #2f2a25);
+  letter-spacing: .03em;
+}
+
+.梦夏升文 span {
+  font-size: 11.5px;
+  color: var(--帐墨淡, #a2977f);
+  letter-spacing: .02em;
+}
+
+.梦夏升去 {
+  flex: none;
+  padding: 5px 13px;
+  font-size: 12.5px;
+  letter-spacing: .06em;
+  color: #fffdf7;
+  background: var(--帐红, #cf4f39);
+  border-radius: 2px;
+  text-decoration: none;
+  transition: background .15s;
+}
+
+.梦夏升去:hover { background: #e07a63; }
+
+.梦夏升关 {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--帐墨淡, #a2977f);
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color .15s, background .15s;
+}
+
+.梦夏升关:hover {
+  color: var(--帐红, #cf4f39);
+  background: rgba(207, 79, 57, .1);
+}
+
+/* 手机上别太宽，也别压住播放条 */
+@media (max-width: 620px) {
+  .梦夏升 {
+    right: 10px;
+    left: 10px;
+    bottom: 68px;
+    max-width: none;
+  }
+}
+
+/* 开「减少动效」：不滑，直接出现 */
+@media (prefers-reduced-motion: reduce) {
+  .梦夏升 { transition: none; transform: none; }
+}

@@ -10,9 +10,21 @@
      跟放映室一个路子（直连 B 站，4K 也能出）。
      没装扩展？**不动它**，继续用官方 iframe —— 那条路不占服务器带宽。
    
-   为什么不直接复用 放映室.js：
-     那个文件是给「放映室」整个页面写的（排片表、票根、场次、
-     画质盒……），体积和耦合都太大，拽进文章页会带来一堆用不上的东西。
+   ===== 为什么控制条不复用放映室那套 =====
+     试过。放映室的 .院控 是给「整页银幕」设计的：
+       · 它有上一场/下一场、倍速卡、画质卡、邮路+纸飞机
+       · 那套东西塞进一篇文章中间，比正文还抢眼，而且很多按钮
+         在文章里根本没意义（上一场？文章里只有这一个视频）
+       · 更要紧的是它跟 .院画面 强绑定（绝对定位、16:9、z-index
+         全靠外层），文章里的容器结构不一样，硬套就得改一堆选择器
+   
+     所以这里写一条**长得像、但更轻**的：同样的纸色、同样的胶带、
+     同样的圆形纸按钮，只是去掉文章里用不上的东西。
+     视觉上是一家人，功能上各管各的。
+   
+   为什么不直接复用 放映室.js 整个文件：
+     那个是给「放映室」页面写的（排片表、票根、场次、清单…），
+     体积和耦合都太大，拽进文章页会带来一堆用不上的东西。
      这里只挑必要的部分重写一遍：取地址 → 分片下载 → appendBuffer。
    ============================================================ */
 (function () {
@@ -34,16 +46,24 @@
     var 框们 = document.querySelectorAll(".媒体框.视频框 iframe");
     if (!框们.length) return;
 
-    Array.prototype.forEach.call(框们, function (框, 序) {
+    Array.prototype.forEach.call(框们, function (框) {
       var 源 = 框.getAttribute("src") || "";
       var 匹 = /[?&]bvid=(BV[0-9A-Za-z]{10})/.exec(源);
       if (!匹) return;                       // 不是 B 站视频，别碰
 
       var bv = 匹[1];
-      // 每个框给一个独立的容器，避免多个视频抢同一个 id
+
+      /* 关键：容器直接穿 .院画面 这件衣服。
+         用户要的是「跟视频推荐的一模一样」。与其再写一套长得像的，
+         不如**用同一套**：
+           .院画面  给的是 16:9 + relative + overflow:hidden
+                    （控制条靠它绝对定位，这一步不能少）
+           .院控    就是放映室那条控制条本身
+         这样两边共用一份 CSS，以后放映室改了样子，文章这边自动跟着变，
+         不会出现「改了这边忘了那边」的适配问题。
+         媒体框 那层留着，是文章正文的通用外框（圆角、上下留白）。 */
       var 位 = document.createElement("div");
-      位.className = "媒体框 视频框 自播";
-      位.setAttribute("data-自播", 序);
+      位.className = "媒体框 视频框 院画面";
       框.parentNode.replaceChild(位, 框);
 
       起播(bv, 位);
@@ -98,80 +118,105 @@
   function 起播(bv, 位) {
     var 视频 = document.createElement("video");
     视频.className = "自播片";
-    视频.controls = false;           // 用自己那条控制条
+    视频.controls = false;
     视频.setAttribute("playsinline", "");
     视频.preload = "auto";
     位.appendChild(视频);
-    装条(视频, 位);
 
-    var 状态 = 位.parentNode ? 位 : null;
+    var 控 = 装条(视频, 位);
 
     问扩展("取地址", { bv: bv, 高: 0 })
       .then(function (外) {
         if (!外 || !外.画面直连) throw new Error("扩展没给地址");
-        拼MSE(视频, 外)
-          .then(function () { 显示画质(位, 外); })
-          .catch(function (错) {
-            if (window.console) console.warn("文章视频播放失败：", 错 && 错.message);
-            退回官方(bv, 位);
-          });
+        控.设画质(外.清晰, 外.档们, 外.高, function (新高) {
+          // 换画质：重新取一次流再播（MSE 换轨只能换整个 video）
+          var 进度 = 视频.currentTime || 0;
+          var 在放 = !视频.paused;
+          问扩展("取地址", { bv: bv, 高: 新高 })
+            .then(function (新外) {
+              if (!新外 || !新外.画面直连) return;
+              // 换掉视频元素，位置不变
+              var 新片 = document.createElement("video");
+              新片.className = "自播片";
+              新片.controls = false;
+              新片.setAttribute("playsinline", "");
+              位.insertBefore(新片, 视频);
+              视频.remove();
+              视频 = 新片;
+              控.换片(视频);
+              拼MSE(视频, 新外)
+                .then(function () {
+                  控.设画质(新外.清晰, 新外.档们, 新外.高, arguments.callee);
+                  try { 视频.currentTime = 进度; } catch (错) {}
+                  if (在放) { var p = 视频.play(); if (p && p.catch) p.catch(function () {}); }
+                })
+                .catch(function () { 退回官方(bv, 位); });
+            })
+            .catch(function () {});
+        });
+        return 拼MSE(视频, 外);
       })
-      .catch(function () {
-        // 扩展自己都失败（没授权/网络），退回官方
+      .catch(function (错) {
+        if (window.console) console.warn("文章视频播放失败：", 错 && 错.message);
         退回官方(bv, 位);
       });
   }
 
-  function 显示画质(位, 外) {
-    var 标 = 位.querySelector(".自播质");
-    if (标) {
-      标.textContent = (外.清晰 || "高清");
-    }
-  }
+  /* ---------------- 控制条 ----------------
+     **直接用放映室那一套**（.院控 / .院钮 / .院邮路 / .院纸机 …）。
 
-  /* ---------------- 一条极简控制条 ----------------
-     文章里不需要放映室那么多东西（排片、上一场下一场都没意义），
-     只要有：播放/暂停、进度、时间、音量、全屏。
-     ================================================ */
+     用户的原话是「这个框就不能跟视频推荐的一模一样吗，这样就没有
+     适配问题了」。所以不再自己造一套长得像的 —— 直接用同一个。
+     好处是样式只有一份，以后放映室改样子，文章这边自动跟着变。
+
+     只是把文章里用不上的按钮去掉（上一场 / 下一场 / 倍速卡）：
+     一篇文章只有一个视频，没有「场」可换，也没有必要调倍速。
+     ============================================ */
   function 装条(视频, 位) {
     var 条 = document.createElement("div");
-    条.className = "自播控";
-    /* 图标为什么用 SVG 不用 emoji：
-       🔊 这类 emoji 在 KaiTi / 宋体 这些中文字体下会掉进别的字体，
-       渲染出来是黑白小方块或者奇怪形状（实测过，用户截图里
-       那个音量钮看起来像个喇叭怪）。SVG 是矢量，什么字体环境下都一样。
-       播放/暂停两个状态各画一条 path，切换时只换 path，不换元素。 */
+    条.className = "院控";
     条.innerHTML =
-      '<button class="自播钮 放" type="button" aria-label="播放">' +
-      '  <svg viewBox="0 0 24 24" aria-hidden="true"><path class="形放" d="M8 5v14l11-7z"/></svg>' +
-      '</button>' +
-      '<span class="自播路" role="slider" tabindex="0" aria-label="进度">' +
-      '  <span class="自播轨"><i></i></span>' +
-      '</span>' +
-      '<span class="自播时"><b>0:00</b><i>/</i><span>0:00</span></span>' +
-      '<span class="自播质">加载中…</span>' +
-      '<button class="自播钮 音" type="button" aria-label="静音">' +
-      '  <svg viewBox="0 0 24 24" aria-hidden="true">' +
-      '    <path d="M4 9v6h4l5 4V5L8 9H4z"/>' +
-      '    <path class="音波" d="M16 8.5a4.5 4.5 0 0 1 0 7"/>' +
-      '    <path class="音叉" d="M17 4l4 16" style="display:none"/>' +
-      '  </svg>' +
-      '</button>' +
-      '<button class="自播钮 全" type="button" aria-label="全屏">' +
-      '  <svg viewBox="0 0 24 24" aria-hidden="true">' +
-      '    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" ' +
-      '          fill="none" stroke="currentColor" stroke-width="2"/>' +
-      '  </svg>' +
-      '</button>';
+      '<span class="院控胶带" aria-hidden="true"></span>' +
+      '<div class="院控行">' +
+      '  <button class="院钮 主" type="button" aria-label="播放" title="放 / 停">▶</button>' +
+      '  <span class="院邮路" role="slider" tabindex="0" aria-label="播放进度">' +
+      '    <span class="院路线"><i></i></span>' +
+      '    <svg class="院纸机" viewBox="0 0 24 24" aria-hidden="true">' +
+      '      <path d="M2 12 21 4l-5.2 16-4.3-6.1L2 12z" fill="currentColor"/>' +
+      '    </svg>' +
+      '  </span>' +
+      '  <span class="院控时"><b>0:00</b><i>/</i><span>0:00</span></span>' +
+      '  <span class="院音量">' +
+      '    <button class="院钮 音" type="button" aria-label="静音" title="静音 / 开声">🔊</button>' +
+      '    <span class="院音条" role="slider" tabindex="0" aria-label="音量">' +
+      '      <span class="院音轨"><i></i></span>' +
+      '      <span class="院音点"></span>' +
+      '    </span>' +
+      '  </span>' +
+      '  <span class="院质盒">' +
+      '    <button class="院钮 质" type="button" aria-label="画质" title="换画质">1080P</button>' +
+      '    <span class="院质卡" hidden><b>放映画质</b><span class="院质们"></span></span>' +
+      '  </span>' +
+      '  <button class="院钮 全屏" type="button" aria-label="全屏" title="全屏">⛶</button>' +
+      '</div>';
     位.appendChild(条);
 
-    var 放钮 = 条.querySelector(".放");
-    var 路 = 条.querySelector(".自播路");
-    var 轨 = 条.querySelector(".自播轨 i");
-    var 已 = 条.querySelector(".自播时 b");
-    var 总 = 条.querySelector(".自播时 span");
+    var 放钮 = 条.querySelector(".主");
+    var 邮路 = 条.querySelector(".院邮路");
+    var 路实 = 条.querySelector(".院路线 i");
+    var 纸机 = 条.querySelector(".院纸机");
+    var 已 = 条.querySelector(".院控时 b");
+    var 总 = 条.querySelector(".院控时 span");
     var 音钮 = 条.querySelector(".音");
-    var 全钮 = 条.querySelector(".全");
+    var 音条 = 条.querySelector(".院音条");
+    var 音实 = 条.querySelector(".院音轨 i");
+    var 音点 = 条.querySelector(".院音点");
+    var 质盒 = 条.querySelector(".院质盒");
+    var 质钮 = 条.querySelector(".质");
+    var 质卡 = 条.querySelector(".院质卡");
+    var 档们 = 条.querySelector(".院质们");
+    var 全钮 = 条.querySelector(".全屏");
+    var 换挡回调 = null;
 
     function 秒字(s) {
       if (!isFinite(s) || s < 0) s = 0;
@@ -182,63 +227,121 @@
              ":" + (余 < 10 ? "0" : "") + 余;
     }
 
-    function 刷时间() {
+    function 刷新时间() {
       已.textContent = 秒字(视频.currentTime);
       总.textContent = 秒字(视频.duration);
       var 比 = 视频.duration ? 视频.currentTime / 视频.duration : 0;
-      轨.style.width = Math.max(0, Math.min(1, 比)) * 100 + "%";
+      比 = Math.max(0, Math.min(1, 比));
+      路实.style.width = 比 * 100 + "%";
+      // 纸飞机跟着进度飞（样式里它是 absolute，位置由 left 决定）
+      纸机.style.left = 比 * 100 + "%";
     }
 
     function 画放停() {
-      // 播放时显示两条竖杠，暂停时显示三角。只换 path 的 d，
-      // 不重建元素 —— 重建会让按钮闪一下。
-      var 形 = 放钮.querySelector(".形放");
-      if (!形) return;
-      形.setAttribute("d", 视频.paused
-        ? "M8 5v14l11-7z"
-        : "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z");
+      放钮.textContent = 视频.paused ? "▶" : "❚❚";
+      条.classList.toggle("在放", !视频.paused);
     }
 
-    放钮.addEventListener("click", function () {
+    function 刷新音() {
+      var 比 = 视频.muted ? 0 : 视频.volume;
+      音实.style.width = 比 * 100 + "%";
+      音点.style.left = 比 * 100 + "%";
+      音钮.textContent = 视频.muted ? "🔇" : "🔊";
+    }
+
+    function 点画面() {
       if (视频.paused) { var p = 视频.play(); if (p && p.catch) p.catch(function () {}); }
       else 视频.pause();
-    });
-    视频.addEventListener("play", 画放停);
-    视频.addEventListener("pause", 画放停);
-    视频.addEventListener("timeupdate", 刷时间);
-    视频.addEventListener("loadedmetadata", 刷时间);
+    }
 
-    /* 进度条：点哪儿跳哪儿 */
-    路.addEventListener("click", function (事) {
-      var 框 = 路.getBoundingClientRect();
+    function 双击全屏() {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (位.requestFullscreen) 位.requestFullscreen();
+    }
+
+    /* 换片（换画质时会换掉 <video>）要重新绑一遍 */
+    function 挂视频() {
+      视频.addEventListener("play", 画放停);
+      视频.addEventListener("pause", 画放停);
+      视频.addEventListener("timeupdate", 刷新时间);
+      视频.addEventListener("loadedmetadata", 刷新时间);
+      视频.addEventListener("click", 点画面);
+      视频.addEventListener("dblclick", 双击全屏);
+      画放停();
+      刷新时间();
+    }
+
+    放钮.addEventListener("click", 点画面);
+
+    /* 进度：点哪儿跳哪儿 */
+    邮路.addEventListener("click", function (事) {
+      var 框 = 邮路.getBoundingClientRect();
       var 比 = (事.clientX - 框.left) / 框.width;
       if (视频.duration) 视频.currentTime = Math.max(0, Math.min(1, 比)) * 视频.duration;
     });
 
     音钮.addEventListener("click", function () {
       视频.muted = !视频.muted;
-      // 静音时把「音波」藏起来、显示一道斜杠，比换 emoji 稳
-      var 波 = 音钮.querySelector(".音波");
-      var 叉 = 音钮.querySelector(".音叉");
-      if (波) 波.style.display = 视频.muted ? "none" : "";
-      if (叉) 叉.style.display = 视频.muted ? "" : "none";
+      刷新音();
     });
 
-    全钮.addEventListener("click", function () {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (位.requestFullscreen) 位.requestFullscreen();
+    音条.addEventListener("click", function (事) {
+      var 框 = 音条.getBoundingClientRect();
+      var 比 = Math.max(0, Math.min(1, (事.clientX - 框.left) / 框.width));
+      视频.muted = false;
+      视频.volume = 比;
+      刷新音();
     });
 
-    视频.addEventListener("dblclick", function () {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (位.requestFullscreen) 位.requestFullscreen();
+    全钮.addEventListener("click", 双击全屏);
+
+    /* 画质卡：点开选档 */
+    质钮.addEventListener("click", function (事) {
+      事.stopPropagation();
+      if (!质卡.hidden) { 质卡.hidden = true; return; }
+      var 列 = 质钮.可选档 || [];
+      if (!列.length) return;
+      档们.innerHTML = "";
+      列.forEach(function (高) {
+        var 项 = document.createElement("button");
+        项.type = "button";
+        项.setAttribute("data-高", 高);
+        项.textContent = 高 + "P";
+        if (高 === (质钮.当前 || 0)) 项.classList.add("当前");
+        档们.appendChild(项);
+      });
+      质卡.hidden = false;
+    });
+    档们.addEventListener("click", function (事) {
+      var 项 = 事.target.closest("[data-高]");
+      if (!项) return;
+      事.stopPropagation();
+      质卡.hidden = true;
+      var 高 = parseInt(项.getAttribute("data-高"), 10) || 0;
+      if (高 === (质钮.当前 || 0)) return;
+      质钮.当前 = 高;
+      if (换挡回调) 换挡回调(高);
+    });
+    document.addEventListener("click", function () {
+      if (!质卡.hidden) 质卡.hidden = true;
     });
 
-    /* 点画面也能暂停 —— 跟常见播放器一致 */
-    视频.addEventListener("click", function () {
-      if (视频.paused) { var p = 视频.play(); if (p && p.catch) p.catch(function () {}); }
-      else 视频.pause();
-    });
+    刷新音();
+    挂视频();
+
+    return {
+      设画质: function (清晰, 可档们, 当前, 回调) {
+        质钮.textContent = 清晰 || "高清";
+        质钮.可选档 = 可档们 || [];
+        质钮.当前 = 当前 || 0;
+        质盒.hidden = !(可档们 && 可档们.length);
+        换挡回调 = 回调 || null;
+      },
+      换片: function (新视频) {
+        视频 = 新视频;
+        挂视频();
+      },
+    };
   }
 
   /* ---------------- MSE 拼接 ----------------
@@ -325,7 +428,6 @@
 
           var 表 = 务.片;
           if (!表.length) {
-            // 没分片表就整段拉（短片子也能用，但会很慢）
             fetch(务.址)
               .then(function (回) { return 回.arrayBuffer(); })
               .then(塞)
@@ -381,7 +483,6 @@
         });
       });
 
-      // 兜底：40 秒一次都没能播，就当失败（让调用方退回 iframe）
       setTimeout(function () {
         if (!出过错 && 视频.readyState < 2) 报错(new Error("等了 40 秒还没出画面"));
       }, 40000);

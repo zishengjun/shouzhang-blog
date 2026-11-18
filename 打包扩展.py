@@ -286,6 +286,55 @@ def 主():
             raise ValueError("下载包里没有 梦夏手账/manifest.json，加载会失败")
     print("下载包自校验通过：解压后指向「梦夏手账」文件夹即可加载")
 
+    # ---------------- 顺手同步「版本清单」 ----------------
+    # 站里靠 梦夏手账版本.json 判断用户的扩展是不是旧了。
+    # 这个文件要是忘了更新，升级提示就永远不触发 —— 等于白做。
+    # 所以打包时直接从 manifest 里读版本号写进去，不给「忘了」留机会。
+    同步版本清单(清单)
+
+
+def 同步版本清单(清单):
+    """把 manifest 里的 version 写进站里的版本清单。
+
+    为什么这一步必须自动：
+        升级提示靠「用户装的版本 vs 清单里的最新版」比较。
+        如果打包时改了 manifest 却忘了改清单，用户永远收不到提示，
+        而这个 bug **完全静默** —— 没有任何报错，只是不提示。
+        所以交给脚本，人不用记。
+    """
+    import json as _json
+    from datetime import date
+
+    路 = os.path.join(根目录, "静态", "空间", "梦夏手账版本.json")
+    新 = 清单.get("version") or ""
+    if not 新:
+        print("⚠ 清单里没有 version，跳过版本清单同步")
+        return
+
+    原 = {}
+    if os.path.isfile(路):
+        try:
+            with open(路, encoding="utf-8") as 文件:
+                原 = _json.load(文件)
+        except Exception:
+            原 = {}
+
+    旧 = 原.get("最新版") or ""
+    if 旧 and 旧 != 新:
+        原["上一版"] = 旧
+    原["最新版"] = 新
+    原["更新于"] = date.today().isoformat()
+    原.setdefault("下载", "梦夏手账.zip")
+    原.setdefault(
+        "说明",
+        "版本清单。站里的页面拿它和用户装的版本比，旧了就提示升级。"
+        "这个文件由 打包扩展.py 自动生成，不用手改。")
+
+    with open(路, "w", encoding="utf-8", newline="\n") as 文件:
+        _json.dump(原, 文件, ensure_ascii=False, indent=2)
+        文件.write("\n")
+    print("版本清单：%s → %s（站里的升级提示会据此判断）" % (旧 or "（首版）", 新))
+
 
 if __name__ == "__main__":
     主()
