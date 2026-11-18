@@ -461,9 +461,20 @@ class 歌曲(models.Model):
         help_text="mp3 / ogg / m4a / flac / wav / aac",
     )
     封面 = models.ImageField("唱片封面", upload_to="音乐封面/", blank=True, null=True)
+    # 心情从「写死的 choices」换成外键指向 心情分组。
+    # 为什么保留原来的 心情 文本列不删：
+    #   前台（views / 模板 / JS）现在读的是 歌.心情 这个**字符串**，
+    #   一下子全改成读外键要动十几处，风险大。所以做成「外键是主，字符串跟着同步」：
+    #   save() 时自动把 心情夹.名字 写回 心情，老代码一行不用改，
+    #   后台和新建时用外键（能自建分组）。见 save() 的说明。
+    心情夹 = models.ForeignKey(
+        "心情分组", verbose_name="心情", blank=True, null=True,
+        on_delete=models.SET_NULL, related_name="歌曲们",
+        help_text="后台可以自己建、改名。不选就是「没归类」",
+    )
     心情 = models.CharField(
-        "心情", max_length=20, blank=True, default="", choices=心情选项,
-        help_text="后台可以按它归类查看；留空就是「没归类」",
+        "心情（旧文本，自动同步）", max_length=20, blank=True, default="", choices=心情选项,
+        help_text="由上面的「心情」自动同步，一般不用手改",
     )
     想说的话 = models.TextField("那天想说的话", blank=True, default="")
     已上架 = models.BooleanField("放在歌单里", default=True)
@@ -498,6 +509,25 @@ class 歌曲(models.Model):
 
     def 来源(self):
         return "本地" if self.音频 else "网易云"
+
+    def save(self, *args, **kwargs):
+        """把外键 心情夹 的名字同步回 心情 这一列。
+
+        为什么要有这一步（而不是把 心情 整个删掉）：
+            心情 这一列被前台一堆地方读着（views 的筛选、emo 的队列、模板、播放器 JS）。
+            改成外键以后如果不同步，前台就看不到任何心情，等于把功能弄坏了。
+            同步放在 save() 里，是为了「不管从哪儿改的（后台、脚本、接口）都不会漏」。
+        只更新 心情 时（update_fields 里没有 心情）就不覆盖，
+        免得批量改 排序 这种操作把心情冲成空。
+        """
+        字段们 = kwargs.get("update_fields")
+        if 字段们 is None or "心情夹" in 字段们:
+            新值 = self.心情夹.名字 if self.心情夹_id else ""
+            if self.心情 != 新值:
+                self.心情 = 新值
+                if 字段们 is not None:
+                    kwargs["update_fields"] = list(字段们) + ["心情"]
+        super().save(*args, **kwargs)
 
     def 时长显示(self):
         """4:32 这种。没时长（老数据 / 外链）就给空串，列表上不显示那条斜杠。"""
@@ -538,6 +568,57 @@ class 歌单(models.Model):
         return self.歌曲们.filter(已上架=True).count()
 
 
+class 心情分组(models.Model):
+    """一个「心情」。emo时间的歌曲按它归类，后台能自己建、改名、排序。
+
+    为什么从写死的 choices 改成一张表：
+        原来心情是 9 个写死在 models.py 里的选项，想加「下班路上」只能改代码。
+        用户要的是「像歌单一样自己建」。改成表以后，新建歌曲时下拉里就能选，
+        后台也有地方增删改。
+
+    和歌单的区别：歌单是一首歌能进好几个（多对多）；
+        心情是一首歌**只归一类**，所以歌曲上用外键指过来（见 歌曲.心情夹）。
+    """
+
+    名字 = models.CharField("心情名", max_length=20, unique=True)
+    说明 = models.CharField("一句话说明", max_length=120, blank=True, default="")
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    建组时间 = models.DateTimeField("建组时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "心情分组（emo时间）"
+        ordering = ["排序", "名字"]
+
+    def __str__(self):
+        return self.名字
+
+    别名 = property(lambda self: self.名字)
+
+
+class 片单分组(models.Model):
+    """一个「片单」。视频推荐里的片子按它归类，后台能自己建。
+
+    和 心情分组 是同一套做法，只是服务的表不同。为什么不共用一个抽象模型：
+        两个表将来长歪的方向完全不一样（片单可能会加封面、加「看完打星」），
+        硬抽一个父类反而互相牵制，各自写清楚更好改。
+    """
+
+    名字 = models.CharField("片单名", max_length=20, unique=True)
+    说明 = models.CharField("一句话说明", max_length=120, blank=True, default="")
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    建组时间 = models.DateTimeField("建组时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "片单分组（视频推荐）"
+        ordering = ["排序", "名字"]
+
+    def __str__(self):
+        return self.名字
+
+    def 部数(self):
+        return self.片们.filter(已上架=True).count()
+
+
 class 推荐视频(models.Model):
     """「视频推荐」放映室里的一部片子。B站 BV 号和本地视频二选一（都填时优先放本地的）。"""
 
@@ -565,9 +646,14 @@ class 推荐视频(models.Model):
         "原页面地址", max_length=300, blank=True, default="",
         help_text="点出处跳到的地方。B 站填 https://www.bilibili.com/video/BVxxxx，留空会按 BV 号自动补",
     )
+    片单夹 = models.ForeignKey(
+        "片单分组", verbose_name="片单", blank=True, null=True,
+        on_delete=models.SET_NULL, related_name="片们",
+        help_text="后台可以自己建、改名。不选就是「没归类」",
+    )
     片单 = models.CharField(
-        "片单", max_length=20, blank=True, default="", choices=片单选项,
-        help_text="后台可以按它归类查看；留空就是「没归类」",
+        "片单（旧文本，自动同步）", max_length=20, blank=True, default="", choices=片单选项,
+        help_text="由上面的「片单」自动同步，一般不用手改",
     )
     一句话 = models.CharField(
         "一句话推荐", max_length=120, blank=True, default="",
@@ -604,6 +690,17 @@ class 推荐视频(models.Model):
 
     def 来源(self):
         return "本地" if self.视频文件 else "B站"
+
+    def save(self, *args, **kwargs):
+        """把外键 片单夹 的名字同步回 片单 这一列。理由同 歌曲.save()。"""
+        字段们 = kwargs.get("update_fields")
+        if 字段们 is None or "片单夹" in 字段们:
+            新值 = self.片单夹.名字 if self.片单夹_id else ""
+            if self.片单 != 新值:
+                self.片单 = 新值
+                if 字段们 is not None:
+                    kwargs["update_fields"] = list(字段们) + ["片单"]
+        super().save(*args, **kwargs)
 
     def 原页址(self):
         """点「出处」跳去的地方。

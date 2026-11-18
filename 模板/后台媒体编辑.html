@@ -44,6 +44,25 @@
             {% else %}{{ 字段 }}{% endif %}
             {% endif %}
             {% if 字段.help_text %}<p class="说明">{{ 字段.help_text }}</p>{% endif %}
+
+            {% comment %}
+            拉信息：填了网易云 ID / B 站 BV 号，点一下把歌名、歌手、封面、歌词、
+            时长（视频则是标题、UP 主、原链接、片长、封面）全都填进表单。
+            按钮不带 type=submit —— 它是普通按钮，点了走 JS 拉数据，不提交表单。
+            {% endcomment %}
+            {% if 种 == '歌' and 字段.name == '网易云编号' %}
+            <div class="拉信息行">
+              <button class="按钮 次" type="button" data-拉信息="歌">🔍 拉信息（自动填歌名歌手封面歌词）</button>
+              <span class="说明" data-拉结果></span>
+            </div>
+            {% endif %}
+            {% if 种 == '片' and 字段.name == 'B站号' %}
+            <div class="拉信息行">
+              <button class="按钮 次" type="button" data-拉信息="片">🔍 拉信息（自动填标题、UP 主、原链接、片长、封面）</button>
+              <span class="说明" data-拉结果></span>
+            </div>
+            {% endif %}
+
             {% if 字段.errors %}<ul class="表单错">{% for 错 in 字段.errors %}<li>{{ 错 }}</li>{% endfor %}</ul>{% endif %}
           </div>
           {% endfor %}
@@ -70,4 +89,140 @@
     </aside>
   </div>
 </form>
+{% endblock %}
+
+{% block 脚本 %}
+{% if 种 == '歌' or 种 == '片' %}
+<script>
+/* ------------------------------------------------------------------ 拉信息
+   填了网易云歌曲 ID（或 B 站 BV 号），点「拉信息」→ 后端去对方接口取
+   → 把歌名、歌手、封面、歌词、时长（视频是标题、UP 主、原链接、片长）填进表单。
+
+   为什么走一个接口而不是保存时默默补：
+     用户要能先看一眼「拉对没拉对」再决定存不存。
+   为什么封面要单独处理：
+     ImageField 不能靠 JS 塞文件（浏览器安全限制），所以后端把封面**存成本地文件**，
+     返回相对路径；这里把它塞进一个 hidden，提交时后台认这个值写进封面字段。
+     用户如果想自己传图，传了就以传的为准（后端已经这么判了）。
+*/
+(function () {
+  var 种 = "{{ 种 }}";
+  var 表单 = document.querySelector('form[enctype]') || document.querySelector('form');
+  var 按钮 = document.querySelector('[data-拉信息]');
+  if (!表单 || !按钮) return;
+
+  var 结果 = document.querySelector('[data-拉结果]');
+  var 编号框 = 表单.querySelector('[name="' + (种 === '歌' ? '网易云编号' : 'B站号') + '"]');
+
+  function 填(名, 值) {
+    if (!值) return false;
+    var 框 = 表单.querySelector('[name="' + 名 + '"]');
+    if (!框) return false;
+    // 已经填了内容就不覆盖 —— 用户手打过的东西比接口的珍贵
+    if (框.value && 框.value.trim() && 框.dataset.拉过 !== '1') {
+      return false;
+    }
+    框.value = 值;
+    return true;
+  }
+
+  function 得(名) {
+    return 表单.querySelector('[name="' + 名 + '"]');
+  }
+
+  function 说(文, 好) {
+    if (!结果) return;
+    结果.textContent = 文;
+    结果.style.color = 好 ? '#1a7f5a' : '#c0392b';
+  }
+
+  按钮.addEventListener('click', function () {
+    var 值 = (编号框.value || '').trim();
+    if (!值) {
+      说(种 === '歌' ? '先填一个网易云 ID' : '先填一个 BV 号', false);
+      return;
+    }
+    按钮.disabled = true;
+    说('正在拉…', true);
+
+    var 体 = new FormData();
+    体.append('种', 种);
+    体.append('值', 值);
+    体.append('csrfmiddlewaretoken', 表单.querySelector('[name=csrfmiddlewaretoken]').value);
+
+    fetch('{% url "拉信息" %}', { method: 'POST', body: 体, credentials: 'same-origin' })
+      .then(function (回) { return 回.json(); })
+      .then(function (包) {
+        var d = 包 && 包.数据;
+        if (!包 || !包.成功 || !d) {
+          说((包 && 包.错误 && 包.错误.信息) || '没拉到，稍后再试', false);
+          return;
+        }
+        // 记住哪些字段是接口填的，避免重复点的时候又被「已填就不覆盖」挡住
+        ['歌名', '标题', '歌手', '作者', '原页', '片长', '一句话'].forEach(function (名) {
+          var 框 = 得(名);
+          if (框) 框.dataset.拉过 = '1';
+        });
+
+        var 填了 = [];
+        if (种 === '歌') {
+          if (填('歌名', d.歌名)) 填了.push('歌名');
+          if (填('歌手', d.歌手)) 填了.push('歌手');
+          if (填('网易云编号', d.网易云编号)) 填('网易云编号', d.网易云编号);
+          var 词 = 得('歌词');
+          if (词 && !词.value.trim()) { 词.value = d.歌词 || ''; if (d.歌词) 填了.push('歌词'); }
+          // 时长：接口给的是秒，字段也是秒。只在空着时填，别覆盖用户量的
+          if (d.时长) {
+            var 长 = 得('时长');
+            if (长 && (!长.value || 长.value === '0')) {
+              长.value = d.时长;
+              填了.push('时长');
+            }
+          }
+        } else {
+          if (填('标题', d.标题)) 填了.push('标题');
+          if (填('作者', d.作者)) 填了.push('作者');
+          if (填('原页', d.原页)) 填了.push('原链接');
+          if (填('片长', d.片长)) 填了.push('片长');
+          var 语 = 得('推荐语');
+          if (语 && !语.value.trim() && d.推荐语) { 语.value = d.推荐语; 填了.push('简介'); }
+          var 话 = 得('一句话');
+          if (话 && !话.value.trim() && d.一句话) { 话.value = d.一句话; }
+        }
+
+        // 封面：存进 hidden，提交时后台认它
+        if (d.封面) {
+          var 隐 = 得('拉到的封面');
+          if (!隐) {
+            隐 = document.createElement('input');
+            隐.type = 'hidden';
+            隐.name = '拉到的封面';
+            表单.appendChild(隐);
+          }
+          隐.value = d.封面;
+          // 预览先换掉，让人马上看见决定存不存
+          var 预览 = document.querySelector('.封面预览');
+          if (预览) {
+            预览.innerHTML = '<img src="/上传/' + encodeURI(d.封面).replace(/%2F/g, '/') +
+              '?t=' + Date.now() + '" alt="">';
+          }
+          填了.push('封面');
+        }
+
+        说('拉到了：' + (填了.length ? 填了.join('、') : '（表单里都已经有内容，没覆盖）') +
+           (d.提示 ? '。' + d.提示 : ''), true);
+
+        // VIP 歌：醒目提示「自己传文件」，因为网易云不给播放地址
+        if (种 === '歌' && d.能听 === false) {
+          说('⚠ ' + d.提示, false);
+          var 音频框 = 得('音频');
+          if (音频框) 音频框.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      })
+      .catch(function (错) { 说('拉取出错：' + 错, false); })
+      .finally(function () { 按钮.disabled = false; });
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}
