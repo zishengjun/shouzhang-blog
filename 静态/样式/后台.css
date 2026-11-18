@@ -448,6 +448,16 @@ input, select, textarea { font: inherit; color: inherit; }
   gap: 20px;
 }
 
+/* 「左边建 / 右边列表」那种两栏（标签、个人、设置、歌单分组、心情分组、片单分组都用它）。
+   为什么要有这个类，而不是在模板里写 style="grid-template-columns:340px 1fr"：
+     内联 style 的优先级**高于**媒体查询，窄屏那条「收成一栏」会被它压掉，
+     340px 的固定列塞进 390px 的屏幕，右边一栏就只剩 0 宽、文字被挤成竖排。
+     （手机上出现过这个问题，见交接说明第十三节。） */
+.分组双栏 {
+  grid-template-columns: 340px minmax(0, 1fr);
+  align-items: start;
+}
+
 .白卡 {
   background: var(--卡);
   border-radius: var(--圆);
@@ -1122,9 +1132,13 @@ body.写作全屏 .区块 {
 /* ============================================================ 窄屏 */
 @media (max-width: 1180px) {
   .数据行 { grid-template-columns: repeat(2, 1fr); }
-  /* 用 !important 是为了盖住页面里写死的内联 grid-template-columns
-     （歌单分组 / 心情分组页是 340px + 1fr，窄屏上会把右栏挤到屏幕外） */
-  .双栏 { grid-template-columns: minmax(0, 1fr) !important; }
+  /* 两栏在窄屏一律收成一栏，并且要**铺满**。
+     写 minmax(0, 1fr) 是为了让里面的长内容（表格、长标题）能收缩不撑破，
+     但格子本身仍然是满宽的，不会在右边留一块空。 */
+  .双栏, .分组双栏 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
   .写布局 { grid-template-columns: 1fr; }
 }
 
@@ -1132,6 +1146,9 @@ body.写作全屏 .区块 {
   .顶栏 { gap: 10px; padding: 0 12px; height: 54px; }
   .牌字 { display: none; }
   .搜索 { flex: 1 1 auto; min-width: 0; }
+
+  /* 手机顶栏塞不下「牌」那个图标（有汉堡键了），藏掉省地方 */
+  .牌 { display: none; }
 
   .后台体 { flex-direction: column; }
 
@@ -1246,10 +1263,22 @@ body.写作全屏 .区块 {
   .数据值 { font-size: 23px; }
 
   /* ---------------------------------------------------------- 写文章页
-     CodeMirror 内部那个 textarea 是 width:auto 的（它自己按内容量宽度），
+     CodeMirror 内部那个 textarea 是 width:auto 的（它按内容量宽度），
      在手机上会把容器撑到一千多像素，整页横向乱晃。
      这条强制它按容器宽走，不许撑开。 */
   .编辑器框, .CodeMirror, .CodeMirror-scroll { max-width: 100%; }
+
+  /* 手机上写文章不用「左右分栏」：编辑区满宽，侧栏（封面/分类/发布）
+     落到下面。侧栏卡片也满宽，不留半边空。 */
+  .写布局, .写布局.有预览 {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+  .写布局 .写侧, .写布局.有预览 .写侧 {
+    width: 100%;
+    max-width: none;
+  }
+  .写布局.有预览 .预览区 { grid-column: auto; }
 
   .CodeMirror { height: 380px; font-size: 13.5px; }
 
@@ -1264,10 +1293,14 @@ body.写作全屏 .区块 {
   .工具栏组.右 { margin-left: 0; }
 
   /* 标题输入框字号大一点，手机上别让 iOS 自动放大（>=16px） */
-  .题输入 { font-size: 16px; padding: 12px 14px; }
+  .题输入 { font-size: 16px; padding: 12px 14px; height: auto; min-height: 48px; }
 
   /* 表单里的输入框也统一不小于 16px，否则 iOS 聚焦时会缩放整页 */
   .输入, .下拉, .文本域 { font-size: 16px; }
+
+  /* 侧卡内边距收一点，手机上一屏能多看两行 */
+  .侧卡 { padding: 14px 14px; }
+  .白卡 { padding: 14px 14px; }
 
   /* 空提示层的位置跟着缩进走 */
   .空提示层 { left: 44px; }

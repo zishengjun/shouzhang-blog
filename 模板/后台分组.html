@@ -133,10 +133,9 @@
   .分组双栏 { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* 改名那一格：名字短、说明长，两个输入框并排会太挤，改成上下两行 */
-.歌单改名 { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
-.歌单改名 .输入:first-of-type { grid-column: 1; }
-.歌单改名 .输入:nth-of-type(2) { grid-column: 1; font-size: 12.5px; }
-.歌单改名 .按钮 { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+/* 改名那一格（.歌单改名）的样式已经移到 静态/样式/后台汽水.css。
+   为什么搬家：写在这个 <style> 里，它会排在 后台汽水.css **之后**，
+   同优先级下它就赢了 —— 手机端那些「左右排改上下排」的规则全被它压掉，
+   页面上看着还是挤（这一轮踩的坑）。 */
 </style>
 {% endblock %}

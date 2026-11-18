@@ -11,7 +11,8 @@
   标签管理
 </div>
 
-<div class="双栏" style="grid-template-columns:340px minmax(0,1fr);align-items:start">
+{# 栅格写在样式表 .分组双栏 里，不能写内联 style —— 内联优先级高于媒体查询 #}
+<div class="双栏 分组双栏">
   <div class="白卡">
     <h3 class="白卡题">新增标签</h3>
     <form method="post">

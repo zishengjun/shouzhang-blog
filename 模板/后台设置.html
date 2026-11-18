@@ -11,7 +11,8 @@
   网站设置
 </div>
 
-<form method="post" class="双栏" style="grid-template-columns:minmax(0,1fr) 320px;align-items:start">
+{# 栅格写样式表（.分组双栏），内联 style 会压过媒体查询，手机上右边会被挤成 0 宽 #}
+<form method="post" class="双栏 分组双栏">
   {% csrf_token %}
   <div class="白卡">
     <h3 class="白卡题">基本信息</h3>

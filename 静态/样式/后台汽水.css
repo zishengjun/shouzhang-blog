@@ -867,26 +867,84 @@ body.后台 {
 .筛选提示条 a { margin-left: auto; color: var(--字浅); white-space: nowrap; }
 .筛选提示条 a:hover { color: #d3405c; }
 
+/* 分组页里那个「改名」小表单：名字 + 说明 + 保存。
+   桌面：名字和说明上下两行，保存竖跨右边两行。
+   这两个模板原来各自在页内写了 <style>，会排在 后台汽水.css 之后、
+   把手机端的规则压掉，所以统一搬到这里。 */
+.歌单改名 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.歌单改名 .输入:first-of-type { grid-column: 1; }
+.歌单改名 .输入:nth-of-type(2) { grid-column: 1; font-size: 12.5px; }
+.歌单改名 .按钮 { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+
 /* ============================================================ 窄屏 */
 @media (max-width: 1180px) {
-  .媒体编辑布局 { grid-template-columns: 1fr; }
+/* 窄屏收成一栏。
+     必须写 minmax(0, 1fr) 而不是 1fr：
+     1fr 的最小宽度是「内容的最小宽度」，里面放了长文件名、长提示文字时
+     会按内容撑开，整页跟着变宽（实测新建视频页被撑到 473px）。
+     minmax(0, 1fr) 允许格子缩到 0，内容自己换行。 */
+  .媒体编辑布局 { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 860px) {
   .后侧栏 { margin: 0; border-radius: 0 20px 20px 0; top: 0; max-height: none; background: #fff; }
   .后导航项 small { display: inline; }
-  .表单格 { grid-template-columns: 1fr; }
+  .表单格 { grid-template-columns: minmax(0, 1fr); }
+
+  /* 「拉信息」那个按钮的文字很长（自动填歌名歌手封面歌词…）。
+     桌面上没事，手机上它按内容宽度撑出去，把整页顶到 429px。
+     按钮在手机上要能折行，并且不许超出容器。 */
+  .拉信息行 { flex-wrap: wrap; }
+  .拉信息行 .按钮 {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.5;
+    height: auto;
+    padding: 9px 14px;
+  }
+  .拉信息行 .说明 { flex: 1 1 100%; }
+
+  /* 手机上所有输入控件一律铺满可用宽度。
+     桌面上它们靠网格/表格分列定宽，一旦容器变成竖排（flex 列），
+     默认宽度就只有约 20 个字符 —— 右边空出一大片，看着很空。
+     （用户反馈的「有很多空余的地方」主要是这个。） */
+  .输入, .下拉, .文本域, .题输入 {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .面板输入, .表单行 input[type="text"], .表单行 input[type="search"],
+  .表单行 input[type="password"], .表单行 input[type="url"],
+  .表单行 input[type="number"], .表单行 textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  /* 表单行里的 label + 控件：竖向排，别一边一半 */
+  .表单行 { display: block; }
+  .表单标 { display: block; margin-bottom: 5px; }
 
   /* ---------------------------------------------------------- 表格改卡片
-     手机上最糟的就是宽表：十几个列塞进 390px，每列只剩一条缝，
-     文字全被截断（实测整页被撑到 500+ px，横向乱晃）。
-     这里把 <tr> 变成一张卡片：勾选在左上、封面和名字一行、
-     中间信息（心情/来源/歌单）横排自动折行、按钮在最后一行。
+     手机上十几个列的宽表没法用（每列只剩一条缝），改成卡片。
 
-     为什么用 flex + 换行，而不是 grid：
-       一开始用 grid 给每格指定列号，结果每格都是一块独立内容，
-       永远各占一行 —— 一张卡片被拉成七八层，比原来还乱。
-       flex 让每格「内容多宽就多宽」，宽了自动折行，不用给每格算行号。
+     这一版的前提是**模板已经调整过**：一行里只剩 5 块 ——
+       勾选 / 封面 / 名字 / 信息格 / 按钮格
+     信息格和按钮格是把原来那些零散的 <td> 合并来的。
+     为什么必须合并：tr 是 flex-wrap 容器，每个 <td> 都是一个 flex 项，
+     格子一多，「哪块落在第几行」就只能靠宽度凑 —— 调好这边那边又错位，
+     前几轮就是栽在这里。合并成 5 块之后，给信息格和按钮格各 100% 宽，
+     三行结构就是确定的，不会再随内容多少跳。
+
+     三行：
+       ① 勾选
+       ② 封面 + 名字
+       ③ 信息小签（自动折行）
+       ④ 按钮（左：上架/排序，右：编辑/删）
      ========================================================== */
   .媒体表 { display: block; border-spacing: 0; }
   .媒体表 thead { display: none; }
@@ -896,7 +954,7 @@ body.后台 {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 8px;
+    gap: 4px 8px;
     margin-bottom: 10px;
     padding: 12px;
     background: #fff;
@@ -904,7 +962,6 @@ body.后台 {
     box-shadow: var(--阴影);
   }
 
-  /* 每一格脱掉「表格列」的身份，变成卡片里的一块 */
   .媒体表 td {
     display: flex;
     align-items: center;
@@ -918,103 +975,158 @@ body.后台 {
     white-space: normal;
   }
 
-  /* 勾选框：独占第一行 */
+  /* 空格子不参与排版（宽 0 的格子会把卡片撑高，看着一片空白） */
+  .媒体表 td:empty { display: none; }
+
+  /* ---- ① 勾选：整行 ---- */
   .媒体表 td.勾列 {
     flex: 0 0 100%;
-    margin-bottom: 0;
+    order: 0;
   }
   .媒体表 td.勾列 input { width: 18px; height: 18px; }
 
-  /* 封面 + 名字：两张卡并排占满一整行，名字吃掉剩下的宽。
-     名字那格给 60% 的基准宽（不是 0）：
-       写 flex: 1 1 0 时它会被后面的小签挤到 0 宽，结果一个字一行（踩过）；
-       给 60% 基准，名字有地方排，后面的小签自然折到下一行。 */
-  .媒体表 tbody td:nth-child(2) { flex: 0 0 auto; }
+  /* ---- ② 封面 + 名字：同一行，名字吃掉剩下的宽 ---- */
+  .媒体表 tbody td:nth-child(2) {
+    flex: 0 0 auto;
+    order: 1;
+  }
   .媒体表 tbody td.媒体名 {
     flex: 1 1 60%;
     min-width: 0;
     display: block;
     padding-top: 2px;
+    order: 2;
   }
 
   .媒体表 .媒体缩略 { width: 44px; height: 44px; border-radius: 12px; font-size: 18px; }
   .媒体表.片 .媒体缩略 { width: 44px; height: 44px; }
 
   .媒体名 b { font-size: 15px; line-height: 1.4; }
-  /* 长标题折行；不要 ellipsis（手机上截断更难受） */
   .媒体名 b a { display: block; word-break: break-word; }
   .媒体名 span { font-size: 12px; }
 
-  /* 心情 / 来源 / 歌单 / 推荐指数：手机上不藏了，卡片放得下 */
-  .媒体表 .窄藏 { display: flex; }
-
-  /* 没内容的那一格（是个「—」）不占位，否则卡片右边会孤零零挂一个横杠 */
-  .媒体表 td.窄藏:empty { display: none; }
-
-  /* 只有「—」一格里没有药丸/淡字的时候也收掉 —— 用 :not(:has(...)) 不保险，
-     改由模板只在该有内容时输出这一格（见模板里的 if 判断） */
-
-/* ---------------------------------------------------------- 卡片底部按钮
-     上架钮 / 排序框 / 编辑删 要独占一行、放在卡片底部。
-
-     两个试错记录（别再踩）：
-       · 只写 order 不行：order 只管同一行里的先后，管不了「落在第几行」，
-         排序框会插到心情、来源那些小签中间。
-       · 用 ::before { flex-basis:100% } 强制换行也不行：那个 100% 是按
-         卡片宽算的，它自己又撑满，整个 tr 被顶到 405px（比视口宽），
-         右边的「上架中」被切掉。
-     正解：按钮那几格自己就是 flex 项，给它们明确的 order + 正确的
-     外边距；靠「窄藏」那几格用 order:5 排在前面，按钮用 10~12 排在后面，
-     它们自然落在同一行的末尾。宽度不够就整组折到下一行 —— 这正是想要的。
-     */
-  /* 按钮那一行：上架 + 排序 + 编辑删 全并排在同一行。
-     上架那格给 flex-basis:100% 会独占一行、上下留白太多（试过，太空）；
-     改回 auto，让它和排序框、编辑删挤在同一行，小签在上一行已经断开，
-     所以这里不会再插队。 */
-  .媒体表 td.行操作 {
-    order: 10;
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    margin-top: 10px;
-  }
-
-  .媒体表 td.行排序,
-  .媒体表 td.行尾 {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    margin-top: 10px;
-  }
-
-  .媒体表 td.行排序 { order: 11; margin-left: 8px; }
-  /* 编辑/删接着排在后面，不再单独占一行（margin-top 跟排序框一致就对齐了） */
-  .媒体表 td.行尾 { order: 12; margin-left: 6px; }
-
-  /* 内容区（封面/名字/小签）排在按钮前面 */
-  .媒体表 td.勾列 { order: 0; }
-  .媒体表 tbody td:nth-child(2),
-  .媒体表 tbody td.媒体名 { order: 1; }
-
-  /* 小签（心情/来源/歌单/推荐指数）：也占满一整行。
-     它们数量不定（有的歌有心情有的没有），用 flex 自动排；
-     只有这样「信息」和「按钮」才各自成行，不会互相插队。 */
-  .媒体表 td.窄藏 {
-    order: 5;
-    flex: 0 0 auto;
+  /* ---- ③ 信息小签：整行，内部自动折行 ---- */
+  .媒体表 td.行信息 {
+    flex: 0 0 100%;
+    order: 3;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    margin-top: 6px;
   }
 
-  .媒体表 .上架钮 { min-width: 0; padding: 6px 14px; font-size: 12.5px; }
-  .媒体表 .排序框 input { width: 58px; height: 32px; }
-  .媒体表 .行钮们 { gap: 8px; }
-  .媒体表 .行钮 { padding: 7px 14px; font-size: 12.5px; }
+  /* 安利那句长描述在卡片里单独占一行 */
+  .媒体表 .安利语 {
+    flex: 0 0 100%;
+    max-width: none;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  /* ---- ④ 按钮：整行，左边一组、右边一组 ---- */
+  .媒体表 td.行按钮 {
+    flex: 0 0 100%;
+    order: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f0f5f8;
+  }
+
+  /* 编辑/删 推到最右 */
+  .媒体表 td.行按钮 .行钮们 {
+    margin-left: auto;
+    gap: 5px;
+  }
+
+  .媒体表 .上架钮 { min-width: 0; padding: 6px 11px; font-size: 12px; }
+  .媒体表 .排序框 input { width: 46px; height: 30px; font-size: 12.5px; }
+  .媒体表 .排序框 button { padding: 0 8px; height: 30px; font-size: 12px; }
+  .媒体表 .行钮 { padding: 6px 10px; font-size: 12px; }
 
   .媒体歌单列 { max-width: none; }
-  .安利语 { max-width: none; }
+
+  /* ---------------------------------------------------------- 分组页的表格
+     「心情分组 / 片单分组 / 歌单分组」用的是同一套表格，但结构不同：
+       改名表单（名字+说明+保存） | 数量 | 排序框 | 看前台/删
+     四个 td 挤在 330px 里，手机上就是一堆按钮打架。
+     改成竖排的分块：
+       ① 数量 + 排序
+       ② 名字输入框（整行）
+       ③ 说明输入框（整行）
+       ④ 保存 …… 看前台 / 删
+     ========================================================== */
+  .白卡 .媒体表 tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: none;
+    border: 1px solid #eef4f8;
+    margin-bottom: 10px;
+  }
+
+  .白卡 .媒体表 thead { display: none; }
+
+  .白卡 .媒体表 td {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    width: auto;
+    border-radius: 0 !important;
+    background: transparent;
+  }
+
+  /* 那个装着改名表单的 td：里面的表单要能铺满整行 */
+  .白卡 .媒体表 td:has(.歌单改名) {
+    flex: 0 0 100%;
+    order: 2;
+  }
+
+  /* 改名表单：名字、说明各占一整行，保存单独一行靠右。
+     为什么保存要单独一行：它和名字框并排时，名字框只能拿到 2/3 宽
+     （实测 330px 里只剩 220px），右边空着不说，长歌单名还会被切。 */
+  .歌单改名 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .歌单改名 .输入,
+  .歌单改名 .输入:first-of-type,
+  .歌单改名 .输入:nth-of-type(2) {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    grid-column: auto;
+  }
+
+  .歌单改名 .按钮 {
+    flex: 0 0 auto;
+    order: 3;
+    margin-left: auto;
+    grid-column: auto;
+    grid-row: auto;
+    align-self: auto;
+  }
+
+  /* 数量、排序、行钮各自占位 */
+  .白卡 .媒体表 td.窄藏 { order: 1; }
+  .白卡 .媒体表 td:last-child {
+    flex: 0 0 100%;
+    order: 3;
+    justify-content: flex-end;
+    gap: 6px;
+  }
 
   /* ---------------------------------------------------------- 左分类树
      桌面上是左边一竖列；手机上改成横向可滚的一排小签，
