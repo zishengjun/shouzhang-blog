@@ -767,7 +767,74 @@
         });
     }
 
-    /* 用 MSE 把画面轨和声音轨拼进同一个 <video>。
+    /* 挑一个浏览器能用的 MSE 型（MIME + codecs 串）。
+   *
+   * 为什么要试一串而不是写死一个：
+   *   codec 串里的「等级（Level）」跟分辨率和码率挂钩。
+   *   4K 的 H.264 通常是 L5.1/L5.2（avc1.640033 / avc1.640034），
+   *   按 1080P 的 L4.0（avc1.640028）写，MSE 会判定不匹配而拒绝。
+   *   HEVC 和 AV1 同理，等级写低了也加不进去。
+   *
+   *   所以这里按「编码 + 分辨率」给出一串候选，从最合适的往下试，
+   *   第一个 isTypeSupported 通过的就用它。
+   *   全都不支持时返回最后一个（让 addSourceBuffer 报出真实错误，
+   *   比在这里瞎猜好排查）。 */
+  function 挑画面型(MSE, 编, 高) {
+    var 支持 = function (型) {
+      return !MSE.isTypeSupported || MSE.isTypeSupported(型);
+    };
+
+    var 候选 = [];
+    if (编 === "hev1") {
+      // HEVC：4K 常用 L153，1080P 用 L120/L150
+      if (高 >= 2160) {
+        候选 = ['video/mp4; codecs="hev1.2.6.L153.90"',
+                'video/mp4; codecs="hev1.1.6.L153.90"',
+                'video/mp4; codecs="hvc1.2.4.L153.90"'];
+      } else if (高 >= 1440) {
+        候选 = ['video/mp4; codecs="hev1.1.6.L150.90"',
+                'video/mp4; codecs="hev1.1.6.L123.90"'];
+      } else {
+        候选 = ['video/mp4; codecs="hev1.1.6.L120.90"',
+                'video/mp4; codecs="hev1.1.6.L93.90"'];
+      }
+    } else if (编 === "av01") {
+      // AV1：4K 常见 Main@L5.1 或 High@L5.1
+      if (高 >= 2160) {
+        候选 = ['video/mp4; codecs="av01.0.13M.08"',
+                'video/mp4; codecs="av01.0.12M.08"',
+                'video/mp4; codecs="av01.0.09M.08"'];
+      } else if (高 >= 1440) {
+        候选 = ['video/mp4; codecs="av01.0.12M.08"',
+                'video/mp4; codecs="av01.0.09M.08"'];
+      } else {
+        候选 = ['video/mp4; codecs="av01.0.08M.08"',
+                'video/mp4; codecs="av01.0.09M.08"'];
+      }
+    } else {
+      // H.264：4K 是 L5.1/L5.2，1080P 是 L4.0/L4.2
+      if (高 >= 2160) {
+        候选 = ['video/mp4; codecs="avc1.640034"',
+                'video/mp4; codecs="avc1.640033"',
+                'video/mp4; codecs="avc1.640032"'];
+      } else if (高 >= 1440) {
+        候选 = ['video/mp4; codecs="avc1.640033"',
+                'video/mp4; codecs="avc1.640032"',
+                'video/mp4; codecs="avc1.640028"'];
+      } else {
+        候选 = ['video/mp4; codecs="avc1.640028"',
+                'video/mp4; codecs="avc1.640032"',
+                'video/mp4; codecs="avc1.42E01E"'];
+      }
+    }
+
+    for (var i = 0; i < 候选.length; i++) {
+      if (支持(候选[i])) return 候选[i];
+    }
+    return 候选[候选.length - 1];
+  }
+
+  /* 用 MSE 把画面轨和声音轨拼进同一个 <video>。
        ===== 核心难点：MSE 只能吃「完整分片」=====
        B 站高清是分片 MP4（ftyp + moov + sidx + [moof+mdat]×N）。
        appendBuffer 必须一次吃下一条完整的 moof+mdat；
@@ -817,19 +884,25 @@
           var 全部完 = 0;
 
           任务.forEach(function (务) {
-            /* 画面用什么 codec，取决于后端选的是哪条轨（编码字段）。
+            /* 画面用什么 codec，取决于后端/扩展选的是哪条轨（编码字段）。
                B 站同一分辨率有 H.265 / H.264 / AV1 三种，很多浏览器
-               MSE 不支持 H.265，写错 codec 串会在 appendBuffer 时直接报错。 */
+               MSE 不支持 H.265，写错 codec 串会在 appendBuffer 时直接报错。
+
+               ===== 4K 为什么要把 codec 串写全 =====
+               4K 常见的是 HEVC / AV1，而且码率等级比 1080P 高得多。
+               codec 串里的等级写低了（还按 1080P 的 L120 写），
+               MSE 会直接拒绝 addSourceBuffer，或者 append 时报错。
+               所以按分辨率挑一组常见的等级组合，再用 isTypeSupported
+               逐个试 —— 试不通就换下一个，最后还有兜底。 */
             var 型;
             if (务.名 === "画面") {
               var 编 = 包.编码 || "avc1";
-              if (编 === "hev1") 型 = 'video/mp4; codecs="hev1.1.6.L120.90"';
-              else if (编 === "av01") 型 = 'video/mp4; codecs="av01.0.08M.08"';
-              else 型 = 'video/mp4; codecs="avc1.640028"';
+              var 高 = 包.高 || 0;
+              型 = 挑画面型(MSE, 编, 高);
             } else {
               型 = 'audio/mp4; codecs="mp4a.40.2"';
             }
-            if (!MSE.isTypeSupported || !MSE.isTypeSupported(型)) {
+            if (MSE.isTypeSupported && !MSE.isTypeSupported(型)) {
               // 兜底：换一个更常见的写法再试
               if (务.名 === "画面") {
                 型 = MSE.isTypeSupported('video/mp4; codecs="avc1.42E01E"')

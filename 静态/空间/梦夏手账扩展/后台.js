@@ -38,32 +38,71 @@ const 允许的站 = [
 const 缓存 = new Map();
 const 缓存毫秒 = 20 * 60 * 1000;
 
+/* 这个发信人能不能信？
+ *
+ * ===== 踩过的坑：只认网站域名会把设置页自己拦掉 =====
+ *   设置页是**扩展自己的页面**，它的 URL 是 chrome-extension://<id>/设置.html，
+ *   发消息时 sender.origin 也是 chrome-extension://<id> —— 根本不是网站域名。
+ *   所以光按「本站」判断，设置页一问就回「不是本站」，
+ *   表现是设置页永远显示「问不到后台」，权限按钮点了没反应。
+ *
+ * 所以这里分两类放行：
+ *   · 扩展自己的页面 —— 同 id 就认（那就等于自己人）
+ *   · 本站的网页      —— 就是下面 允许的站 那几个
+ */
+function 能信(发者) {
+  if (!发者) return false;
+
+  // ① 扩展自己的页面 / service worker
+  var 我 = chrome.runtime.getURL("");
+  var 址 = 发者.url || "";
+  if (址.startsWith(我)) return true;
+  if ((发者.origin || "").startsWith("chrome-extension://" +
+      chrome.runtime.id)) return true;
+
+  // ② 本站页面
+  const 源 = 发者.origin || "";
+  if (是本站(源)) return true;
+  // content script 发来的消息 origin 可能缺，退一步看 tab.url
+  if (发者.tab && 是本站(发者.tab.url)) return true;
+  return false;
+}
+
 function 是本站(源) {
   if (!源) return false;
   return 允许的站.some((s) => 源 === s || 源.startsWith(s + "/"));
 }
 
-/* 读 cookie 拼成请求头。
-   只取 bilibili.com 域下的，别的域一概不碰。 */
-async function 拼饼干() {
-  try {
-    const 们 = await chrome.cookies.getAll({ domain: "bilibili.com" });
-    const 要的 = ["SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid"];
-    const 有 = 们.filter((c) => 要的.includes(c.name));
-    if (!有.length) return "";
-    return 有.map((c) => c.name + "=" + c.value).join("; ");
-  } catch (错) {
-    return "";
-  }
-}
+/* ===== 关于 Cookie，一个必须说清的事 =====
+ * 最开始我以为「读 cookie → 塞进请求头」就是全部，
+ * 实测发现**根本行不通**：`Cookie` 是 forbidden header，
+ * JS 和扩展都改不了它，写了会被浏览器静默丢掉。
+ * 证据是取回来的流地址里 `mid=0`（0 = 访客身份）。
+ *
+ * 正确做法是 `credentials: "include"` —— 让浏览器自己把
+ * 该域的 cookie 带上。这样：
+ *   · 我们从头到尾**不读、不存、不传** cookie
+ *   · cookie 只在浏览器内部流转，连扩展代码都没碰过它
+ *   · 站长服务器更是完全不知道有这回事
+ *
+ * 那 cookies 权限还要它干嘛？
+ *   纯粹是为了「让用户显式同意」这一步 —— 不给也能用，
+ *   给了表示你同意扩展拿你的 B 站身份去取 4K 地址。
+ *   这也是为什么它放在 optional_permissions 里。
+ */
 
+/* 问「这个浏览器登录 B 站了吗、是不是大会员」。
+ *
+ * 注意：这里**同样不能手动塞 Cookie 头**（forbidden header，会被丢掉）。
+ * 用 credentials:"include" 让浏览器自己带。
+ * 结果是：只要这个浏览器登录过 B 站，这里就能问出来 ——
+ * 甚至不需要 cookies 权限。cookies 权限只是让用户「显式同意」这一步。
+ */
 async function 查账号() {
-  const 饼 = await 拼饼干();
-  if (!饼) return { 登录: false };
   try {
     const 回 = await fetch("https://api.bilibili.com/x/web-interface/nav", {
-      headers: { Cookie: 饼, Referer: "https://www.bilibili.com/" },
-      credentials: "omit",
+      credentials: "include",
+      headers: { Referer: "https://www.bilibili.com/" },
     });
     const 据 = await 回.json();
     const 数 = 据.data || {};
@@ -73,13 +112,25 @@ async function 查账号() {
       大会员: 数.vipStatus === 1,
       // 大会员还分「年度大会员」之类，vipType 越大越高级
       会员级: 数.vipType || 0,
+      mid: 数.mid || 0,
     };
   } catch (错) {
     return { 登录: false, 错: String(错) };
   }
 }
 
-/* 带 cookie 问一次播放地址。返回画面/声音的直连 URL。 */
+/* 带 cookie 问一次播放地址。返回画面/声音的直连 URL。
+ *
+ * ===== 关键：cookie 不能手动塞，只能让浏览器自己带 =====
+ *   `Cookie` 是 **forbidden header**，JS 和扩展都设不了它 ——
+ *   写了也会被浏览器静默丢掉，请求照样是访客身份（返回地址里 mid=0）。
+ *   唯一可行的方式是 `credentials: "include"`：
+ *   让浏览器把该域的 cookie 自动带上。
+ *
+ *   所以这个函数**不读 cookie**，也不需要 cookies 权限就能拿到
+ *   「登录状态下」的地址 —— 前提是这个浏览器登录过 B 站。
+ *   cookies 权限只用来问「你登录了吗、是不是大会员」（见 查账号）。
+ */
 async function 要地址(bv, 想要高) {
   const 键 = bv + "|" + (想要高 || 0);
   const 旧 = 缓存.get(键);
@@ -88,14 +139,13 @@ async function 要地址(bv, 想要高) {
   // 先拿 cid
   const 看回 = await fetch(
     "https://api.bilibili.com/x/web-interface/view?bvid=" + encodeURIComponent(bv),
-    { headers: { Referer: "https://www.bilibili.com/" }, credentials: "omit" }
+    { headers: { Referer: "https://www.bilibili.com/" }, credentials: "include" }
   );
   const 看点 = await 看回.json();
   if (看点.code !== 0) throw new Error("拿不到视频信息：" + 看点.message);
   const 页 = (看点.data.pages || [])[0];
   if (!页) throw new Error("这个视频没有分P");
 
-  const 饼 = await 拼饼干();
   // fnval=4048 = DASH + HDR + 4K + 杜比 + 8K + AV1 全都要
   const 参 = new URLSearchParams({
     bvid: bv,
@@ -105,12 +155,14 @@ async function 要地址(bv, 想要高) {
     fourk: "1",
     try_look: "1",
   });
-  const 头 = { Referer: "https://www.bilibili.com/" };
-  if (饼) 头.Cookie = 饼;
 
   const 播回 = await fetch(
     "https://api.bilibili.com/x/player/playurl?" + 参.toString(),
-    { headers: 头, credentials: "omit" }
+    {
+      // credentials:"include" 才是带账号的正确姿势（见上面注释）
+      credentials: "include",
+      headers: { Referer: "https://www.bilibili.com/" },
+    }
   );
   const 播据 = await 播回.json();
   if (播据.code !== 0) throw new Error("取流被拒：" + 播据.message);
@@ -119,30 +171,63 @@ async function 要地址(bv, 想要高) {
   const 音们 = ((播据.data.dash || {}).audio) || [];
   if (!视们.length) throw new Error("没有画面轨");
 
-  // 只留 H.264：别的编码很多浏览器 MSE 解不了（站里记过这个坑）
-  let 可选 = 视们.filter((v) => v.codecid === 7);
-  if (!可选.length) 可选 = 视们;
+  /* ===== 挑编码：这里跟后端那条路不一样 =====
+   * 后端（文章/哔哩取流.py）只留 H.264，是因为它最高只到 1080P，
+   * 而 1080P 一定有 H.264 轨。
+   *
+   * 但 **4K 不一定有 H.264**：B 站 4K 常见的是 HEVC(H.265) 或 AV1。
+   * 如果这里还死守 codecid===7，结果就是「明明有 2160 的轨，
+   * 却被我们过滤掉了」—— 档位里永远看不到 4K。
+   *
+   * 所以这里换个策略：
+   *   1. 先按高度取最高（4K 优先）
+   *   2. 同一高度下，按「浏览器一定能解」的顺序挑编码：
+   *      H.264 > AV1 > H.265
+   *      （AV1 在新版 Chrome/Edge 里能解；H.265 很多机器不能）
+   *   3. 把这条轨的 codecid 原样告诉前端，前端据此写对 MSE 的 codec 串
+   *
+   * 如果挑了 H.265 而浏览器解不了，MSE 会报错，前端会退回
+   * 官方 iframe（不占本站带宽）。这是可接受的降级 —— 总比
+   * 「明明能看 4K 却永远只给 1080P」好。
+   */
+  const 编码优先 = { 7: 0, 13: 1, 12: 2 };   // 越小越优先
+
+  let 可选 = 视们.slice();
 
   let 视;
   if (想要高) {
     const 合 = 可选.filter((v) => (v.height || 0) <= 想要高);
-    视 = (合.length ? 合 : 可选).reduce((a, b) =>
-      (b.height || 0) > (a.height || 0) ||
-      ((b.height || 0) === (a.height || 0) && (b.bandwidth || 0) > (a.bandwidth || 0))
-        ? b : a);
+    视 = (合.length ? 合 : 可选).reduce((a, b) => {
+      const 高差 = (b.height || 0) - (a.height || 0);
+      if (高差) return 高差 > 0 ? b : a;
+      const 编差 = (编码优先[a.codecid] ?? 9) - (编码优先[b.codecid] ?? 9);
+      if (编差) return 编差 > 0 ? b : a;
+      return (b.bandwidth || 0) > (a.bandwidth || 0) ? b : a;
+    });
   } else {
-    视 = 可选.reduce((a, b) =>
-      (b.height || 0) > (a.height || 0) ||
-      ((b.height || 0) === (a.height || 0) && (b.bandwidth || 0) > (a.bandwidth || 0))
-        ? b : a);
+    视 = 可选.reduce((a, b) => {
+      const 高差 = (b.height || 0) - (a.height || 0);
+      if (高差) return 高差 > 0 ? b : a;
+      const 编差 = (编码优先[a.codecid] ?? 9) - (编码优先[b.codecid] ?? 9);
+      if (编差) return 编差 > 0 ? b : a;
+      return (b.bandwidth || 0) > (a.bandwidth || 0) ? b : a;
+    });
   }
 
   const 音 = 音们.length
     ? 音们.reduce((a, b) => ((b.bandwidth || 0) > (a.bandwidth || 0) ? b : a))
     : null;
 
+  const 画面址 = 视.baseUrl || 视.base_url || "";
+
+  /* 地址里带 mid=<用户ID>，0 就是访客身份。
+     这是判断「cookie 到底有没有被带上」最准的信号 ——
+     比问 nav 接口还准，因为它直接反映 this 次取流用的是谁的身份。 */
+  const mid匹配 = /[?&]mid=(\d+)/.exec(画面址);
+  const mid = mid匹配 ? parseInt(mid匹配[1], 10) : 0;
+
   const 值 = {
-    画面直连: 视.baseUrl || 视.base_url || "",
+    画面直连: 画面址,
     声音直连: 音 ? (音.baseUrl || 音.base_url || "") : "",
     宽: 视.width,
     高: 视.height,
@@ -151,7 +236,10 @@ async function 要地址(bv, 想要高) {
     档们: [...new Set(可选.map((v) => v.height).filter(Boolean))].sort((a, b) => b - a),
     // B 站明说这片支持哪些档（用来告诉用户「这片本来就没有 4K」）
     支持描述: 播据.data.accept_description || [],
-    带账号: !!饼,
+    // 带账号 = mid 不为 0，而不是「读到了 cookie」——
+    // 因为 cookie 是浏览器自己带的，我们根本不知道带没带，只能看结果。
+    带账号: mid > 0,
+    mid: mid,
   };
 
   // 分片表在浏览器里算，别让服务器为 4K 拉任何数据
@@ -243,9 +331,8 @@ async function 算分片(址) {
 /* ---------------- 和页面打交道 ---------------- */
 
 chrome.runtime.onMessage.addListener((消息, 发者, 回话) => {
-  // 只认本站页面发来的，别的网页一概不理
-  const 源 = 发者 && 发者.origin;
-  if (!是本站(源) && !(发者 && 发者.tab && 发者.tab.url && 是本站(发者.tab.url))) {
+  // 只认自己人（扩展页面 + 本站页面），别的网页一概不理
+  if (!能信(发者)) {
     回话({ 错: "不是本站" });
     return false;
   }
@@ -258,23 +345,23 @@ chrome.runtime.onMessage.addListener((消息, 发者, 回话) => {
         return { 有权限: true, ...(await 查账号()) };
       }
 
-      if (消息.要 === "要权限") {
-        // 必须在用户点击的调用栈里，所以这里由页面点击 → postMessage → 这里
-        const 给 = await chrome.permissions.request({ permissions: ["cookies"] });
-        if (!给) return { 有权限: false };
-        return { 有权限: true, ...(await 查账号()) };
-      }
-
-      if (消息.要 === "取消权限") {
-        await chrome.permissions.remove({ permissions: ["cookies"] });
-        缓存.clear();
-        return { 有权限: false };
-      }
+      /* 注意：「要权限」「取消权限」这两个**不在这里做**。
+         chrome.permissions.request 必须在有用户手势的**页面**里调，
+         在 service worker 里调会直接失败（service worker 没有用户手势）。
+         所以申请动作放在 设置.js 里，那边是真实的按钮点击。
+         这里只负责「查状态」和「取地址」。 */
 
       if (消息.要 === "取地址") {
         const 有权限 = await chrome.permissions.contains({ permissions: ["cookies"] });
         // 没权限也能取，只是拿不到 4K（等于访客）
         return { 好: true, ...(await 要地址(消息.bv, 消息.高)), 有权限 };
+      }
+
+      if (消息.要 === "清缓存") {
+        // 刚给完权限或刚撤销时用：不清的话会拿到上次（访客身份）的旧地址，
+        // 表现就是「明明授权了还是没有 4K」。
+        缓存.clear();
+        return { 好: true };
       }
     } catch (错) {
       return { 错: String((错 && 错.message) || 错) };

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "梦夏手账",
-  "version": "1.2",
+  "version": "1.3",
   "description": "让这个站的放映室直连 B 站视频流；可选接入你自己的 B 站账号，用来出 4K。",
   "icons": {
     "16": "图标/16.png",
