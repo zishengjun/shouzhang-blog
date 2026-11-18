@@ -1427,5 +1427,35 @@ body.写作全屏 .区块 {
 
 @media (max-width: 860px) {
   .写布局.有预览 { grid-template-columns: minmax(0, 1fr); }
-  .写布局.有预览 .预览区 { grid-column: auto; }
+
+  /* ---------------------------------------------------------- 预览区
+     用户报的现象：手机上滑到预览区就上不去了，下面的分类、封面、摘要、
+     别名全被挡住，「右边对照看效果」也看不到。
+
+     真因是两件事叠在一起：
+       ① .预览区 是 position:sticky，吸在屏幕上不跟着滚
+       ② .预览纸 自己 overflow:auto 且高 640px —— 手指落在它上面时，
+          滑的是预览纸**内部**，整页不动
+
+     手机上根本不需要「预览纸自己滚」：屏幕就那么高，让预览跟着页面
+     一起滚才是对的。所以这一版：
+       · 预览区取消 sticky，回到文档流
+       · 预览纸去掉内部滚动和固定高度，内容多高就多高
+       · 卡片之间留点间距，滚动时不会顶到顶栏底下 */
+  .写布局.有预览 .预览区 {
+    grid-column: auto;
+    position: static;
+    top: auto;
+    margin-bottom: 4px;
+  }
+
+  .写布局.有预览 .预览区 > .预览纸 {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  /* 预览头（「实时预览」那几个字）在手机上跟着滚，不用吸 */
+  .写布局.有预览 .预览头 { position: static; }
 }
