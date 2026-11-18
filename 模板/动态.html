@@ -1,11 +1,12 @@
 {% extends "基页.html" %}
+{% load 版本 %}
 {% load static %}{% load 封面 %}
 
 {% block 标题 %}我的动态 · {{ 站点名 }}{% endblock %}
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
 {% endblock %}
 
 {% block 主区 %}

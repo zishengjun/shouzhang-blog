@@ -1,17 +1,18 @@
 {% extends "基页.html" %}
+{% load 版本 %}
 {% load static %}
 
 {% block 标题 %}视频推荐 · {{ 站点名 }}{% endblock %}
 {% block 页面类型 %}手帐页 夜空侧栏 放映室页{% endblock %}
 
 {% block 头部 %}
-<link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=10">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/媒体室.css' %}">
 {% comment %}
 排片表：把下面那面「拍立得墙」换成排片表 + 一叠票根。
 单独一份样式，不改进 手帐.css —— 主页和动态页也在用那一份，一点都不能漏过去。
 {% endcomment %}
-<link data-页面样式 rel="stylesheet" href="{% static '样式/排片表.css' %}?v=4">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/排片表.css' %}">
 {% endblock %}
 
 {% block 主区 %}

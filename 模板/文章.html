@@ -1,4 +1,5 @@
 {% extends "基页.html" %}
+{% load 版本 %}
 {% load static %}
 
 {% block 标题 %}{{ 文章.标题 }} · {{ 站点名 }}{% endblock %}
@@ -6,15 +7,15 @@
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/账号.css' %}?v=1">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/账号.css' %}">
 {% comment %}
 文章里要能放 B 站视频（装了「梦夏手账」扩展时换成自播器），
 那条控制条**直接用放映室那一套 .院控**，所以得把 媒体室.css 也引进来。
 用户要求「跟视频推荐的一模一样，这样就没有适配问题」——
 共用一份样式就彻底没有适配问题了。
 {% endcomment %}
-<link data-页面样式 rel="stylesheet" href="{% static '样式/媒体室.css' %}?v=11">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/媒体室.css' %}">
 {% endblock %}
 
 {% block 主区 %}

@@ -1,4 +1,5 @@
 {% extends "基页.html" %}
+{% load 版本 %}
 {% load static %}
 
 {% block 标题 %}{{ 标题 }} · {{ 站点名 }}{% endblock %}
@@ -6,8 +7,8 @@
 
 {% block 头部 %}
 {% comment %}账号.css 用了手帐.css 里的变量（--帐红 等），必须先加载手帐.css{% endcomment %}
-<link data-页面样式 rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
-<link data-页面样式 rel="stylesheet" href="{% static '样式/账号.css' %}?v=1">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/账号.css' %}">
 {% endblock %}
 
 {% block 主区 %}

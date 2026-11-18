@@ -1,4 +1,4 @@
-{% load static %}{% load 鼠标 %}{% load 头像 %}<!doctype html>
+{% load static %}{% load 鼠标 %}{% load 头像 %}{% load 版本 %}<!doctype html>
 <html lang="zh-CN">
 <head>
 {% 鼠标样式 %}
@@ -18,16 +18,21 @@
   它只有首页那个 .首屏图 用得上。挂在基页等于让每个页面都下一张根本用不到的 819 KB ——
   实测打开 /文章/ 光这一张就占了全部 1313 KB 的六成。现在挪到 首页.html 的 头部 块里。
 {% endcomment %}
-<link rel="stylesheet" href="{% static '样式/基础.css' %}">
-<link rel="stylesheet" href="{% static '样式/布局.css' %}?v=4">
-<link rel="stylesheet" href="{% static '样式/首屏.css' %}?v=4">
-<link rel="stylesheet" href="{% static '样式/文章.css' %}">
-<link rel="stylesheet" href="{% static '样式/组件.css' %}">
-<link rel="stylesheet" href="{% static '样式/转屏.css' %}">
-<link rel="stylesheet" href="{% static '样式/书.css' %}?v=4">
-<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
+{% comment %}
+样式表版本号用 {% 版本 %} 按**文件修改时间**自动算。
+以前是手写 ?v=4 人工往上加，忘一次就会出现「改了 CSS、浏览器还是老样子」——
+手机端改版那一轮就是这么白改的（后台.css 改了四版，模板里还写着老版本号）。
+{% endcomment %}
+<link rel="stylesheet" href="{% 版本 '样式/基础.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/布局.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/首屏.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/文章.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/组件.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/转屏.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/书.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/鼠标.css' %}">
 {% comment %}全站播放条：样式小、每页都用得上，直接挂在基页。脚本在 body 末尾只加载一次。{% endcomment %}
-<link rel="stylesheet" href="{% static '样式/播放条.css' %}?v=6">
+<link rel="stylesheet" href="{% 版本 '样式/播放条.css' %}">
 {% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
 <script src="{% static '脚本/书.js' %}?v=3"></script>
 {% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}

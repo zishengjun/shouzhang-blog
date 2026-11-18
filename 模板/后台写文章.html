@@ -1,15 +1,16 @@
 {% extends "后台基页.html" %}
+{% load 版本 %}
 {% block 标题 %}撰写文章{% endblock %}
 {% load static %}
 
 {% block 头部 %}
 <link rel="stylesheet" href="{% static '编辑器/lib/codemirror.css' %}">
-<link rel="stylesheet" href="{% static '样式/编辑器主题.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/编辑器主题.css' %}">
 {% comment %}
 预览区要和前台文章页长得一样，所以把前台那两套样式也引进来，
 但用 .预览纸 限定作用域（见 后台.css 里的说明），不影响后台自己的排版。
 {% endcomment %}
-<link rel="stylesheet" href="{% static '样式/手帐.css' %}?v=34">
+<link rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
 {% endblock %}
 
 {% block 主区 %}

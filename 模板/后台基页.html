@@ -1,4 +1,4 @@
-{% load static %}{% load 鼠标 %}{% load 头像 %}<!doctype html>
+{% load static %}{% load 鼠标 %}{% load 头像 %}{% load 版本 %}<!doctype html>
 <html lang="zh-CN">
 <head>
 {% 鼠标样式 %}
@@ -9,9 +9,14 @@
 <link rel="preload" as="image" href="{% static '鼠标/箭头.cur' %}">
 <link rel="preload" as="image" href="{% static '鼠标/钢笔.cur' %}">
 <link rel="preload" as="image" href="{% static '鼠标/墨水.cur' %}">
-<link rel="stylesheet" href="{% static '样式/后台.css' %}?v=7">
-<link rel="stylesheet" href="{% static '样式/后台汽水.css' %}?v=12">
-<link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
+{% comment %}
+样式表的版本号用 {% 版本 %} 按文件修改时间自动算。
+以前是手写 ?v=7 这样人工往上加，忘一次就会出现
+「代码改了、手机上还是老样子」（2026-11 手机端改版就栽在这）。
+{% endcomment %}
+<link rel="stylesheet" href="{% 版本 '样式/后台.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/后台汽水.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/鼠标.css' %}">
 {% block 头部 %}{% endblock %}
 </head>
 <body class="后台">
