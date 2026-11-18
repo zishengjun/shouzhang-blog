@@ -748,3 +748,175 @@
 }
 
 
+
+/* ============================================================
+   文章里的 B 站视频（装了「梦夏手账」扩展时换成的自播器）
+   
+   为什么要有这一段：
+     文章正文的 @[bilibili](BVxxx) 默认渲染成 B 站官方 iframe，
+     那个我们控制不了、只有 480P。装了扩展以后由 脚本/文章视频.js
+     把它换成自己的 <video> + 控制条，走直连、能到 4K。
+   
+   为什么不用 媒体室.css 里那套 .院控：
+     那是放映室的「放映机操作条」，有上一场/下一场、邮路、纸飞机，
+     粘在一篇文章中间会很怪。这里只要最朴素的几个按钮。
+   ============================================================ */
+
+.媒体框.视频框.自播 {
+  background: #16120e;
+}
+
+/* 控制条压在画面底边，跟放映室一个味道但更轻 */
+.自播控 {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255, 253, 245, .95), rgba(243, 235, 219, .97));
+  border: 1px solid rgba(110, 85, 55, .3);
+  box-shadow: 0 2px 4px rgba(70, 50, 20, .13), 0 12px 22px -12px rgba(70, 50, 20, .55);
+  font-family: var(--帐楷, "KaiTi", serif);
+  transition: opacity .3s, transform .3s;
+}
+
+/* 鼠标不动就淡下去，别一直压着画面 */
+.媒体框.视频框.自播:not(:hover) .自播控 {
+  opacity: .12;
+}
+
+.自播钮 {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(110, 85, 55, .34);
+  border-radius: 50%;
+  background: #fffdf7;
+  color: var(--帐墨, #2f2a25);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+
+.自播钮:hover {
+  background: rgba(207, 79, 57, .1);
+  border-color: rgba(207, 79, 57, .5);
+  color: var(--帐红, #cf4f39);
+}
+
+/* 主播放钮大一圈、红底 */
+.自播钮.放 {
+  width: 30px;
+  height: 30px;
+  background: var(--帐红, #cf4f39);
+  border-color: var(--帐红, #cf4f39);
+  color: #fffdf7;
+  font-size: 12px;
+}
+
+.自播钮.放:hover {
+  background: #e07a63;
+  border-color: #e07a63;
+  color: #fffdf7;
+}
+
+/* 进度：一条虚线，走过的地方变实 */
+.自播路 {
+  flex: 1;
+  min-width: 40px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.自播轨 {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(110, 90, 60, .22);
+}
+
+.自播轨 i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 2px;
+  background: var(--帐红, #cf4f39);
+  transition: width .12s linear;
+}
+
+.自播时 {
+  flex: none;
+  font-size: 11px;
+  color: var(--帐墨浅, #6c6257);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+
+.自播时 b { font-weight: 400; color: var(--帐墨, #2f2a25); }
+.自播时 i { font-style: normal; opacity: .45; margin: 0 2px; }
+
+/* 画质标：就在控制条里，跟放映室一致 */
+.自播质 {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  color: #2f6b4f;
+  background: rgba(90, 168, 127, .16);
+  border: 1px solid rgba(45, 110, 75, .3);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .自播控 { gap: 6px; padding: 5px 7px; left: 5px; right: 5px; bottom: 5px; }
+  .自播钮 { width: 22px; height: 22px; }
+  .自播钮.放 { width: 26px; height: 26px; }
+  .自播时 { font-size: 10px; }
+  .自播质 { padding: 1px 5px; font-size: 10px; }
+  /* 窄屏把音量藏了，手机本来就用系统音量 */
+  .自播钮.音 { display: none; }
+}
+
+/* SVG 图标：宽高交给按钮控制，fill 跟着按钮颜色走 */
+.自播钮 svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  fill: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 播放钮的三角稍微大一点，视觉上才压得住圆底 */
+.自播钮.放 svg {
+  width: 15px;
+  height: 15px;
+  margin-left: 1px;   /* 三角形的视觉重心偏左，挪一下才居中 */
+}
+
+/* 音量的两道波：细一点，别糊成一团 */
+.自播钮.音 svg .音波 {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.自播钮.音 svg .音叉 {
+  stroke: currentColor;
+  stroke-width: 1.8;
+}

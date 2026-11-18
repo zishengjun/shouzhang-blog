@@ -375,7 +375,7 @@
     <img class="票图" src="梦夏手账扩展/图标/128.png" alt="梦夏手账的图标：米色纸上一枚红印章">
     <div class="票文">
       <p class="票名">梦夏手账</p>
-      <p class="票说">压缩包 · 约 20 KB · 解压即用</p>
+      <p class="票说">压缩包 · <span id="包大小">解压即用</span> · 点一下下载</p>
     </div>
     <span class="票钮" id="票钮">撕下来</span>
   </a>
@@ -596,6 +596,27 @@
   });
 
   画();
+
+  /* 包多大？别再写死「约 20 KB」了 —— 扩展一加功能就过时，
+     用户已经踩到过一次（写着 20 KB，实际 40 KB）。
+     改成发个 HEAD 问一下真实大小，拿不到就不显示数字。 */
+  (function 量包大小() {
+    var 位 = document.getElementById("包大小");
+    if (!位 || !window.fetch) return;
+    fetch("梦夏手账.zip", { method: "HEAD" })
+      .then(function (回) {
+        if (!回.ok) throw new Error("拿不到");
+        var 长 = parseInt(回.headers.get("Content-Length") || "0", 10);
+        if (!长) throw new Error("没有长度");
+        var 字 = 长 >= 1024 * 1024
+          ? (长 / 1024 / 1024).toFixed(1) + " MB"
+          : Math.round(长 / 1024) + " KB";
+        位.textContent = "约 " + 字;
+      })
+      .catch(function () {
+        // 量不到就保持「解压即用」，不显示错误的数字
+      });
+  })();
 
   // 用户切到扩展页装完再切回来时，这里能自己发现（visibilitychange 比轮询省电）
   document.addEventListener("visibilitychange", function () {
