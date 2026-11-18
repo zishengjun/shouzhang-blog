@@ -116,44 +116,83 @@
 
   /* ---------------- 主流程 ---------------- */
   function 起播(bv, 位) {
-    var 视频 = document.createElement("video");
+    /* ===== 换画质的回调要能被反复用，所以提成一个具名函数 =====
+       之前这里写的是 arguments.callee —— 在 "use strict" 下会直接抛
+       TypeError（严格模式禁用它）。结果就是：点画质 → 换挡回调炸 →
+       一路冒到最外层的 catch → 判定失败 → 退回 B 站官方 iframe。
+       用户看到的就是「切换画质立刻掉回 b 站那里」。
+       现在改成具名函数，递归调用也用名字，不再碰 arguments.callee。 */
+    var 视频 = null;
+    var 控 = null;
+
+    function 换到(新高) {
+      var 进度 = 视频.currentTime || 0;
+      var 在放 = !视频.paused;
+
+      问扩展("取地址", { bv: bv, 高: 新高 })
+        .then(function (新外) {
+          if (!新外 || !新外.画面直连) throw new Error("扩展没给新地址");
+
+          /* 换掉 <video>：MSE 的 SourceBuffer 绑死了一条轨，
+             换轨只能换整个元素，这是 MSE 的规矩。
+             新的插在旧的前面，播起来以后再删旧的，避免闪一下黑屏。 */
+          var 新片 = document.createElement("video");
+          新片.className = "自播片";
+          新片.controls = false;
+          新片.setAttribute("playsinline", "");
+          新片.preload = "auto";
+          位.insertBefore(新片, 视频);
+
+          var 旧片 = 视频;
+          视频 = 新片;
+          控.换片(视频);
+
+          return 拼MSE(视频, 新外).then(function () {
+            控.设画质(新外.清晰, 新外.档们, 新外.高, 换到);
+            // 接上原来的进度，别让人从头看
+            if (进度 > 0) {
+              var 接 = function () {
+                try { 视频.currentTime = 进度; } catch (错) {}
+                if (在放) { var p = 视频.play(); if (p && p.catch) p.catch(function () {}); }
+              };
+              if (视频.readyState >= 1) 接();
+              else 视频.addEventListener("loadedmetadata", 接, { once: true });
+            } else if (在放) {
+              var p2 = 视频.play(); if (p2 && p2.catch) p2.catch(function () {});
+            }
+            // 新片接上了，再把旧的收掉（放后面删，先让画面出来）
+            try { 旧片.pause(); 旧片.removeAttribute("src"); 旧片.load(); } catch (错) {}
+            if (旧片.parentNode) 旧片.parentNode.removeChild(旧片);
+          });
+        })
+        .catch(function (错) {
+          /* 换挡失败**不要**退回官方 iframe —— 原来那一版就是在这里
+             直接跳回 B 站的。换个画质没成功，把原来那个接着放就行了，
+             比整块换成 iframe 好得多。 */
+          if (window.console) console.warn("换画质失败，保持原样：", 错 && 错.message);
+          var 提示 = 位.querySelector(".院控时");
+          if (提示) {
+            var 原 = 提示.getAttribute("data-原") || 提示.textContent;
+            提示.setAttribute("data-原", 原);
+          }
+          // 把画质钮恢复成换之前的档位，别显示一个其实没生效的数字
+          控.设画质(控.现在清晰, 控.可选档, 控.现在高, 换到);
+        });
+    }
+
+    视频 = document.createElement("video");
     视频.className = "自播片";
     视频.controls = false;
     视频.setAttribute("playsinline", "");
     视频.preload = "auto";
     位.appendChild(视频);
 
-    var 控 = 装条(视频, 位);
+    控 = 装条(视频, 位);
 
     问扩展("取地址", { bv: bv, 高: 0 })
       .then(function (外) {
         if (!外 || !外.画面直连) throw new Error("扩展没给地址");
-        控.设画质(外.清晰, 外.档们, 外.高, function (新高) {
-          // 换画质：重新取一次流再播（MSE 换轨只能换整个 video）
-          var 进度 = 视频.currentTime || 0;
-          var 在放 = !视频.paused;
-          问扩展("取地址", { bv: bv, 高: 新高 })
-            .then(function (新外) {
-              if (!新外 || !新外.画面直连) return;
-              // 换掉视频元素，位置不变
-              var 新片 = document.createElement("video");
-              新片.className = "自播片";
-              新片.controls = false;
-              新片.setAttribute("playsinline", "");
-              位.insertBefore(新片, 视频);
-              视频.remove();
-              视频 = 新片;
-              控.换片(视频);
-              拼MSE(视频, 新外)
-                .then(function () {
-                  控.设画质(新外.清晰, 新外.档们, 新外.高, arguments.callee);
-                  try { 视频.currentTime = 进度; } catch (错) {}
-                  if (在放) { var p = 视频.play(); if (p && p.catch) p.catch(function () {}); }
-                })
-                .catch(function () { 退回官方(bv, 位); });
-            })
-            .catch(function () {});
-        });
+        控.设画质(外.清晰, 外.档们, 外.高, 换到);
         return 拼MSE(视频, 外);
       })
       .catch(function (错) {
@@ -217,6 +256,13 @@
     var 档们 = 条.querySelector(".院质们");
     var 全钮 = 条.querySelector(".全屏");
     var 换挡回调 = null;
+    /* 记住当前档位。为什么不用 控.现在清晰 那种写法：
+       控 是下面 return 出去的对象，函数体里引用它还拿不到它
+       （装条 执行到这句时 return 还没发生），会直接 ReferenceError。
+       用闭包变量最稳，外面通过 return 出去的 getter 读。 */
+    var 记住清晰 = "";
+    var 记住档们 = [];
+    var 记住高 = 0;
 
     function 秒字(s) {
       if (!isFinite(s) || s < 0) s = 0;
@@ -295,6 +341,55 @@
 
     全钮.addEventListener("click", 双击全屏);
 
+    /* ===== 鼠标不动就淡出，动一下回来 =====
+       用户反馈「挡住画面了这个不会消失一直都在」。
+       放映室那边早就有这个行为（见 放映室.js 的 露出来），
+       我照抄控制条的时候漏了这一段 —— 所以条一直压在画面底边。
+
+       规则跟放映室一样：
+         · 鼠标在容器里动 → 露出来，并重新开始计时
+         · 停 2.5 秒且正在播 → 淡出（.隐 那一类就是放映室定义的）
+         · 暂停着 → 不淡出（暂停时用户多半要看控制条）
+         · 画质卡开着 / 正在拖 → 不淡出
+       容器是 .院画面，.控隐 是放映室给「连带隐藏鼠标指针」用的，一起加。 */
+    var 隐计时 = null;
+    var 画质卡开着 = function () { return !质卡.hidden; };
+
+    /* 停多久淡出。放映室那边是 2.5 秒，文章里画面更小、
+       控制条占的比例更大，用户要求快一点 —— 用 1.5 秒。 */
+    var 淡出毫秒 = 1500;
+
+    function 露出来() {
+      条.classList.remove("隐");
+      位.classList.remove("控隐");
+      clearTimeout(隐计时);
+      隐计时 = setTimeout(function () {
+        if (!视频.paused && !画质卡开着()) {
+          条.classList.add("隐");
+          位.classList.add("控隐");
+        }
+      }, 淡出毫秒);
+    }
+
+    位.addEventListener("mousemove", 露出来);
+    位.addEventListener("touchstart", 露出来, { passive: true });
+    位.addEventListener("mouseleave", function () {
+      if (!视频.paused && !画质卡开着()) {
+        条.classList.add("隐");
+        位.classList.add("控隐");
+      }
+    });
+
+    /* 播放/暂停时重算一次：暂停要露出、开播要重新开始计时 */
+    视频.addEventListener("play", 露出来);
+    视频.addEventListener("pause", function () {
+      条.classList.remove("隐");
+      位.classList.remove("控隐");
+      clearTimeout(隐计时);
+    });
+
+    露出来();
+
     /* 画质卡：点开选档 */
     质钮.addEventListener("click", function (事) {
       事.stopPropagation();
@@ -336,11 +431,19 @@
         质钮.当前 = 当前 || 0;
         质盒.hidden = !(可档们 && 可档们.length);
         换挡回调 = 回调 || null;
+        // 记住这次的档位，换挡失败时要能恢复
+        记住清晰 = 清晰 || "";
+        记住档们 = 可档们 || [];
+        记住高 = 当前 || 0;
       },
       换片: function (新视频) {
         视频 = 新视频;
         挂视频();
       },
+      // 给「换挡失败要恢复」用（getter，拿到的是最新值）
+      get 现在清晰() { return 记住清晰; },
+      get 可选档() { return 记住档们; },
+      get 现在高() { return 记住高; },
     };
   }
 

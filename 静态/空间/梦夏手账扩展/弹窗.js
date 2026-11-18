@@ -18,6 +18,7 @@
   var 给权限 = document.getElementById("给权限");
   var 撤权限 = document.getElementById("撤权限");
   var 测4k = document.getElementById("测4k");
+  var 硬刷新 = document.getElementById("硬刷新");
   var 测框 = document.getElementById("测框");
   var 打开设置 = document.getElementById("打开设置");
 
@@ -177,6 +178,73 @@
   });
 
   测4k.addEventListener("click", 测能不能4K);
+
+  /* ============================================================
+     「清缓存并硬刷新」
+
+     为什么要这个：
+       改完站里的 JS/CSS，浏览器常常还用缓存里那份旧的，
+       用户看到「明明改了却没变」。手动按 Ctrl+F5 能解决，
+       但一是要记得按，二是手机上根本没有这个组合键。
+       所以做成一个按钮，让人不用记。
+
+     怎么做到「真的清掉」：
+       · chrome.browsingData.remove 清这个站（不是整个浏览器）的
+         cache / cacheStorage，粒度到 origin，别的地方不受影响
+       · 再把这个 tab 重新 load。重新加载时它会去服务器拿新文件，
+         因为缓存刚刚清掉了
+
+     为什么需要 browsingData 权限：
+       这是唯一能主动清 HTTP 缓存的扩展接口。清单里放在
+       optional_permissions 之外 —— 它不涉及隐私数据（只是清缓存，
+       读不到任何浏览记录），所以安装时就带上，不用再让用户多走一步。
+     ============================================================ */
+  硬刷新.addEventListener("click", async function () {
+    var 原字 = 硬刷新.textContent;
+    硬刷新.disabled = true;
+    硬刷新.textContent = "清着……";
+    try {
+      // 先问当前是哪个标签页 —— 只清这个站的缓存，不碰别人的
+      var 页们 = await chrome.tabs.query({ active: true, currentWindow: true });
+      var 页 = 页们 && 页们[0];
+
+      if (页 && 页.url && /^https?:/i.test(页.url)) {
+        var 源 = new URL(页.url).origin;
+
+        // 清这个站的 HTTP 缓存 + CacheStorage（Service Worker 缓存也在这）
+        await chrome.browsingData.remove(
+          { origins: [源] },
+          { cache: true, cacheStorage: true }
+        );
+
+        // 清完再刷新。reload(true) 的『硬』是靠上面的清缓存实现的 ——
+        // 扩展没有直接对应 Ctrl+F5 的接口，先清再load 效果一样。
+        await chrome.tabs.reload(页.id, { bypassCache: true });
+      } else {
+        // 当前页不是网站（比如扩展页、设置页），就给所有本站标签刷新
+        var 都们 = await chrome.tabs.query({});
+        for (var i = 0; i < 都们.length; i++) {
+          var t = 都们[i];
+          if (!t.url) continue;
+          if (/^https?:\/\/(127\.0\.0\.1|localhost|zishumengxia\.xyz)/.test(t.url)) {
+            await chrome.tabs.reload(t.id, { bypassCache: true });
+          }
+        }
+      }
+
+      硬刷新.textContent = "好了";
+      setTimeout(function () {
+        硬刷新.textContent = 原字;
+        硬刷新.disabled = false;
+      }, 1200);
+    } catch (错) {
+      硬刷新.textContent = "没刷成";
+      硬刷新.disabled = false;
+      测框.hidden = false;
+      测框.innerHTML = "<b>清缓存失败</b><br>" + String(错 && 错.message || 错) +
+        "<br>手动按 <b>Ctrl + F5</b> 也行。";
+    }
+  });
 
   打开设置.addEventListener("click", function (事) {
     事.preventDefault();
