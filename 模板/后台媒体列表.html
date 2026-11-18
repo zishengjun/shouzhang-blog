@@ -207,10 +207,14 @@
               {% endif %}
             </td>
             <td class="窄藏">
-              {% if 种 == '歌' %}{% if 条.心情 %}<span class="药丸 粉">{{ 条.心情 }}</span>{% else %}—{% endif %}
-              {% elif 种 == '安' %}{% if 条.分组 %}<span class="药丸 绿">{{ 条.分组 }}</span>{% else %}—{% endif %}
-              {% else %}{% if 条.片单 %}<span class="药丸 绿">{{ 条.片单 }}</span>{% else %}—{% endif %}{% endif %}
-            </td>
+              {% comment %}
+            空值不输出格子：桌面上那一格显示「—」占位没问题，
+            但手机卡片里空格子会留下一个孤零零的横杠飘在右边。
+            所以没内容就整格不出，桌面上少一个「—」也没损失。
+            {% endcomment %}
+            {% if 种 == '歌' %}{% if 条.心情 %}<td class="窄藏"><span class="药丸 粉">{{ 条.心情 }}</span></td>{% endif %}
+            {% elif 种 == '安' %}{% if 条.分组 %}<td class="窄藏"><span class="药丸 绿">{{ 条.分组 }}</span></td>{% endif %}
+            {% else %}{% if 条.片单 %}<td class="窄藏"><span class="药丸 绿">{{ 条.片单 }}</span></td>{% endif %}{% endif %}
             {% if 种 == '片' %}<td class="窄藏"><span class="星串">{{ 条.get_推荐指数_display }}</span></td>{% endif %}
             {% if 种 == '安' %}<td class="窄藏 安利语">{{ 条.描述|default:"—"|truncatechars:36 }}</td>
             {% else %}<td class="窄藏"><span class="药丸{% if 条.来源 == '本地' %} 黄{% endif %}">{{ 条.来源 }}</span></td>{% endif %}
@@ -219,20 +223,20 @@
               {% for 单 in 条.歌单们.all %}<span class="药丸">{{ 单.名字 }}</span>{% empty %}<span class="淡字">没归单</span>{% endfor %}
             </td>
             {% endif %}
-            <td>
+            <td class="行操作">
               <button class="上架钮{% if 条.已上架 %} 是{% endif %}" type="submit"
                       name="动作" value="切换上架" data-编号="{{ 条.pk }}"
                       title="点一下切换"
                       onclick="本行提交(this)">{% if 条.已上架 %}● 上架中{% else %}○ 已下架{% endif %}</button>
             </td>
-            <td class="窄藏">
+            <td class="行排序">
               <span class="行表单 排序框">
                 <input type="number" name="排序值" value="{{ 条.排序 }}" aria-label="排序">
                 <button type="submit" name="动作" value="排序" data-编号="{{ 条.pk }}"
                         onclick="本行提交(this)">改</button>
               </span>
             </td>
-            <td>
+            <td class="行尾">
               <span class="行钮们">
                 <a class="行钮" href="{% url 说明书.编辑路由 条.pk %}">编辑</a>
                 <button class="行钮 险" type="submit" name="动作" value="删除" data-编号="{{ 条.pk }}"

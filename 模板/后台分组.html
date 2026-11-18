@@ -25,7 +25,7 @@
 
 <p class="说明" style="margin:-6px 0 14px">{{ 说明书.说明 }}</p>
 
-<div class="双栏" style="grid-template-columns:340px minmax(0,1fr);align-items:start">
+<div class="双栏 分组双栏">
 
   <div class="白卡">
     <h3 class="白卡题">新建{{ 说明书.叫法 }}</h3>
@@ -123,6 +123,16 @@
 </div>
 
 <style>
+/* 两栏（左建 / 右列表）。
+   为什么写在样式表里而不是 <div style="...">：
+   内联 style 的优先级高于媒体查询，窄屏那条「收成一栏」会被它压掉，
+   手机上右栏就被挤出屏幕（实测整页宽 980px）。 */
+.分组双栏 { grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
+
+@media (max-width: 1180px) {
+  .分组双栏 { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* 改名那一格：名字短、说明长，两个输入框并排会太挤，改成上下两行 */
 .歌单改名 { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
 .歌单改名 .输入:first-of-type { grid-column: 1; }

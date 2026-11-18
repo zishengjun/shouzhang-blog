@@ -873,10 +873,314 @@ body.后台 {
 }
 
 @media (max-width: 860px) {
-  .后侧栏 { margin: 0; border-radius: 0; top: 0; max-height: none; background: #fff; }
-  .后导航项 small { display: none; }
+  .后侧栏 { margin: 0; border-radius: 0 20px 20px 0; top: 0; max-height: none; background: #fff; }
+  .后导航项 small { display: inline; }
   .表单格 { grid-template-columns: 1fr; }
-  .媒体表 .窄藏 { display: none; }
+
+  /* ---------------------------------------------------------- 表格改卡片
+     手机上最糟的就是宽表：十几个列塞进 390px，每列只剩一条缝，
+     文字全被截断（实测整页被撑到 500+ px，横向乱晃）。
+     这里把 <tr> 变成一张卡片：勾选在左上、封面和名字一行、
+     中间信息（心情/来源/歌单）横排自动折行、按钮在最后一行。
+
+     为什么用 flex + 换行，而不是 grid：
+       一开始用 grid 给每格指定列号，结果每格都是一块独立内容，
+       永远各占一行 —— 一张卡片被拉成七八层，比原来还乱。
+       flex 让每格「内容多宽就多宽」，宽了自动折行，不用给每格算行号。
+     ========================================================== */
+  .媒体表 { display: block; border-spacing: 0; }
+  .媒体表 thead { display: none; }
+  .媒体表 tbody { display: block; }
+
+  .媒体表 tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-bottom: 10px;
+    padding: 12px;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: var(--阴影);
+  }
+
+  /* 每一格脱掉「表格列」的身份，变成卡片里的一块 */
+  .媒体表 td {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    width: auto;
+    max-width: 100%;
+    background: transparent;
+    border-radius: 0 !important;
+    text-align: left;
+    white-space: normal;
+  }
+
+  /* 勾选框：独占第一行 */
+  .媒体表 td.勾列 {
+    flex: 0 0 100%;
+    margin-bottom: 0;
+  }
+  .媒体表 td.勾列 input { width: 18px; height: 18px; }
+
+  /* 封面 + 名字：两张卡并排占满一整行，名字吃掉剩下的宽。
+     名字那格给 60% 的基准宽（不是 0）：
+       写 flex: 1 1 0 时它会被后面的小签挤到 0 宽，结果一个字一行（踩过）；
+       给 60% 基准，名字有地方排，后面的小签自然折到下一行。 */
+  .媒体表 tbody td:nth-child(2) { flex: 0 0 auto; }
+  .媒体表 tbody td.媒体名 {
+    flex: 1 1 60%;
+    min-width: 0;
+    display: block;
+    padding-top: 2px;
+  }
+
+  .媒体表 .媒体缩略 { width: 44px; height: 44px; border-radius: 12px; font-size: 18px; }
+  .媒体表.片 .媒体缩略 { width: 44px; height: 44px; }
+
+  .媒体名 b { font-size: 15px; line-height: 1.4; }
+  /* 长标题折行；不要 ellipsis（手机上截断更难受） */
+  .媒体名 b a { display: block; word-break: break-word; }
+  .媒体名 span { font-size: 12px; }
+
+  /* 心情 / 来源 / 歌单 / 推荐指数：手机上不藏了，卡片放得下 */
+  .媒体表 .窄藏 { display: flex; }
+
+  /* 没内容的那一格（是个「—」）不占位，否则卡片右边会孤零零挂一个横杠 */
+  .媒体表 td.窄藏:empty { display: none; }
+
+  /* 只有「—」一格里没有药丸/淡字的时候也收掉 —— 用 :not(:has(...)) 不保险，
+     改由模板只在该有内容时输出这一格（见模板里的 if 判断） */
+
+/* ---------------------------------------------------------- 卡片底部按钮
+     上架钮 / 排序框 / 编辑删 要独占一行、放在卡片底部。
+
+     两个试错记录（别再踩）：
+       · 只写 order 不行：order 只管同一行里的先后，管不了「落在第几行」，
+         排序框会插到心情、来源那些小签中间。
+       · 用 ::before { flex-basis:100% } 强制换行也不行：那个 100% 是按
+         卡片宽算的，它自己又撑满，整个 tr 被顶到 405px（比视口宽），
+         右边的「上架中」被切掉。
+     正解：按钮那几格自己就是 flex 项，给它们明确的 order + 正确的
+     外边距；靠「窄藏」那几格用 order:5 排在前面，按钮用 10~12 排在后面，
+     它们自然落在同一行的末尾。宽度不够就整组折到下一行 —— 这正是想要的。
+     */
+  /* 按钮那一行：上架 + 排序 + 编辑删 全并排在同一行。
+     上架那格给 flex-basis:100% 会独占一行、上下留白太多（试过，太空）；
+     改回 auto，让它和排序框、编辑删挤在同一行，小签在上一行已经断开，
+     所以这里不会再插队。 */
+  .媒体表 td.行操作 {
+    order: 10;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin-top: 10px;
+  }
+
+  .媒体表 td.行排序,
+  .媒体表 td.行尾 {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin-top: 10px;
+  }
+
+  .媒体表 td.行排序 { order: 11; margin-left: 8px; }
+  /* 编辑/删接着排在后面，不再单独占一行（margin-top 跟排序框一致就对齐了） */
+  .媒体表 td.行尾 { order: 12; margin-left: 6px; }
+
+  /* 内容区（封面/名字/小签）排在按钮前面 */
+  .媒体表 td.勾列 { order: 0; }
+  .媒体表 tbody td:nth-child(2),
+  .媒体表 tbody td.媒体名 { order: 1; }
+
+  /* 小签（心情/来源/歌单/推荐指数）：也占满一整行。
+     它们数量不定（有的歌有心情有的没有），用 flex 自动排；
+     只有这样「信息」和「按钮」才各自成行，不会互相插队。 */
+  .媒体表 td.窄藏 {
+    order: 5;
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .媒体表 .上架钮 { min-width: 0; padding: 6px 14px; font-size: 12.5px; }
+  .媒体表 .排序框 input { width: 58px; height: 32px; }
+  .媒体表 .行钮们 { gap: 8px; }
+  .媒体表 .行钮 { padding: 7px 14px; font-size: 12.5px; }
+
+  .媒体歌单列 { max-width: none; }
+  .安利语 { max-width: none; }
+
+  /* ---------------------------------------------------------- 左分类树
+     桌面上是左边一竖列；手机上改成横向可滚的一排小签，
+     省掉一整屏的竖向空间（原来光分类就占掉一屏）。 */
+  .媒体布局 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+
+  .媒体侧栏 {
+    position: static;
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .媒体分类列 {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .媒体分类列::-webkit-scrollbar { display: none; }
+
+  .媒体分类项 {
+    flex: 0 0 auto;
+    border: 1px solid var(--线);
+    padding: 7px 12px;
+    white-space: nowrap;
+  }
+
+  /* 标题「按心情看」这类小标和横排小签并排会挤，收紧一点 */
+  .媒体侧栏 .分类侧栏头 { margin-bottom: 6px !important; font-size: 11.5px; }
+
+  .媒体清筛选 { margin-top: 8px; }
+
+  /* ---------------------------------------------------------- 工具条
+     搜索、小签、下拉在手机上堆成一坨；这一版让它们各占一行、整齐一点 */
+  .媒体头 { gap: 8px; }
+  .媒体头 .搜索 { flex: 1 1 100%; }
+  .媒体小签们 { gap: 5px; }
+  .媒体小签们 .小签钮 { padding: 6px 12px; font-size: 12.5px; }
+  .媒体排序选 { flex: 1 1 auto; }
+  .媒体排序选 select { width: 100%; }
+  .媒体头 .按钮 { flex: 1 1 auto; text-align: center; }
+
+  /* 批量条：按钮多，铺满整行才点得到 */
+  .批量条 { padding: 10px; gap: 6px; }
+  .批量条 .批量数 { flex: 1 1 100%; }
+
+  /* 区块标题那行：数字换到下面，别和标题挤一起 */
+  .区块 { flex-wrap: wrap; row-gap: 4px; }
+  .区块数 { flex: 1 1 100%; margin-left: 0; }
+
+  /* ---------------------------------------------------------- 内容管理页
+     这一页是「左边分类树 + 右边文章表」，手机上会变成：
+       · 分类树收成顶部一横排可滚的小签（原来它独占一整屏）
+       · 文章表改成卡片，日期和标题一行、操作铺下面
+     ========================================================== */
+  .内容布局 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+
+  .分类侧栏 {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 12px 10px;
+    border-radius: 16px;
+  }
+
+  /* 分类树：手机上树形缩进太占地方，压平成横排小签 */
+  /* 注意要盖掉桌面那条 flex-direction: column —— 只写方向不写 wrap，
+     否则父级的 wrap 会把它们折成一坨（踩过：页面宽 557px） */
+  .分类筛树 {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .分类筛树::-webkit-scrollbar { display: none; }
+
+  .分类筛行 {
+    flex: 0 0 auto;
+    border: 1px solid var(--线);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .分类筛行 .分类筛项 { padding: 7px 12px; border-radius: 999px; }
+  .分类筛行 .筛折钮 { display: none; }
+
+  /* 缩进在横排时没意义，全部拉平 */
+  .分类筛项.层1, .分类筛项.层2, .分类筛项.层3 { padding-left: 12px; }
+  .分类筛项 .筛树枝 { display: none; }
+
+  .分类树钮 { display: none; }
+
+  /* 标签那一块也横排滚 */
+  .标签筛们 { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .标签筛们::-webkit-scrollbar { display: none; }
+  .标签筛 { flex: 0 0 auto; }
+
+  /* 文章表改卡片 */
+  .内容主栏 .工具条 { flex-wrap: wrap; gap: 6px; row-gap: 8px; }
+  .内容工具条 .小签钮 { padding: 6px 12px; font-size: 12.5px; }
+  .内容工具条 .搜索 { flex: 1 1 100%; }
+  .内容工具条 .按钮 { flex: 1 1 auto; text-align: center; }
+
+  .表格 { display: block; }
+  .表格 thead { display: none; }
+  .表格 tbody { display: block; }
+
+  .表格 tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 10px;
+    margin-bottom: 10px;
+    padding: 12px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: var(--阴影);
+    align-items: center;
+  }
+
+  .表格 td {
+    display: block;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  /* 日期：左上角小字 */
+  .表格 td.日期列 {
+    grid-column: 1;
+    font-size: 12px;
+    color: var(--字很浅);
+    white-space: nowrap;
+  }
+
+  /* 标题：和日期同一行 */
+  .表格 td.题列 {
+    grid-column: 2;
+    font-size: 14.5px;
+    line-height: 1.45;
+  }
+
+  /* 分类、状态、操作：各占一整行 */
+  .表格 td:not(.日期列):not(.题列) {
+    grid-column: 1 / -1;
+  }
+
+  /* 操作那一格里的小签并排、靠右 */
+  .表格 td:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+
+  .表格 td:last-child form { display: inline-flex; }
+
+  .页码条 { flex-wrap: wrap; }
 }
 
 /* ================================================================ 安利管理（收藏的网站 / 小伙伴的友链） */

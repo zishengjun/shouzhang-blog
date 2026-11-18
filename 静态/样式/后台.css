@@ -308,6 +308,11 @@ input, select, textarea { font: inherit; color: inherit; }
 /* ============================================================ 提示条 */
 .提示堆 { margin-bottom: 18px; display: flex; flex-direction: column; gap: 8px; }
 
+/* 手机专用的那颗菜单按钮：桌面上不需要（左边就是侧栏），默认藏起来，
+   到 max-width:860px 那里才显出来 */
+.顶菜单 { display: none; }
+.菜单幕 { display: none; }
+
 .提示 {
   padding: 11px 16px;
   border-radius: 10px;
@@ -1117,44 +1122,155 @@ body.写作全屏 .区块 {
 /* ============================================================ 窄屏 */
 @media (max-width: 1180px) {
   .数据行 { grid-template-columns: repeat(2, 1fr); }
-  .双栏 { grid-template-columns: 1fr; }
+  /* 用 !important 是为了盖住页面里写死的内联 grid-template-columns
+     （歌单分组 / 心情分组页是 340px + 1fr，窄屏上会把右栏挤到屏幕外） */
+  .双栏 { grid-template-columns: minmax(0, 1fr) !important; }
   .写布局 { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 860px) {
-  .顶栏 { gap: 12px; padding: 0 14px; }
+  .顶栏 { gap: 10px; padding: 0 12px; height: 54px; }
   .牌字 { display: none; }
-  .搜索 { flex: 1 1 auto; }
+  .搜索 { flex: 1 1 auto; min-width: 0; }
 
   .后台体 { flex-direction: column; }
 
+  /* ---------------------------------------------------------- 手机上的导航
+     以前是把整排导航横着铺在顶上：十几个菜单项加起来一千多像素，
+     手机只有 390px —— 屏幕被撑宽、整页左右晃，这就是「很乱」的根源。
+
+     现在改成**左侧抽屉**（就是 App 常用的那种）：
+       · 平时收起，顶上只留一颗「菜单」按钮
+       · 点它 / 从屏幕左边缘往右滑 → 侧栏从左边滑出来，盖住内容
+       · 点菜单项、点遮罩、往左滑、按 Esc 都能收起来
+     为什么用侧滑而不是顶部下拉：手机上拇指在下面，
+     从左边划一下比伸手去点顶部更顺手；而且菜单项一多，
+     抽屉能滚，顶部下拉会把正文全盖住。
+     ========================================================== */
   .后侧栏 {
-    width: 100%;
-    flex: none;
-    position: static;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    width: 268px;
+    max-width: 84vw;
+    height: 100%;
     max-height: none;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
-    overflow-x: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 12px 20px;
     background: #fff;
-    border-bottom: 1px solid var(--线);
+    border-bottom: 0;
+    border-radius: 0 20px 20px 0;
+    box-shadow: 6px 0 30px -12px rgba(20, 50, 80, .4);
+    /* 收起：整块推到屏幕左边外面去 */
+    transform: translateX(-100%);
+    transition: transform .28s cubic-bezier(.2, .8, .25, 1);
+    will-change: transform;
   }
 
-  .站长 { display: none; }
-  .后导航 { flex-direction: row; gap: 4px; }
-  .导航组 { flex-direction: row; gap: 4px; }
-  .后导航标 { display: none; }
-  .后导航项 { white-space: nowrap; padding: 7px 12px; font-size: 13px; }
-  .后侧底 { margin: 0 0 0 auto; flex-direction: row; padding: 0; gap: 6px; }
-  .侧大按钮 { padding: 7px 14px; font-size: 12.5px; white-space: nowrap; }
+  .后台体.菜单开着 .后侧栏 { transform: translateX(0); }
 
-  .后主区 { padding: 16px 14px 40px; }
+  /* 抽屉里的站长信息可以留着了 —— 抽屉够高，不用像顶栏那样省地方 */
+  .站长 { display: flex; }
+
+  /* 导航：抽屉里就是一列一列，正常排 */
+  .后导航 {
+    display: flex;
+    position: static;
+    flex-direction: column;
+    gap: 18px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .导航组 { flex-direction: column; gap: 2px; }
+  .后导航标 { display: block; }
+  .后导航项 { white-space: normal; padding: 11px 12px; font-size: 14.5px; }
+  .后导航项 small { display: inline; }
+
+  /* 抽屉底部：进前台 / 退出，竖着放 */
+  .后侧底 {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--线);
+  }
+
+  /* 抽屉里的「菜单」键不需要了，收起靠遮罩和左滑 */
+  .菜单键 { display: none; }
+
+  /* 顶栏上的那颗菜单按钮 */
+  .顶菜单 {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    border: 1px solid var(--线);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--主深);
+    cursor: pointer;
+  }
+
+  .顶菜单:hover { border-color: var(--主); background: var(--主淡); }
+
+  /* 开着抽屉时盖一层暗色，点它就能收起 */
+  .菜单幕 {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(20, 45, 70, .3);
+    -webkit-backdrop-filter: blur(1px);
+    backdrop-filter: blur(1px);
+  }
+
+  .后台体.菜单开着 .菜单幕 { display: block; }
+
+  .侧大按钮 { padding: 10px 14px; font-size: 13.5px; white-space: nowrap; text-align: center; }
+
+  .后主区 { padding: 14px 12px 40px; }
 
   .数据行 { grid-template-columns: 1fr 1fr; gap: 12px; }
   .数据卡 { min-height: 140px; padding: 16px; }
   .数据值 { font-size: 23px; }
+
+  /* ---------------------------------------------------------- 写文章页
+     CodeMirror 内部那个 textarea 是 width:auto 的（它自己按内容量宽度），
+     在手机上会把容器撑到一千多像素，整页横向乱晃。
+     这条强制它按容器宽走，不许撑开。 */
+  .编辑器框, .CodeMirror, .CodeMirror-scroll { max-width: 100%; }
+
+  .CodeMirror { height: 380px; font-size: 13.5px; }
+
+  .CodeMirror textarea {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* 工具栏按钮在手机上挤成一排，允许换行 */
+  .工具栏行 { flex-wrap: wrap; row-gap: 6px; }
+  .工具栏组 { flex-wrap: wrap; row-gap: 6px; }
+  .工具栏组.右 { margin-left: 0; }
+
+  /* 标题输入框字号大一点，手机上别让 iOS 自动放大（>=16px） */
+  .题输入 { font-size: 16px; padding: 12px 14px; }
+
+  /* 表单里的输入框也统一不小于 16px，否则 iOS 聚焦时会缩放整页 */
+  .输入, .下拉, .文本域 { font-size: 16px; }
+
+  /* 空提示层的位置跟着缩进走 */
+  .空提示层 { left: 44px; }
 }
 
 /* ============================================================ 写文章页：实时预览

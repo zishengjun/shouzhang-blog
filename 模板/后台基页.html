@@ -9,8 +9,8 @@
 <link rel="preload" as="image" href="{% static '鼠标/箭头.cur' %}">
 <link rel="preload" as="image" href="{% static '鼠标/钢笔.cur' %}">
 <link rel="preload" as="image" href="{% static '鼠标/墨水.cur' %}">
-<link rel="stylesheet" href="{% static '样式/后台.css' %}?v=6">
-<link rel="stylesheet" href="{% static '样式/后台汽水.css' %}?v=11">
+<link rel="stylesheet" href="{% static '样式/后台.css' %}?v=7">
+<link rel="stylesheet" href="{% static '样式/后台汽水.css' %}?v=12">
 <link rel="stylesheet" href="{% static '样式/鼠标.css' %}?v=5">
 {% block 头部 %}{% endblock %}
 </head>
@@ -18,6 +18,16 @@
 
 <!-- ============================ 顶栏 ============================ -->
 <header class="顶栏">
+  {% comment %}
+  手机专用：从左边滑出侧栏（见 后台.css 的 max-width:860px 段）。
+  桌面隐藏 —— 桌面上左边本来就是侧栏，不需要这颗按钮。
+  {% endcomment %}
+  <button class="顶菜单" type="button" aria-expanded="false" aria-controls="后台导航" aria-label="打开菜单">
+    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>
+    </svg>
+  </button>
+
   <a class="牌" href="{% url '后台首页' %}">
     <span class="牌图">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -107,11 +117,18 @@
       </div>
     </nav>
 
+    {% comment %}
+    手机端（见 后台.css 的 max-width:860px）：
+      · .后侧栏 变成从左侧滑出的抽屉，点「菜单」或从左边缘往右滑拉出来
+      · .顶菜单 是顶栏那颗汉堡键，桌面隐藏
+      · .菜单幕 是点外面收起的遮罩
+    {% endcomment %}
     <div class="后侧底">
       <a class="侧大按钮" href="{% url '首页' %}" target="_blank">进入前台</a>
       <a class="侧大按钮 淡" href="{% url '后台退出' %}">退出登录</a>
     </div>
   </aside>
+  <div class="菜单幕"></div>
 
   <!-- ============================ 主内容 ============================ -->
   <main class="后主区">
@@ -128,7 +145,7 @@
 
 </div>
 
-<script src="{% static '脚本/后台.js' %}"></script>
+<script src="{% static '脚本/后台.js' %}?v=2"></script>
 {% block 脚本 %}{% endblock %}
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>
 </body>

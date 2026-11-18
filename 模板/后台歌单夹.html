@@ -17,7 +17,7 @@
   歌单分组
 </div>
 
-<div class="双栏" style="grid-template-columns:340px minmax(0,1fr);align-items:start">
+<div class="双栏 分组双栏">
   <div class="白卡">
     <h3 class="白卡题">新建歌单</h3>
     <form method="post">
@@ -110,6 +110,15 @@
 </div>
 
 <style>
+/* 两栏（左建 / 右列表）。写在样式表里而不是内联 style：
+   内联 style 优先级高于媒体查询，窄屏那条「收成一栏」会被压掉，
+   手机上右栏就挤出屏幕了。 */
+.分组双栏 { grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
+
+@media (max-width: 1180px) {
+  .分组双栏 { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* 改名那一格：名字短、说明长，两个输入框并排会太挤，改成上下两行 */
 .歌单改名 { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
 .歌单改名 .输入:first-of-type { grid-column: 1; }
