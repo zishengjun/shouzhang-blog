@@ -414,6 +414,39 @@ def _后缀(文件):
     return os.path.splitext(getattr(文件, "name", "") or "")[1].lower()
 
 
+# 心情和片单原来是自由文本框，后台列表没法按它归类 —— 419 首歌全是「—」，
+# 想「只听深夜的」只能在输入框里手打，打错一个字就归错类。
+# 改成固定几个选项：后台可以一键筛，新建时也不用凭空想词。
+#
+# 为什么用 choices 而数据库列不变：
+#   choices 只是给表单和后台一个下拉，底层仍是 CharField，**不需要改表结构**，
+#   只是 makemigrations 会记一条 AlterField。老数据里不在选项中的值不会被删，
+#   后台列表另有「没归类」一栏把它们捞出来，方便手动改。
+心情选项 = [
+    ("", "— 没归类 —"),
+    ("深夜", "深夜"),
+    ("下雨天", "下雨天"),
+    ("想哭", "想哭"),
+    ("开心", "开心"),
+    ("安静", "安静"),
+    ("睡前", "睡前"),
+    ("发呆", "发呆"),
+    ("热血", "热血"),
+    ("想你", "想你"),
+]
+
+片单选项 = [
+    ("", "— 没归类 —"),
+    ("番剧", "番剧"),
+    ("电影", "电影"),
+    ("MV", "MV"),
+    ("学习", "学习"),
+    ("闭眼聆听", "闭眼聆听"),
+    ("纪录片", "纪录片"),
+    ("杂谈", "杂谈"),
+]
+
+
 class 歌曲(models.Model):
     """「emo时间」音乐台里的一首歌。网易云 ID 和本地音频二选一（都填时优先放本地的）。"""
 
@@ -428,7 +461,10 @@ class 歌曲(models.Model):
         help_text="mp3 / ogg / m4a / flac / wav / aac",
     )
     封面 = models.ImageField("唱片封面", upload_to="音乐封面/", blank=True, null=True)
-    心情 = models.CharField("心情", max_length=20, blank=True, default="", help_text="比如：深夜、下雨天、想哭、开心")
+    心情 = models.CharField(
+        "心情", max_length=20, blank=True, default="", choices=心情选项,
+        help_text="后台可以按它归类查看；留空就是「没归类」",
+    )
     想说的话 = models.TextField("那天想说的话", blank=True, default="")
     已上架 = models.BooleanField("放在歌单里", default=True)
     排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
@@ -529,7 +565,10 @@ class 推荐视频(models.Model):
         "原页面地址", max_length=300, blank=True, default="",
         help_text="点出处跳到的地方。B 站填 https://www.bilibili.com/video/BVxxxx，留空会按 BV 号自动补",
     )
-    片单 = models.CharField("片单", max_length=20, blank=True, default="", help_text="比如：番剧、电影、MV、学习")
+    片单 = models.CharField(
+        "片单", max_length=20, blank=True, default="", choices=片单选项,
+        help_text="后台可以按它归类查看；留空就是「没归类」",
+    )
     一句话 = models.CharField(
         "一句话推荐", max_length=120, blank=True, default="",
         help_text="卡片和电影票上显示的那一句，短一点。比如：看完第一集就知道，这是今年最温柔的番。",

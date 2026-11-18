@@ -4,8 +4,15 @@
 {% block 主区 %}
 {% comment %}
 歌单管理 / 视频管理 / 安利管理 共用这一个列表模板，差别都在视图的「说明书」里。
-上架开关和排序数字原地改（各自一个小 POST 表单），删除要确认。
-安利多一排分栏（收藏的网站 / 小伙伴的友链），所有表单都带上 ?栏= 免得改完跳回第一栏。
+
+这一版改成了「左分类树 + 右列表」：
+  以前只有一条搜索框，419 首歌想「只看深夜的」「只看本站有音频的」都做不到，
+  一页还把四百多行全铺出来（895KB）。现在左边按心情 / 片单 / 分组分类，
+  顶上按上架状态、来源、归属筛，底下 40 条一页，勾着还能一次改一批。
+
+所有筛选条件都写成「链接」而不是表单，好处是：
+  · 刷新、后退、分享地址都能回到同一个视图
+  · 只改一个条件时，其它条件原样带着走（_链接宏 里统一拼）
 {% endcomment %}
 <div class="区块">
   <span class="区块圆{% if 种 == '片' %} 青{% elif 种 == '安' %} 粉{% endif %}">
@@ -18,6 +25,7 @@
     {% endif %}
   </span>
   {{ 说明书.页名 }}
+  <span class="区块数">共 <b>{{ 总数 }}</b> {{ 说明书.量词 }} · 上架 <b>{{ 上架数 }}</b></span>
 </div>
 
 {% if 栏们 %}
@@ -28,101 +36,292 @@
 </nav>
 {% endif %}
 
-<div class="媒体头">
-  <p class="说明">{{ 说明书.说明 }}</p>
-  <span class="媒体统计">
-    <span>共 <b>{{ 总数 }}</b> {{ 说明书.量词 }}</span>
-    <span>上架 <b>{{ 上架数 }}</b> {{ 说明书.量词 }}</span>
-  </span>
-  <form method="get" class="搜索" style="flex:0 1 220px;height:36px">
-    {% if 当前栏 %}<input type="hidden" name="栏" value="{{ 当前栏 }}">{% endif %}
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input type="search" name="找" value="{{ 关键词 }}" placeholder="搜{% if 种 == '安' %}站点{% else %}{{ 说明书.叫法 }}{% endif %}名…">
-  </form>
-  <a class="按钮 次" href="{% url 说明书.前台路由 %}" target="_blank">看前台</a>
-  <a class="按钮 主" href="{% url 说明书.新增路由 %}{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% endif %}">＋ 加一{{ 说明书.量词 }}{% if 种 == '安' %}{% if 当前栏 == '友链' %}友链{% else %}收藏{% endif %}{% else %}{{ 说明书.叫法 }}{% endif %}</a>
-</div>
+<div class="媒体布局">
 
-{% if 条目们 %}
-<table class="媒体表{% if 种 == '片' %} 片{% endif %}">
-  <thead>
-    <tr>
-      <th style="width:1%">{% if 种 == '安' %}图标{% else %}封面{% endif %}</th>
-      <th>{% if 种 == '歌' %}歌名 / 歌手{% elif 种 == '安' %}站点 / 网址{% else %}标题 / 片长{% endif %}</th>
-      <th class="窄藏">{% if 种 == '歌' %}心情{% elif 种 == '安' %}分组{% else %}片单{% endif %}</th>
-      {% if 种 == '片' %}<th class="窄藏">推荐</th>{% endif %}
-      {% if 种 == '安' %}<th class="窄藏">一句话安利</th>{% else %}<th class="窄藏">来源</th>{% endif %}
-      <th>上架</th>
-      <th class="窄藏">排序</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for 条 in 条目们 %}
-    <tr class="{% if not 条.已上架 %}下架{% endif %}">
-      <td>
-        <span class="媒体缩略{% if 种 == '安' %} 方{% endif %}"{% if 条.封面 %} style="background-image:url('{{ 条.封面.url }}')"{% endif %}>{% if not 条.封面 %}{% if 种 == '歌' %}🎵{% elif 种 == '安' %}{{ 条.首字 }}{% else %}🎬{% endif %}{% endif %}</span>
-      </td>
-      <td class="媒体名">
-        {% if 种 == '歌' %}
-        <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.歌名 }}</a></b>
-        <span>{{ 条.歌手|default:"不知名的歌手" }}</span>
-        {% elif 种 == '安' %}
-        <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.名字 }}</a></b>
-        <span><a href="{{ 条.地址 }}" target="_blank" rel="noopener">{{ 条.域名 }} ↗</a></span>
-        {% else %}
-        <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.标题 }}</a></b>
-        <span>{{ 条.片长|default:"—" }}</span>
-        {% endif %}
-      </td>
-      <td class="窄藏">
-        {% if 种 == '歌' %}{% if 条.心情 %}<span class="药丸 粉">{{ 条.心情 }}</span>{% else %}—{% endif %}
-        {% elif 种 == '安' %}{% if 条.分组 %}<span class="药丸 绿">{{ 条.分组 }}</span>{% else %}—{% endif %}
-        {% else %}{% if 条.片单 %}<span class="药丸 绿">{{ 条.片单 }}</span>{% else %}—{% endif %}{% endif %}
-      </td>
-      {% if 种 == '片' %}<td class="窄藏"><span class="星串">{{ 条.get_推荐指数_display }}</span></td>{% endif %}
-      {% if 种 == '安' %}<td class="窄藏 安利语">{{ 条.描述|default:"—"|truncatechars:36 }}</td>
-      {% else %}<td class="窄藏"><span class="药丸{% if 条.来源 == '本地' %} 黄{% endif %}">{{ 条.来源 }}</span></td>{% endif %}
-      <td>
-        <form class="行表单" method="post">
-          {% csrf_token %}
-          <input type="hidden" name="动作" value="切换上架">
-          <input type="hidden" name="编号" value="{{ 条.pk }}">
-          {% if 当前栏 %}<input type="hidden" name="栏" value="{{ 当前栏 }}">{% endif %}
-          <button class="上架钮{% if 条.已上架 %} 是{% endif %}" type="submit" title="点一下切换">{% if 条.已上架 %}● 上架中{% else %}○ 已下架{% endif %}</button>
-        </form>
-      </td>
-      <td class="窄藏">
-        <form class="行表单 排序框" method="post">
-          {% csrf_token %}
-          <input type="hidden" name="动作" value="排序">
-          <input type="hidden" name="编号" value="{{ 条.pk }}">
-          {% if 当前栏 %}<input type="hidden" name="栏" value="{{ 当前栏 }}">{% endif %}
-          <input type="number" name="排序" value="{{ 条.排序 }}" aria-label="排序">
-          <button type="submit">改</button>
-        </form>
-      </td>
-      <td>
-        <span class="行钮们">
-          <a class="行钮" href="{% url 说明书.编辑路由 条.pk %}">编辑</a>
-          <form class="行表单" method="post" onsubmit="return confirm('删掉「{% if 种 == '歌' %}{{ 条.歌名|escapejs }}{% elif 种 == '安' %}{{ 条.名字|escapejs }}{% else %}{{ 条.标题|escapejs }}{% endif %}」？{% if 种 != '安' %}上传的文件会留在附件里。{% endif %}')">
-            {% csrf_token %}
-            <input type="hidden" name="动作" value="删除">
-            <input type="hidden" name="编号" value="{{ 条.pk }}">
-            {% if 当前栏 %}<input type="hidden" name="栏" value="{{ 当前栏 }}">{% endif %}
-            <button class="行钮 险" type="submit">删</button>
-          </form>
+  {# ============================================ 左：分类树 #}
+  <aside class="媒体侧栏">
+    {% if 分类块 %}
+    <div class="分类侧栏头">
+      <span>按{{ 分类块.名 }}看</span>
+    </div>
+    <div class="媒体分类列">
+      {% for 行 in 分类块.行们 %}
+      {# 每一项都保留其它筛选：点「深夜」不会把「只看本站有音频」丢掉 #}
+      <a class="媒体分类项{% if 行.当前 %} 选中{% endif %}{% if 行.灰 %} 灰{% endif %}"
+         href="{{ 行.址 }}">
+        <span class="媒体分类名">{{ 行.名 }}</span>
+        <span class="媒体分类数">{{ 行.数 }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# 视频：片单之外再按「推荐指数」看一眼，哪几部给了 5 星一眼能数出来 #}
+    {% if 种 == '片' %}
+    <div class="分类侧栏头" style="margin-top:14px"><span>按推荐指数看</span></div>
+    <div class="媒体分类列">
+      {% for 星 in 星们 %}
+      <a class="媒体分类项{% if 当前星 == 星.值 %} 选中{% endif %}{% if 星.灰 %} 灰{% endif %}"
+         href="{{ 星.址 }}">
+        <span class="媒体分类名">{{ 星.名 }}</span>
+        <span class="媒体分类数">{{ 星.数 }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# 歌：属于哪个歌单。这一块和心情是「并且」关系，可以叠加筛 #}
+    {% if 种 == '歌' %}
+    <div class="分类侧栏头" style="margin-top:14px">
+      <span>按歌单看</span>
+      <a href="{% url '后台歌单夹' %}" title="管理歌单">⚙</a>
+    </div>
+    <div class="媒体分类列">
+      {% for 单 in 歌单们 %}
+      <a class="媒体分类项{% if 当前归属 == 单.值 %} 选中{% endif %}{% if 单.灰 %} 灰{% endif %}"
+         href="{{ 单.址 }}">
+        <span class="媒体分类名">{{ 单.名 }}</span>
+        <span class="媒体分类数">{{ 单.数 }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if 在筛选 %}
+    <a class="媒体清筛选" href="{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% else %}{{ 说明书.列表路由|urlencode }}{% endif %}">✕ 取消全部筛选</a>
+    {% endif %}
+  </aside>
+
+  {# ============================================ 右：列表 #}
+  <div class="媒体主栏">
+
+    <div class="媒体头">
+      <form method="get" class="搜索" style="flex:0 1 240px;height:36px">
+        {% for 键, 值 in 条件.items %}{% if 键 != '找' %}<input type="hidden" name="{{ 键 }}" value="{{ 值 }}">{% endif %}{% endfor %}
+        {% if 选了分类 and not 当前分类 %}<input type="hidden" name="类" value="">{% endif %}
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="找" value="{{ 关键词 }}"
+               placeholder="搜{% if 种 == '安' %}站点、网址{% elif 种 == '歌' %}歌名或歌手{% else %}标题或作者{% endif %}…">
+      </form>
+
+      {# 上架状态：三个小签，和分类是「并且」关系。址 都是视图算好的（保留其它条件） #}
+      <span class="媒体小签们">
+        <a class="小签钮{% if not 当前状态 %} 选中{% endif %}" href="{{ 态址.全 }}">全部</a>
+        <a class="小签钮{% if 当前状态 == '上架' %} 选中{% endif %}" href="{{ 态址.上 }}">已上架</a>
+        <a class="小签钮{% if 当前状态 == '下架' %} 选中{% endif %}" href="{{ 态址.下 }}">已下架</a>
+      </span>
+
+      {# 来源：本站有文件 / 只有外链。做这一栏是因为「外链放不出来」是个常见坑 #}
+      {% if 源址们 %}
+      <span class="媒体小签们">
+        {% for 项 in 源址们 %}
+        <a class="小签钮{% if 当前来源 == 项.值 %} 选中{% endif %}" href="{{ 项.址 }}">{{ 项.名 }}</a>
+        {% endfor %}
+      </span>
+      {% endif %}
+
+      {# 排序方向：只有歌词 / 封面没填的时候才想按「最新」翻，平时还是按手排的来 #}
+      <label class="媒体排序选">
+        <select onchange="location.href=this.value">
+          {% for 序 in 序们 %}
+          <option value="{{ 序.址 }}"{% if 当前序 == 序.值 %} selected{% endif %}>{{ 序.名 }}</option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <a class="按钮 次" href="{% url 说明书.前台路由 %}" target="_blank">看前台</a>
+      <a class="按钮 主" href="{% url 说明书.新增路由 %}{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% endif %}">＋ 加一{{ 说明书.量词 }}{% if 种 == '安' %}{% if 当前栏 == '友链' %}友链{% else %}收藏{% endif %}{% else %}{{ 说明书.叫法 }}{% endif %}</a>
+    </div>
+
+    {% if 在筛选 %}
+    <div class="筛选提示条">
+      <span>
+        {% if 当前分类 %}「<b>{{ 当前分类 }}</b>」{% elif 选了分类 %}「<b>没归类</b>」{% endif %}
+        {% if 当前状态 %}{{ 当前状态 }}{% endif %}
+        {% if 当前来源 %}{% for 项 in 源址们 %}{% if 项.值 == 当前来源 %}{{ 项.名 }}{% endif %}{% endfor %}{% endif %}
+        {% if 当前归属 %}某个歌单{% endif %}
+        {% if 当前星 %}{{ 当前星 }} 星{% endif %}
+        {% if 关键词 %}搜「<b>{{ 关键词 }}</b>」{% endif %}
+        · 共 <b>{{ 页.paginator.count }}</b> {{ 说明书.量词 }}
+      </span>
+      <a href="{{ 清址 }}">✕ 取消筛选</a>
+    </div>
+    {% endif %}
+
+    {% if 条目们 %}
+    {# 批量条和表格是同一个表单：勾选 + 选动作，一次提交 #}
+    <form method="post" id="批量表">
+      {% csrf_token %}
+      {% if 当前栏 %}<input type="hidden" name="栏" value="{{ 当前栏 }}">{% endif %}
+
+      <div class="批量条" id="批量条" hidden>
+        <span class="批量数">已勾 <b id="勾数">0</b> {{ 说明书.量词 }}</span>
+        <button class="小签钮" type="submit" name="动作" value="批量上架">上架</button>
+        <button class="小签钮" type="submit" name="动作" value="批量下架">下架</button>
+        {% if 说明书.分类字段 %}
+        <span class="批量组">
+          <select name="新分类" aria-label="批量改{{ 说明书.分类名 }}">
+            {% for 值, 名 in 说明书.分类选项 %}
+            <option value="{{ 值 }}">{{ 名 }}</option>
+            {% endfor %}
+          </select>
+          <button class="小签钮" type="submit" name="动作" value="批量归类">改{{ 说明书.分类名 }}</button>
         </span>
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="媒体空">
-  <b>{% if 种 == '歌' %}🎧{% elif 种 == '安' %}{% if 当前栏 == '友链' %}🤝{% else %}🔖{% endif %}{% else %}🍿{% endif %}</b>
-  <p>{% if 关键词 %}没找到「{{ 关键词 }}」{% elif 种 == '安' %}{% if 当前栏 == '友链' %}还没有小伙伴的友链，加第一个吧{% else %}还没收藏网站，把常用的好站放进来吧{% endif %}{% else %}这里还空着，放第一{{ 说明书.量词 }}{{ 说明书.叫法 }}进来吧{% endif %}</p>
-  <a class="按钮 主" href="{% url 说明书.新增路由 %}{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% endif %}">＋ 加一{{ 说明书.量词 }}{% if 种 == '安' %}{% if 当前栏 == '友链' %}友链{% else %}收藏{% endif %}{% else %}{{ 说明书.叫法 }}{% endif %}</a>
+        {% endif %}
+        <button class="小签钮 险" type="submit" name="动作" value="批量删除"
+                onclick="return confirm('删掉勾选的这些？删了找不回来。')">删除</button>
+      </div>
+
+      <table class="媒体表{% if 种 == '片' %} 片{% endif %}">
+        <thead>
+          <tr>
+            <th class="勾列"><input type="checkbox" id="全勾" aria-label="全选"></th>
+            <th style="width:1%">{% if 种 == '安' %}图标{% else %}封面{% endif %}</th>
+            <th>{% if 种 == '歌' %}歌名 / 歌手{% elif 种 == '安' %}站点 / 网址{% else %}标题 / 片长{% endif %}</th>
+            <th class="窄藏">{% if 种 == '歌' %}心情{% elif 种 == '安' %}分组{% else %}片单{% endif %}</th>
+            {% if 种 == '片' %}<th class="窄藏">推荐</th>{% endif %}
+            {% if 种 == '安' %}<th class="窄藏">一句话安利</th>{% else %}<th class="窄藏">来源</th>{% endif %}
+            {% if 种 == '歌' %}<th class="窄藏">歌单</th>{% endif %}
+            <th>上架</th>
+            <th class="窄藏">排序</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for 条 in 条目们 %}
+          <tr class="{% if not 条.已上架 %}下架{% endif %}">
+            <td class="勾列"><input type="checkbox" class="行勾" name="勾" value="{{ 条.pk }}" aria-label="勾选"></td>
+            <td>
+              <span class="媒体缩略{% if 种 == '安' %} 方{% endif %}"{% if 条.封面 %} style="background-image:url('{{ 条.封面.url }}')"{% endif %}>{% if not 条.封面 %}{% if 种 == '歌' %}🎵{% elif 种 == '安' %}{{ 条.首字 }}{% else %}🎬{% endif %}{% endif %}</span>
+            </td>
+            <td class="媒体名">
+              {% if 种 == '歌' %}
+              <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.歌名 }}</a></b>
+              <span>{{ 条.歌手|default:"不知名的歌手" }}{% if 条.时长 %} · {{ 条.时长显示 }}{% endif %}</span>
+              {% elif 种 == '安' %}
+              <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.名字 }}</a></b>
+              <span><a href="{{ 条.地址 }}" target="_blank" rel="noopener">{{ 条.域名 }} ↗</a></span>
+              {% else %}
+              <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.标题 }}</a></b>
+              <span>{{ 条.片长|default:条.出处说明 }}</span>
+              {% endif %}
+            </td>
+            <td class="窄藏">
+              {% if 种 == '歌' %}{% if 条.心情 %}<span class="药丸 粉">{{ 条.心情 }}</span>{% else %}—{% endif %}
+              {% elif 种 == '安' %}{% if 条.分组 %}<span class="药丸 绿">{{ 条.分组 }}</span>{% else %}—{% endif %}
+              {% else %}{% if 条.片单 %}<span class="药丸 绿">{{ 条.片单 }}</span>{% else %}—{% endif %}{% endif %}
+            </td>
+            {% if 种 == '片' %}<td class="窄藏"><span class="星串">{{ 条.get_推荐指数_display }}</span></td>{% endif %}
+            {% if 种 == '安' %}<td class="窄藏 安利语">{{ 条.描述|default:"—"|truncatechars:36 }}</td>
+            {% else %}<td class="窄藏"><span class="药丸{% if 条.来源 == '本地' %} 黄{% endif %}">{{ 条.来源 }}</span></td>{% endif %}
+            {% if 种 == '歌' %}
+            <td class="窄藏 媒体歌单列">
+              {% for 单 in 条.歌单们.all %}<span class="药丸">{{ 单.名字 }}</span>{% empty %}<span class="淡字">没归单</span>{% endfor %}
+            </td>
+            {% endif %}
+            <td>
+              <button class="上架钮{% if 条.已上架 %} 是{% endif %}" type="submit"
+                      name="动作" value="切换上架" data-编号="{{ 条.pk }}"
+                      title="点一下切换"
+                      onclick="本行提交(this)">{% if 条.已上架 %}● 上架中{% else %}○ 已下架{% endif %}</button>
+            </td>
+            <td class="窄藏">
+              <span class="行表单 排序框">
+                <input type="number" name="排序值" value="{{ 条.排序 }}" aria-label="排序">
+                <button type="submit" name="动作" value="排序" data-编号="{{ 条.pk }}"
+                        onclick="本行提交(this)">改</button>
+              </span>
+            </td>
+            <td>
+              <span class="行钮们">
+                <a class="行钮" href="{% url 说明书.编辑路由 条.pk %}">编辑</a>
+                <button class="行钮 险" type="submit" name="动作" value="删除" data-编号="{{ 条.pk }}"
+                        onclick="本行提交(this, {% if 种 == '歌' %}'{{ 条.歌名|escapejs }}'{% elif 种 == '安' %}'{{ 条.名字|escapejs }}'{% else %}'{{ 条.标题|escapejs }}'{% endif %})">删</button>
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </form>
+
+    {% if 页.paginator.num_pages > 1 %}
+    <nav class="页码条">
+      {% if 页.has_previous %}
+      <a href="{{ 上页址 }}">上一页</a>
+      {% else %}<span class="禁用">上一页</span>{% endif %}
+      <span class="当前">{{ 页.number }} / {{ 页.paginator.num_pages }}</span>
+      {% if 页.has_next %}
+      <a href="{{ 下页址 }}">下一页</a>
+      {% else %}<span class="禁用">下一页</span>{% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="媒体空">
+      <b>{% if 种 == '歌' %}🎧{% elif 种 == '安' %}{% if 当前栏 == '友链' %}🤝{% else %}🔖{% endif %}{% else %}🍿{% endif %}</b>
+      <p>{% if 关键词 %}没找到「{{ 关键词 }}」{% elif 在筛选 %}这一组筛选下什么都没有{% elif 种 == '安' %}{% if 当前栏 == '友链' %}还没有小伙伴的友链，加第一个吧{% else %}还没收藏网站，把常用的好站放进来吧{% endif %}{% else %}这里还空着，放第一{{ 说明书.量词 }}{{ 说明书.叫法 }}进来吧{% endif %}</p>
+      <a class="按钮 主" href="{% url 说明书.新增路由 %}{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% endif %}">＋ 加一{{ 说明书.量词 }}{% if 种 == '安' %}{% if 当前栏 == '友链' %}友链{% else %}收藏{% endif %}{% else %}{{ 说明书.叫法 }}{% endif %}</a>
+    </div>
+    {% endif %}
+  </div>
 </div>
-{% endif %}
+{% endblock %}
+
+{% block 脚本 %}
+<script>
+/* 整张表只有一个 <form>（因为批量勾选需要复选框和表格同表），
+   所以单条操作得自己把「是哪一条」放进提交里：
+     把这一行的 data-编号 拷到一个临时 hidden 上再提交。
+   为什么不用每行一个 hidden name="编号"：
+     一个表单里多个同名 input，浏览器会把它们**全部**交上来，
+     后台 get("编号") 只能拿到第一个，点第 3 行的删结果删的是第 1 行。
+   这就是那个经典陷阱，绕开的办法只有「被点的那一下才写 hidden」。 */
+function 本行提交(按钮, 名字) {
+  var 表 = 按钮.form;
+  if (名字 !== undefined && !confirm('删掉「' + 名字 + '」？删了找不回来。')) {
+    return false;
+  }
+  var 旧 = 表.querySelector('input[data-临时编号]');
+  if (旧) 旧.remove();
+  var 号 = document.createElement('input');
+  号.type = 'hidden';
+  号.name = '编号';
+  号.value = 按钮.getAttribute('data-编号');
+  号.setAttribute('data-临时编号', '1');
+  表.appendChild(号);
+  // 批量勾选这时候不该生效，禁掉免得后台按别的分支走
+  表.querySelectorAll('.行勾').forEach(function (框) { 框.disabled = true; });
+  return true;
+}
+
+/* 批量勾选：勾了才把批量条露出来。
+   为什么不放进 后台.js：只有这一页有批量功能，没必要让全站后台都加载。 */
+(function () {
+  var 条 = document.getElementById('批量条');
+  var 全勾 = document.getElementById('全勾');
+  var 数标 = document.getElementById('勾数');
+  if (!条 || !全勾) return;
+
+  function 行勾们() {
+    return Array.prototype.slice.call(document.querySelectorAll('.行勾'));
+  }
+
+  function 刷新() {
+    var 勾了 = 行勾们().filter(function (框) { return 框.checked; });
+    数标.textContent = 勾了.length;
+    条.hidden = 勾了.length === 0;
+    var 全部 = 行勾们();
+    全勾.checked = 全部.length > 0 && 勾了.length === 全部.length;
+    全勾.indeterminate = 勾了.length > 0 && 勾了.length < 全部.length;
+  }
+
+  全勾.addEventListener('change', function () {
+    行勾们().forEach(function (框) { 框.checked = 全勾.checked; });
+    刷新();
+  });
+  行勾们().forEach(function (框) { 框.addEventListener('change', 刷新); });
+  刷新();
+})();
+</script>
 {% endblock %}

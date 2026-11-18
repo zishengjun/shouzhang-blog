@@ -169,7 +169,7 @@ body.后台 {
 
 /* 原地改的上架开关 */
 .上架钮 {
-  min-width: 64px;
+  min-width: 76px;
   padding: 4px 12px;
   border-radius: 999px;
   border: none;
@@ -178,6 +178,8 @@ body.后台 {
   background: #e6eef2;
   color: var(--字浅);
   transition: filter .16s;
+  /* 「● 上架中」不能被挤成两行：视频页右栏窄一点就断开了 */
+  white-space: nowrap;
 }
 
 .上架钮.是 { background: #ddf6ea; color: #13774f; }
@@ -914,3 +916,165 @@ body.后台 {
 /* 没传图标：名字第一个字做一枚圆贴纸 */
 .媒体缩略.方 { width: 46px; height: 46px; border-radius: 50%; font-size: 18px; font-weight: 700; color: #c23d5c; background-color: #ffe4ea; }
 .安利语 { max-width: 260px; font-size: 12.5px; color: var(--字浅); }
+
+/* ============================================================ 多媒体：左分类树 + 右列表
+   419 首歌不能一页铺完，也不能只能搜不能按类看。
+   这一版把「安利的分栏条」那套视觉挪过来做左栏，右边只放当前这一类的行。 */
+.媒体布局 {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.媒体侧栏 {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--阴影);
+}
+
+.媒体主栏 { min-width: 0; }
+
+.媒体分类列 { display: flex; flex-direction: column; gap: 2px; }
+
+.媒体分类项 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  color: var(--字);
+  text-decoration: none;
+}
+
+.媒体分类项:hover { background: var(--主淡); color: var(--主深); }
+.媒体分类项.灰 { color: var(--字很浅); }
+.媒体分类项.灰 .媒体分类数 { opacity: .55; }
+
+.媒体分类项.选中 {
+  background: linear-gradient(140deg, #ffd6df, #ffb0c0);
+  color: #8a2440;
+  font-weight: 700;
+}
+
+.媒体分类项.选中 .媒体分类数 { background: rgba(255, 255, 255, .72); color: #c23d5c; }
+.媒体分类项.选中:hover { color: #8a2440; }
+
+.媒体分类名 {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.媒体分类数 {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--主淡);
+  color: var(--主深);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.媒体清筛选 {
+  margin-top: 12px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  color: #c23d5c;
+  text-decoration: none;
+  text-align: center;
+  background: #fdecee;
+}
+
+.媒体清筛选:hover { background: #fbdfe4; }
+
+/* 工具条上的小签组：上架状态、来源。放在一起免得散成一排孤零零的按钮 */
+.媒体小签们 { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+.媒体排序选 select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--线);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--字浅);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.媒体排序选 select:hover { border-color: var(--主); color: var(--主深); }
+
+/* 区块标题右边的数字（共 419 首 · 上架 237） */
+.区块数 {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--字很浅);
+}
+
+.区块数 b { color: var(--主深); font-weight: 650; }
+
+/* 勾选列：窄，且不要抢视觉 */
+.勾列 { width: 34px; padding-right: 0 !important; }
+.勾列 input { width: 15px; height: 15px; cursor: pointer; accent-color: var(--主); }
+
+/* 批量条：勾了才出现，粘在顶上，翻着看也不会跑掉 */
+.批量条 {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: linear-gradient(140deg, #e8f6ff, #d4ecfb);
+  box-shadow: 0 10px 24px -14px rgba(40, 120, 180, .6);
+}
+
+.批量条[hidden] { display: none; }
+.批量数 { font-size: 12.5px; color: var(--主深); }
+.批量数 b { font-weight: 700; }
+.批量组 { display: inline-flex; gap: 6px; align-items: center; }
+
+.批量组 select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--线);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12.5px;
+}
+
+.小签钮.险 { border-color: #f8ccd3; color: #d3405c; }
+.小签钮.险:hover { background: #fdecee; border-color: #f8ccd3; }
+
+/* 歌单列：一首歌可能同时在三单里，药丸换行排 */
+.媒体歌单列 { max-width: 170px; }
+.媒体歌单列 .药丸 { margin: 1px 2px 1px 0; font-size: 11px; }
+.淡字 { color: var(--字很浅); font-size: 12px; }
+
+/* 窄屏：左栏收到上面去，别把表格挤成一条缝 */
+@media (max-width: 1080px) {
+  .媒体布局 { grid-template-columns: minmax(0, 1fr); }
+  .媒体侧栏 { position: static; }
+  .媒体分类列 {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .媒体分类项 { border: 1px solid var(--线); }
+}

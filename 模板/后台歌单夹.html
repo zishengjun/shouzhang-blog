@@ -65,7 +65,18 @@
               <button class="按钮 次" type="submit">保存</button>
             </form>
           </td>
-          <td class="窄藏"><span class="药丸 绿">{{ 单.首数 }}</span></td>
+          <td class="窄藏">
+            {% comment %}
+            首数不只是个数：点它就跳到「歌单管理」并筛好这一单，
+            省掉「先在心里记下名字，再回去搜」的那一步。
+            0 首的时候留成普通文字 —— 点进去只会看到空列表，没必要。
+            {% endcomment %}
+            {% if 单.首数 %}
+            <a class="药丸 绿" href="{% url '后台歌单' %}?单={{ 单.pk }}" title="看这一单里的歌">{{ 单.首数 }}</a>
+            {% else %}
+            <span class="药丸">0</span>
+            {% endif %}
+          </td>
           <td class="窄藏">
             <form class="行表单 排序框" method="post">
               {% csrf_token %}
@@ -77,6 +88,7 @@
           </td>
           <td>
             <span class="行钮们">
+              <a class="行钮" href="{% url '后台歌单' %}?单={{ 单.pk }}">看这一单</a>
               <a class="行钮" href="{% url 'emo' %}?单={{ 单.pk }}" target="_blank">看前台</a>
               <form class="行表单" method="post"
                     onsubmit="return confirm('删掉歌单「{{ 单.名字|escapejs }}」？\n里面的歌不会被删，只是不再属于这一单。')">
