@@ -178,17 +178,22 @@ def 下音源(歌, 基准=None):
 
 
 def 取歌词(歌):
-    """取 LRC 文本。返回 (歌, 歌词文本, 是否纯音乐)。"""
+    """取 LRC 文本 + 翻译。返回 (歌, 歌词文本, 翻译文本, 是否纯音乐)。
+
+    tv=-1 让网易云把 tlyric（翻译词）一起给；有翻译的外语歌
+    前台歌词卡的「对照 / 译」两档就靠它。
+    """
     if not 歌.网易云编号:
-        return 歌, "", False
+        return 歌, "", "", False
     try:
         回 = _取("https://music.163.com/api/song/lyric?id=%s&lv=-1&kv=-1&tv=-1"
                 % 歌.网易云编号, 超时=30)
         数据 = json.loads(回.read().decode("utf-8", "replace"))
         词 = ((数据.get("lrc") or {}).get("lyric") or "").strip()
-        return 歌, 词, (bool(数据.get("nolyric")) or not 词)
+        译 = ((数据.get("tlyric") or {}).get("lyric") or "").strip()
+        return 歌, 词, 译, (bool(数据.get("nolyric")) or not 词)
     except Exception:
-        return 歌, "", False
+        return 歌, "", "", False
 
 
 def 主函数():
@@ -203,25 +208,34 @@ def 主函数():
 
     os.makedirs(音频目录, exist_ok=True)
 
-    # ---------------------------------------------------------- 歌词 + 时长
-    print("\n[1/2] 取歌词和时长…")
-    有词 = 纯音 = 取不到 = 0
+    # ---------------------------------------------------------- 歌词 + 翻译 + 时长
+    print("\n[1/2] 取歌词和翻译…")
+    有词 = 纯音 = 取不到 = 有译 = 0
     with cf.ThreadPoolExecutor(max_workers=取词线程) as 池:
-        for 序, (歌, 词, 纯) in enumerate(池.map(取歌词, 歌们), 1):
+        for 序, (歌, 词, 译, 纯) in enumerate(池.map(取歌词, 歌们), 1):
             if 词:
                 有词 += 1
             elif 纯:
                 纯音 += 1
             else:
                 取不到 += 1
-            # 已有歌词就不覆盖（人可能手改过）
+            if 译:
+                有译 += 1
+            # 已有歌词就不覆盖（人可能手改过）；翻译同理
             # 只看 模式只统计，一个字都不写库
-            if not 只看 and 词 and not 歌.歌词:
-                歌.歌词 = 词
-                歌.save(update_fields=["歌词"])
+            if not 只看:
+                改 = []
+                if 词 and not 歌.歌词:
+                    歌.歌词 = 词
+                    改.append("歌词")
+                if 译 and not 歌.歌词翻译:
+                    歌.歌词翻译 = 译
+                    改.append("歌词翻译")
+                if 改:
+                    歌.save(update_fields=改)
             if 序 % 100 == 0:
                 print("  歌词 %d/%d" % (序, len(歌们)), flush=True)
-    print("  有歌词 %d 首，纯音乐 %d 首，取不到 %d 首" % (有词, 纯音, 取不到))
+    print("  有歌词 %d 首（其中带翻译 %d），纯音乐 %d 首，取不到 %d 首" % (有词, 有译, 纯音, 取不到))
 
     if 只看 or 只词:
         if 只词:

@@ -38,7 +38,7 @@ body.夜空侧栏 {
   background: var(--帐夜);
 }
 
-/* 手机竖屏：先弹全站的「请横屏」提示（转屏.css）；点了「继续竖屏看」就走文件末尾的竖屏版式 */
+/* 手机竖屏：走文件末尾的竖屏版式（「请横屏」提示已去掉，竖屏适配好了） */
 
 /* ============================================================ 侧栏：夏夜封面 */
 body.夜空侧栏 .侧栏 {
@@ -1084,6 +1084,15 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 }
 
 .帐借书行 dd b { font-family: var(--帐衬线); font-size: 19px; font-weight: 700; padding-right: 3px; }
+
+/* 一级用户的小注：站长授权过的说明，写在借书卡下面一行铅笔字 */
+.帐一级注 {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #6c5a3a;
+}
+.帐一级注 a { color: var(--帐红); border-bottom: 1px dashed currentColor; }
 
 /* 方章盖在卡片右下角外沿，一半压在卡上一半落在纸上，不挡数字 */
 .帐方章 {
@@ -3201,6 +3210,36 @@ body.手帐页 .主区 ::selection { background: rgba(255, 210, 90, .62); color:
 
 /* 友链：一张张贴着胶带的名片 */
 .帐安下半 { margin-top: 56px; scroll-margin-top: 20px; }
+
+/* 私藏书签：只给站长和一级用户看的收藏。
+   整枚书签微微透一点米黄底，名字后面盖一枚红色小戳 ——
+   和手帐里「这一页是私人笔记」的感觉一致，不用锁图标（emoji 风格和墨线不搭）。 */
+.帐隐藏说明 {
+  margin: -6px 0 18px;
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  color: var(--帐墨浅);
+}
+.帐隐藏说明 b { color: var(--帐红); font-family: var(--帐衬线); }
+
+.帐书签.私藏 { background: rgba(207, 79, 57, .05); border-radius: 4px; }
+.帐书签.私藏:hover { background: rgba(207, 79, 57, .1); }
+
+.帐私藏戳 {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px 0;
+  border: 1.5px solid rgba(207, 79, 57, .75);
+  border-radius: 3px;
+  font-family: var(--帐楷);
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--帐红);
+  transform: rotate(-4deg) translateY(-1px);
+  opacity: .85;
+}
 
 .帐伙伴们 {
   display: grid;

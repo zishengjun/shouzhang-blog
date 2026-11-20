@@ -40,6 +40,9 @@
   和最终文章页完全一致（裸 HTML、围栏补救、媒体语法都在里面）。
   放在「写主」旁边独立成栏，编辑区不被挤窄；默认收起来，
   想对照的时候按 Ctrl+P 或点顶部的开关展开。
+  注意：hidden 必须配 [hidden]{display:none}（见 后台.css）——
+  .预览区 自带 display:flex，会盖掉浏览器对 hidden 的默认 display:none，
+  安卓上「关掉预览」时这块米色空纸照样铺在页面中间（用户截图的 bug）。
   {% endcomment %}
   <section class="预览区" id="预览区" hidden>
     <div class="预览头">

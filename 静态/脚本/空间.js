@@ -129,27 +129,32 @@
 
   // 进来先跟账号对一次账
   function 对账() {
-    if (!址_已装 || !window.fetch) return;
+    if (!址_已装 || !window.fetch) { 清下架(); return; }
     fetch(址_已装, { credentials: "same-origin" })
       .then(function (回) { return 回.ok ? 回.json() : null; })
       .then(function (果) {
-        if (!果 || !果.登录) return;          // 没登录：只留本地那份
+        if (!果 || !果.登录) { 清下架(); return; }   // 没登录：本地那份也要做下架清理
         登录着 = true;
 
         var 本地 = 读已装();
         var 账号 = Array.isArray(果.已装) ? 果.已装 : [];
         var 变了 = false;
 
-        // 账号有、本地没有 → 补进来
+        // 账号有、本地没有 → 补进来（下架的键在 应用们 里找不到，画不出纸，
+        // 但记录留着 —— 重新上架就回来）
         账号.forEach(function (键) {
           if (本地.indexOf(键) < 0) { 本地.push(键); 变了 = true; }
         });
-        写存(存键_已装, JSON.stringify(本地));
 
-        // 本地有、账号没有 → 传上去
+        // 本地有、账号没有 → 传上去。只传清单里真有的：
+        // 下架的键服务器不收（400），别每次进页面都白撞一遍
         本地.forEach(function (键) {
-          if (账号.indexOf(键) < 0) 同步到账号(键, "装");
+          if (账号.indexOf(键) < 0 && 找应用(键)) 同步到账号(键, "装");
         });
+
+        // 下架清理（登录与否都要做）
+        if (清下架()) 变了 = true;
+        写存(存键_已装, JSON.stringify(本地));
 
         // 补进来的那些要画成标签页（不然只在数据里，看不见）
         if (变了) {
@@ -161,7 +166,38 @@
           刷货架();
         }
       })
-      .catch(function () { /* 取不到就算了，本地那份照常用 */ });
+      .catch(function () { 清下架(); /* 取不到就算了，本地那份照常用 */ });
+  }
+
+  // 下架清理：清单（应用们）里已经没了的键，把画出来的签和纸收走。
+  // 注意不能用 塞回纸()：那是「撕纸=卸载」，会把本地和账号记录删掉。
+  // 下架要的是「纸收走、记录留着」—— 站长重新上架，纸自动回来。
+  // 返回有没有真的收走东西。
+  function 清下架() {
+    var 收了 = false;
+    读已装().forEach(function (键) {
+      var 纸 = 找纸(键);
+      if (!找应用(键) && 纸) {
+        var 是不是当前 = 纸.classList.contains("当前");
+        var 框 = 纸.querySelector("iframe");
+        if (框) {
+          框.removeAttribute("src");
+          try { 框.src = "about:blank"; } catch (错) { /* 忽略 */ }
+          框.removeAttribute("src");
+        }
+        var 签 = document.getElementById("签-" + 键);
+        if (签) 签.remove();
+        纸.remove();
+        if (是不是当前) {
+          标签状态("");
+          填袋正("");
+          重选一张();
+        }
+        收了 = true;
+      }
+    });
+    if (收了) { 排一排(); 刷货架(); }
+    return 收了;
   }
 
   // ---------------- 时钟

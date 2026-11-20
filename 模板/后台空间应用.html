@@ -1,0 +1,99 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}空间应用{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+空间应用 = 前台「网站空间」商店里的货架。
+上架/下架在这里点，应用本体（zip/HTML/服务包）在编辑页传。
+下架是彻底式：商店不显示、不能再装、已装用户的纸也收走 —— 但安装记录保留，
+重新上架，装过的人袋里那张纸自动回来。
+{% endcomment %}
+<div class="区块">
+  <span class="区块圆 粉">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M3 9h18v11H3z"/><path d="M3 9l2-5h14l2 5"/><path d="M9 13h6"/>
+    </svg>
+  </span>
+  空间应用
+  <span class="区块数">共 {{ 应用们|length }} 个</span>
+</div>
+
+<p class="说明" style="margin:-6px 0 14px">
+  前台「空间」页商店里的货架。静态应用传 zip 或单个 HTML 就能上架；
+  要跑后端进程的选「服务」类型，传包后点「部署」，走独立端口和隧道。
+  <b>下架 = 全员收走</b>（装过的记录还在，重新上架就回来）。
+</p>
+
+<div class="白卡">
+  <h3 class="白卡题">
+    货架
+    <a class="按钮 主" style="float:right;margin-top:-4px" href="{% url '新建空间应用' %}">＋ 上架新应用</a>
+  </h3>
+  {% if 应用们 %}
+  <table class="媒体表">
+    <thead>
+      <tr>
+        <th>应用</th>
+        <th class="窄藏">类型</th>
+        <th class="窄藏">装着的人</th>
+        <th class="窄藏">状态</th>
+        <th class="窄藏">排序</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for 应用 in 应用们 %}
+      <tr>
+        <td class="媒体名">
+          <span class="药丸" style="background:{{ 应用.色 }};color:#fff">{{ 应用.符号 }}</span>
+          <a href="{% url '编辑空间应用' 应用.pk %}">{{ 应用.名 }}</a>
+          <small style="color:#93a9b8">{{ 应用.键 }}</small>
+        </td>
+        <td class="窄藏">
+          {% if 应用.类型 == '服务' %}<span class="药丸 绿">服务</span>
+          {% elif 应用.类型 == '静态' %}<span class="药丸">静态</span>
+          {% else %}<span class="药丸">未做</span>{% endif %}
+          {% if 应用.自带 %}<span class="药丸">自带</span>{% endif %}
+        </td>
+        <td class="窄藏"><span class="药丸">{{ 应用.装数 }}</span></td>
+        <td class="窄藏">
+          {% if 应用.上架 %}<span class="药丸 绿">上架中</span>{% else %}<span class="药丸 粉">已下架</span>{% endif %}
+        </td>
+        <td class="窄藏">
+          <form class="行表单 排序框" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="动作" value="排序">
+            <input type="hidden" name="编号" value="{{ 应用.pk }}">
+            <input type="number" name="排序" value="{{ 应用.排序 }}" aria-label="排序">
+            <button type="submit">改</button>
+          </form>
+        </td>
+        <td>
+          <span class="行钮们">
+            <a class="行钮" href="{% url '编辑空间应用' 应用.pk %}">编辑</a>
+            {% if 应用.键 != '商店' %}
+            <form class="行表单" method="post">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="上下架">
+              <input type="hidden" name="编号" value="{{ 应用.pk }}">
+              <button class="行钮" type="submit">{% if 应用.上架 %}下架{% else %}上架{% endif %}</button>
+            </form>
+            <form class="行表单" method="post"
+                  onsubmit="return confirm('删掉「{{ 应用.名|escapejs }}」？\n所有人（{{ 应用.装数 }} 人）的安装记录一起删。\n{% if 应用.类型 == '服务' %}服务进程、隧道、云端规则也会拆掉。\n{% endif %}这个动作不能撤销。')">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="删除">
+              <input type="hidden" name="编号" value="{{ 应用.pk }}">
+              <button class="行钮 险" type="submit">删</button>
+            </form>
+            {% endif %}
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="空行">货架空着，右上角建一个吧。</div>
+  {% endif %}
+</div>
+{% endblock %}

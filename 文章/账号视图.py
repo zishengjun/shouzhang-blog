@@ -48,14 +48,21 @@ def 安全下一步(值, 默认=""):
 
 
 def 去哪(用户, 下一步=""):
-    """登录成功后按身份分流：站长进写作后台，访客回他刚才在的地方。
+    """登录成功后按身份分流：站长进写作后台，一级用户进安利管理，
+    访客回他刚才在的地方。
 
     跳转一律用 URL 名字（reverse），别写死 "/我的/" —— 中文路径在重定向头里
     会被百分号编码，测试和日志里对不上，也不利于换部署前缀。
     """
     if 下一步:
         return 下一步
-    return reverse("后台首页") if 用户.is_staff else reverse("我的账户")
+    if 用户.is_staff:
+        return reverse("后台首页")
+    from .models import 取用户等级
+
+    if 取用户等级(用户) == 1:
+        return reverse("后台安利")
+    return reverse("我的账户")
 
 
 def _补通用(请求, 数据):
@@ -254,9 +261,10 @@ def 我的账户(请求):
     我的点赞 = (
         点赞.objects.filter(用户=请求.user).select_related("文章", "文章__分类").order_by("-时间")
     )
-    from .models import 签到, 签到天数
+    from .models import 签到, 签到天数, 取用户等级
 
     今天 = date.today()
+    等级 = 取用户等级(请求.user)
     数据 = {
         "我的留言": 我的留言,
         "我的点赞": 我的点赞,
@@ -267,6 +275,7 @@ def 我的账户(请求):
         "签到天数": 签到天数(请求.user),
         "今天签了": 签到.objects.filter(用户=请求.user, 日期=今天).exists(),
         "签到格": 签到窗口(请求.user),
+        "用户等级": 等级,
     }
     return render(请求, "我的账户.html", _补通用(请求, dict(数据, 栏目="我的账户")))
 
@@ -309,19 +318,22 @@ def 点赞按钮(请求, 别名):
 #   前端拿账号的表跟本地的比，本地多出来的逐个 POST 上来。
 #   反过来（账号有、本地没有）直接补进本地列表就行，不用发请求。
 #
-# 为什么按「应用键」存、不建外键：应用清单是 文章/views.py 里的一个 Python 列表
-#   （空间应用表），不是数据库表。键就是那个列表里的唯一标识。
+# 为什么按「应用键」存、不建外键：应用定义在 空间应用 表里，
+#   但安装记录只存键字符串 —— 下架、删应用都不牵连安装记录，
+#   重新上架时老用户装过的自动回来。
 
 
 def 合法应用键(键):
-    """只接受清单里真有的键，挡掉乱塞的字符串（最多 40 字，和模型的字段一样长）。"""
-    from .views import 空间应用表
+    """只接受清单里真有且上架的键，挡掉乱塞的字符串（最多 40 字，和模型的字段一样长）。
+
+    下架的应用不认「装」（彻底式下架：不能再装）；「卸」在视图里不经过这里。
+    """
+    from .models import 空间应用
 
     if not isinstance(键, str) or not 键 or len(键) > 40:
         return None
-    for 应用 in 空间应用表:
-        if 应用["键"] == 键:
-            return 键
+    if 空间应用.objects.filter(键=键, 上架=True).exists():
+        return 键
     return None
 
 
@@ -352,20 +364,24 @@ def 空间装了(请求):
             {"ok": False, "未登录": True, "去": reverse("登录")}, status=401
         )
 
-    键 = 合法应用键(请求.POST.get("键"))
-    if not 键:
-        return JsonResponse({"ok": False, "错": "没有这个应用"}, status=400)
-
     动作 = 请求.POST.get("动作") or "装"
+    原键 = (请求.POST.get("键") or "").strip()
 
     if 动作 == "卸":
-        空间安装.objects.filter(用户=请求.user, 应用键=键).delete()
-        装上 = False
-    else:
-        try:
-            空间安装.objects.get_or_create(用户=请求.user, 应用键=键)
-        except IntegrityError:
-            pass  # 同时来了两下，另一条已经建好，当作已装
-        装上 = True
+        # 卸不要求应用还在架上：下架后用户清本地记录时也要能删掉账号那份。
+        # 只做长度/类型校验，不查清单。
+        if not 原键 or len(原键) > 40:
+            return JsonResponse({"ok": False, "错": "没有这个应用"}, status=400)
+        空间安装.objects.filter(用户=请求.user, 应用键=原键).delete()
+        return JsonResponse({"ok": True, "装上": False, "键": 原键})
 
-    return JsonResponse({"ok": True, "装上": 装上, "键": 键})
+    键 = 合法应用键(原键)
+    if not 键:
+        return JsonResponse({"ok": False, "错": "没有这个应用（可能已下架）"}, status=400)
+
+    try:
+        空间安装.objects.get_or_create(用户=请求.user, 应用键=键)
+    except IntegrityError:
+        pass  # 同时来了两下，另一条已经建好，当作已装
+
+    return JsonResponse({"ok": True, "装上": True, "键": 键})

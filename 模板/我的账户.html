@@ -36,6 +36,13 @@
         <path d="M1 9c8-2.5 18-3 30-1.6 4 .4 7.5.6 12 .2"/><path d="M36 3.5c2.6 1.6 5 3.3 7.2 4.8-2.3 1.4-4.6 3.2-6.8 5"/>
       </svg>
     </a>
+    {% elif 用户等级 == 1 %}
+    <a class="帐翻开" href="{% url '后台安利' %}">
+      去安利管理
+      <svg width="46" height="16" viewBox="0 0 46 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M1 9c8-2.5 18-3 30-1.6 4 .4 7.5.6 12 .2"/><path d="M36 3.5c2.6 1.6 5 3.3 7.2 4.8-2.3 1.4-4.6 3.2-6.8 5"/>
+      </svg>
+    </a>
     {% endif %}
   </header>
 
@@ -143,12 +150,15 @@
         <h2 class="帐卡题">我的档案 <small>account</small></h2>
         <dl>
           <div class="帐借书行"><dt>账号</dt><dd>{{ 请求.user.username }}</dd></div>
-          <div class="帐借书行"><dt>身份</dt><dd>{% if 请求.user.is_staff %}站长{% else %}访客{% endif %}</dd></div>
+          <div class="帐借书行"><dt>身份</dt><dd>{% if 请求.user.is_staff %}站长{% elif 用户等级 == 1 %}一级用户{% else %}访客{% endif %}</dd></div>
           <div class="帐借书行"><dt>留言</dt><dd><b>{{ 留言数 }}</b>条</dd></div>
           <div class="帐借书行"><dt>点赞</dt><dd><b>{{ 点赞数 }}</b>篇</dd></div>
           <div class="帐借书行"><dt>加入</dt><dd>{{ 请求.user.date_joined|date:"Y.n.j" }}</dd></div>
         </dl>
-        <span class="帐方章">梦夏友人</span>
+        {% if 用户等级 == 1 and not 请求.user.is_staff %}
+        <p class="帐一级注">站长授权的一级用户：能看到<a href="{% url '安利' %}">安利页</a>里的私藏收藏，也能进<a href="{% url '后台安利' %}">安利管理</a>帮忙整理。</p>
+        {% endif %}
+        <span class="帐方章">{% if 用户等级 <= 1 %}梦夏知己{% else %}梦夏友人{% endif %}</span>
       </section>
 
       <section class="帐卡">

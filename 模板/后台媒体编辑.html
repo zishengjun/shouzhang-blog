@@ -27,7 +27,7 @@
         <h3 class="表单组题">{{ 组.名 }}{% if 组.提示 %}<small>{{ 组.提示 }}</small>{% endif %}</h3>
         <div class="表单格">
           {% for 字段 in 组.字段们 %}
-          <div class="表单行{% if 字段.errors %} 有错{% endif %}{% if 字段.field.widget.input_type == 'file' or 字段.name == '想说的话' or 字段.name == '推荐语' %} 宽{% endif %}">
+          <div class="表单行{% if 字段.errors %} 有错{% endif %}{% if 字段.field.widget.input_type == 'file' or 字段.name == '想说的话' or 字段.name == '推荐语' or 字段.name == '歌词翻译' %} 宽{% endif %}">
             {% if 字段.field.widget.input_type == 'checkbox' %}
             <label class="表单标">{{ 字段 }}{{ 字段.label }}</label>
             {% else %}
@@ -52,7 +52,7 @@
             {% endcomment %}
             {% if 种 == '歌' and 字段.name == '网易云编号' %}
             <div class="拉信息行">
-              <button class="按钮 次" type="button" data-拉信息="歌">🔍 拉信息（自动填歌名歌手封面歌词）</button>
+              <button class="按钮 次" type="button" data-拉信息="歌">🔍 拉信息（自动填歌名歌手封面歌词翻译）</button>
               <span class="说明" data-拉结果></span>
             </div>
             {% endif %}
@@ -75,7 +75,7 @@
       <div class="侧卡">
         <h3 class="侧卡题">{% if 种 == '安' %}图标预览{% else %}封面预览{% endif %}</h3>
         <div class="封面预览{% if 种 == '歌' or 种 == '安' %} 方{% endif %}">
-          {% if 对象.封面 %}<img src="{{ 对象.封面.url }}" alt="">{% else %}<div class="媒体预览空">{% if 种 == '歌' %}🎵{% elif 种 == '安' %}{% if 对象 %}{{ 对象.首字 }}{% else %}🔖{% endif %}{% else %}🎬{% endif %}</div>{% endif %}
+          {% if 对象.封面地址 %}<img src="{{ 对象.封面地址 }}" alt="">{% elif 对象.封面 %}<img src="{{ 对象.封面.url }}" alt="">{% else %}<div class="媒体预览空">{% if 种 == '歌' %}🎵{% elif 种 == '安' %}{% if 对象 %}{{ 对象.首字 }}{% else %}🔖{% endif %}{% else %}🎬{% endif %}</div>{% endif %}
         </div>
         <p class="说明">{% if 种 == '安' %}不传图标，前台就用名字的第一个字做一枚圆贴纸。{% else %}选了新图片，保存后这里会换。{% endif %}</p>
       </div>
@@ -190,7 +190,22 @@
           if (话 && !话.value.trim() && d.一句话) { 话.value = d.一句话; }
         }
 
-        // 封面：存进 hidden，提交时后台认它
+        // 歌词翻译：和原词一样只在空着时填
+        var 译 = 得('歌词翻译');
+        if (译 && !译.value.trim() && d.歌词翻译) { 译.value = d.歌词翻译; 填了.push('翻译'); }
+
+        // 封面外链：默认走这条（不下载到本地，官方 CDN 直连）
+        if (填('封面外链', d.封面外链)) {
+          填了.push('封面外链');
+          // 预览换成外链图，让人马上看见
+          var 预览外 = document.querySelector('.封面预览');
+          if (预览外 && d.封面外链) {
+            预览外.innerHTML = '<img src="' + d.封面外链.replace(/"/g, '&quot;') + '" alt="">';
+          }
+        }
+
+        // 封面本地图：只有后端明确下了图（d.封面 有值）才走这条老路。
+        // 现在拉信息默认不下载，这个分支基本不触发，留着兼容。
         if (d.封面) {
           var 隐 = 得('拉到的封面');
           if (!隐) {

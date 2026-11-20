@@ -50,6 +50,9 @@
 
   <!-- ============================================================ 收藏的网站 -->
   <h2 class="帐墙题"><span>我收藏的网站</span><b>{{ 收藏数 }}</b><span>处</span></h2>
+  {% if 可看隐藏 and 隐藏数 %}
+  <p class="帐隐藏说明">🔒 这一页里有 <b>{{ 隐藏数 }}</b> 处只给站长和一级用户看的收藏，书签上盖了「私藏」小戳。</p>
+  {% endif %}
   {% if 抽屉们 %}
   <div class="帐抽屉们">
     {% for 屉 in 抽屉们 %}
@@ -57,10 +60,10 @@
       <span class="帐胶带 {% cycle '薄荷' '樱粉' '柠檬' '天蓝' '薰衣草' '杏橙' %}"></span>
       <h3 class="帐卡题">{{ 屉.名 }} <small>{{ 屉.站们|length }} 处</small></h3>
       {% for 站 in 屉.站们 %}
-      <a class="帐书签" href="{{ 站.地址 }}" target="_blank" rel="noopener nofollow">
+      <a class="帐书签{% if 站.隐藏 %} 私藏{% endif %}" href="{{ 站.地址 }}" target="_blank" rel="noopener nofollow">
         <span class="帐书签标">{% if 站.封面 %}<img src="{{ 站.封面.url }}" alt="" loading="lazy">{% else %}{{ 站.首字 }}{% endif %}</span>
         <span class="帐书签文">
-          <b class="帐书签名">{{ 站.名字 }}</b>
+          <b class="帐书签名">{{ 站.名字 }}{% if 站.隐藏 %}<i class="帐私藏戳">私藏</i>{% endif %}</b>
           {% if 站.描述 %}<span class="帐书签语">{{ 站.描述 }}</span>{% endif %}
           <i class="帐书签址">{{ 站.域名 }}</i>
         </span>

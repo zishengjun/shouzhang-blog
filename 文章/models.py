@@ -1,11 +1,18 @@
 # -*- coding: utf-8 -*-
 """博客的数据模型：文章、分类、标签、友链、站点设置。"""
+import os
+import re
 from datetime import date
 
 from django.contrib.auth.models import User
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+
+
+def 统计正文字数(正文):
+    """按本站口径统计正文，去掉空白后再数字符。"""
+    return len(re.sub(r"\s", "", 正文 or ""))
 
 
 class 分类(models.Model):
@@ -121,6 +128,7 @@ class 文章(models.Model):
         help_text="浏览器地址栏里那一截。留空会自动用标题生成。",
     )
     正文 = models.TextField("正文（Markdown）", blank=True, default="")
+    字数 = models.PositiveIntegerField("字数", default=0, editable=False)
     摘要 = models.CharField(
         "摘要",
         max_length=300,
@@ -163,6 +171,15 @@ class 文章(models.Model):
         return self.标题
 
     def save(self, *args, **kwargs):
+        更新字段 = kwargs.get("update_fields")
+
+        # 正文变化时同步字数。只改发布状态、封面等字段时保留旧值，
+        # 避免把一篇长文重新扫描一遍。
+        if 更新字段 is None or "正文" in 更新字段:
+            self.字数 = 统计正文字数(self.正文)
+            if 更新字段 is not None:
+                kwargs["update_fields"] = list(set(更新字段) | {"字数"})
+
         # 别名留空就按标题生成；重名就加序号，别让保存失败
         if not self.别名:
             候选 = self.标题.strip().replace(" ", "-")[:180] or "文章"
@@ -189,9 +206,9 @@ class 文章(models.Model):
         return 渲染(self.正文)
 
     def 读时(self):
-        from 站点.工具 import 读时
-
-        return 读时(self.正文)
+        if not self.字数:
+            return 1
+        return max(1, round(self.字数 / 400))
 
     def 上一篇(self):
         return (
@@ -208,11 +225,44 @@ class 文章(models.Model):
         )
 
 
+class 安利分类(models.Model):
+    """收藏网站的分类抽屉：工具、学习、素材……后台能自己建、改名、排序。
+
+    和 心情分组 / 片单分组 是同一套做法（一张小表 + 外键 + 文本同步），
+    服务的表是 友链（种类=收藏 的那一半）。
+
+    为什么从自由文本改成表：
+        原来 友链.分组 是随手填的文本，「工具」和「工具类」会被前台当成
+        两个抽屉。改成表以后下拉里选，名字统一，后台也能改名、排序、删。
+        老的文本分组由迁移脚本自动搬进来（见 0014 迁移），不丢数据。
+    """
+
+    名字 = models.CharField("分类名", max_length=20, unique=True)
+    说明 = models.CharField("一句话说明", max_length=120, blank=True, default="")
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    建组时间 = models.DateTimeField("建组时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "安利分类（收藏网站）"
+        ordering = ["排序", "名字"]
+
+    def __str__(self):
+        return self.名字
+
+    def 站数(self):
+        return self.站们.filter(已上架=True).count()
+
+
 class 友链(models.Model):
     """侧栏「安利」页里的一条：我收藏的网站，或者小伙伴的友链。
 
     两种放同一张表（原来的「友链」表加了一个「种类」）：字段几乎一样，
     后台一套增删改查就够，前台按种类分成上下两块。
+
+    可见性（这次新加）：
+        隐藏=True 的收藏只有站长和一级用户能看到（一级用户由站长在
+        后台「用户等级」页授权，见 用户等级 表）。普通访客和未登录的人
+        在安利页上完全看不到这一条 —— 不是前台藏起来，是视图里就不查出来。
     """
 
     种类选项 = [("收藏", "我收藏的网站"), ("友链", "小伙伴的友链")]
@@ -224,9 +274,18 @@ class 友链(models.Model):
         "一句话安利", max_length=120, blank=True, default="",
         help_text="为什么推荐 / 这位小伙伴是谁。卡片上就显示这一句。",
     )
+    分类夹 = models.ForeignKey(
+        "安利分类", verbose_name="分类", blank=True, null=True,
+        on_delete=models.SET_NULL, related_name="站们",
+        help_text="工具、学习、素材……后台「安利分类」页能自己建。不选就是「没归类」",
+    )
     分组 = models.CharField(
-        "分组", max_length=20, blank=True, default="",
-        help_text="收藏的网站按它分抽屉，比如：工具、素材、学习、灵感。友链可以不填。",
+        "分组（旧文本，自动同步）", max_length=20, blank=True, default="",
+        help_text="由上面的「分类」自动同步，一般不用手改",
+    )
+    隐藏 = models.BooleanField(
+        "只给站长和一级用户看", default=False,
+        help_text="打开后，普通访客和没登录的人在安利页看不到这一条",
     )
     封面 = models.ImageField(
         "图标 / 头像", upload_to="安利/", blank=True, null=True,
@@ -243,6 +302,18 @@ class 友链(models.Model):
     def __str__(self):
         return self.名字
 
+    def save(self, *args, **kwargs):
+        """把外键 分类夹 的名字同步回 分组 这一列。理由同 歌曲.save()：
+        前台和老代码读的是文本列，外键改名后不同步就会两边打架。"""
+        字段们 = kwargs.get("update_fields")
+        if 字段们 is None or "分类夹" in 字段们:
+            新值 = self.分类夹.名字 if self.分类夹_id else ""
+            if self.分组 != 新值:
+                self.分组 = 新值
+                if 字段们 is not None:
+                    kwargs["update_fields"] = list(字段们) + ["分组"]
+        super().save(*args, **kwargs)
+
     def 来源(self):
         """后台列表里那一列：放在哪一块。和歌单 / 片单的「来源」列共用一个位置。"""
         return self.种类
@@ -257,6 +328,65 @@ class 友链(models.Model):
     def 首字(self):
         """没传图标时，用名字的第一个字（英文转大写）。"""
         return (self.名字.strip()[:1] or "✦").upper()
+
+
+# ================================================================ 用户等级
+# 站长之外把用户分成两级：
+#   二级（默认）：普通注册用户，能留言、点赞、签到 —— 和以前一样
+#   一级（站长授权）：能看安利页里「隐藏」的收藏，能进安利管理的后台页
+# 站长本人（is_staff）不受这张表限制，永远全都能看。
+#
+# 为什么单独一张表而不是给 User 加字段 / 用 Django 的 Group：
+#   · 不动 auth_user 表结构，Django 升级、换认证后端都不受影响
+#   · 授权要记「谁授的、什么时候」，Group 表达不了
+#   · 没建记录的用户一律按二级处理，老用户零迁移
+用户等级选项 = [(1, "一级用户（站长授权）"), (2, "二级用户（普通）")]
+
+
+class 用户等级(models.Model):
+    """一个用户的等级记录。只有站长在后台点「授权」才会建这张表的行。"""
+
+    用户 = models.OneToOneField(
+        User, verbose_name="账号", on_delete=models.CASCADE, related_name="等级记录",
+    )
+    等级 = models.PositiveSmallIntegerField("等级", choices=用户等级选项, default=2)
+    授权人 = models.ForeignKey(
+        User, verbose_name="谁授的权", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="授权记录集",
+    )
+    备注 = models.CharField("备注", max_length=120, blank=True, default="",
+                            help_text="只给站长自己看，比如：现实里的朋友")
+    授权时间 = models.DateTimeField("授权时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "用户等级"
+        ordering = ["等级", "-授权时间"]
+
+    def __str__(self):
+        return "%s（%s级）" % (self.用户.username, self.等级)
+
+
+def 取用户等级(用户):
+    """这个人算几级。站长永远按 0（最高）算；没登录 / 没记录都是 2。
+
+    返回 0 / 1 / 2，数字越小权限越大 —— 判断「能不能看隐藏收藏」
+    就写成 取用户等级(人) <= 1，以后要加三级四级也不用改判断式。
+    """
+    if not 用户 or not 用户.is_authenticated:
+        return 2
+    if 用户.is_staff:
+        return 0
+    记录 = getattr(用户, "等级记录", None)
+    if 记录 is None:
+        try:
+            记录 = 用户等级.objects.filter(用户=用户).first()
+        except Exception:
+            return 2
+    return 记录.等级 if 记录 else 2
+
+
+def 能看隐藏收藏(用户):
+    return 取用户等级(用户) <= 1
 
 
 class 留言(models.Model):
@@ -461,6 +591,10 @@ class 歌曲(models.Model):
         help_text="mp3 / ogg / m4a / flac / wav / aac",
     )
     封面 = models.ImageField("唱片封面", upload_to="音乐封面/", blank=True, null=True)
+    封面外链 = models.URLField(
+        "封面外链", max_length=400, blank=True, default="",
+        help_text="官方封面直链（网易云 picUrl）。填了它就不用下载图片到本地；本地封面优先于外链。",
+    )
     # 心情从「写死的 choices」换成外键指向 心情分组。
     # 为什么保留原来的 心情 文本列不删：
     #   前台（views / 模板 / JS）现在读的是 歌.心情 这个**字符串**，
@@ -483,6 +617,10 @@ class 歌曲(models.Model):
     时长 = models.PositiveIntegerField("时长（秒）", default=0, help_text="本地音频导入时自动填，用于列表显示和进度条")
     # 歌词原样存 LRC 文本（带 [mm:ss.xx] 时间轴）。空 = 没歌词，前台显示「纯音乐，请欣赏」
     歌词 = models.TextField("歌词（LRC）", blank=True, default="")
+    歌词翻译 = models.TextField(
+        "歌词翻译（LRC）", blank=True, default="",
+        help_text="网易云 tlyric，时间轴和原词对齐。前台歌词卡的「对照 / 译」两档认这一栏。",
+    )
     # 为什么单独一栏而不是每次请求接口现取：
     #   歌词是「一首歌一份、基本不变」的数据，现取等于每个访客每次听歌都往网易云打一次，
     #   既慢又容易被限流（实测并发十来次就 503）。导一次存下来，前台零延迟。
@@ -542,6 +680,25 @@ class 歌曲(models.Model):
         播放器换源），写成方法省得每处重复，也免得哪天规则变了漏改。
         """
         return bool(self.音频)
+
+    def 封面地址(self):
+        """给 <img> / background-image 用的封面 URL。
+
+        优先本地图（自己传的 / 以前提取的），没有就用官方外链。
+        实测网易云 p*.music.126.net 和 B 站 i*.hdslb.com 的图片
+        在浏览器里不带 Referer 也能直连（2026-11 验证过），
+        所以外链可以直接给访客用，不必先下载到本地。
+        外链统一 https，并给网易云图加尺寸参数省流量。
+        """
+        if self.封面:
+            return self.封面.url
+        链 = (self.封面外链 or "").strip()
+        if not 链:
+            return ""
+        链 = 链.replace("http://", "https://", 1)
+        if "music.126.net" in 链 and "?" not in 链:
+            链 += "?param=600y600"
+        return 链
 
 
 class 歌单(models.Model):
@@ -634,6 +791,10 @@ class 推荐视频(models.Model):
         help_text="mp4 / webm / ogv / mov / m4v",
     )
     封面 = models.ImageField("封面", upload_to="视频封面/", blank=True, null=True)
+    封面外链 = models.URLField(
+        "封面外链", max_length=400, blank=True, default="",
+        help_text="官方封面直链（B 站 pic）。填了它就不用下载图片到本地；本地封面优先于外链。",
+    )
     # 出处：B 站的片子要写清是谁做的、原页在哪。
     # 为什么单独两栏而不是从 BV 号临时拼：作者名得显示出来（BV 号人看不懂），
     # 而「点一下去原页」需要一个能点的链接；以后换平台（比如搬运自 YouTube）
@@ -690,6 +851,14 @@ class 推荐视频(models.Model):
 
     def 来源(self):
         return "本地" if self.视频文件 else "B站"
+
+    def 封面地址(self):
+        """给 <img> / background-image 用的封面 URL。本地优先，其次官方外链。
+        理由同 歌曲.封面地址()：B 站 i*.hdslb.com 的图不带 Referer 也能直连。"""
+        if self.封面:
+            return self.封面.url
+        链 = (self.封面外链 or "").strip()
+        return 链.replace("http://", "https://", 1) if 链 else ""
 
     def save(self, *args, **kwargs):
         """把外键 片单夹 的名字同步回 片单 这一列。理由同 歌曲.save()。"""
@@ -758,8 +927,8 @@ class 空间安装(models.Model):
         GET 里比对，把本地多出来的 POST 上来）。所以这里只存「登录用户」的。
 
     存的是「应用键」而不是外键：
-        应用本身定义在 文章/views.py 的 空间应用表 里（一个 Python 列表，不是表）。
-        键是那个列表里的唯一标识，改列表、加应用都不用动数据库结构。
+        应用定义在 空间应用 表里，但这里只存键字符串 —— 下架、删应用
+        都不牵连安装记录，重新上架时老用户装过的自动回来。
     """
 
     用户 = models.ForeignKey(User, verbose_name="账号", on_delete=models.CASCADE,
@@ -777,3 +946,116 @@ class 空间安装(models.Model):
 
     def __str__(self):
         return "%s 装了 %s" % (self.用户.username, self.应用键)
+
+
+# ================================================================ 网站空间：应用本身（商店货架）
+class 空间应用(models.Model):
+    """商店里的一个应用。以前是 views.py 里写死的 空间应用表（Python 列表），
+    现在搬进数据库 —— 后台就能上架 / 下架 / 改说明，不用改代码不用重启。
+
+    「空间安装」存的还是 应用键 字符串，跟这张表松耦合：
+        键创建后不许改（改了老用户装过的记录就对不上了）；
+        下架不删安装记录 —— 重新上架，装过的人袋里那张纸自动回来。
+
+    三种类型：
+        静态   —— 纯前端。文件要么在 静态/ 下（老应用，路径=登记），
+                  要么后台传 zip/HTML 解压进 上传/空间应用/<键>/（路径=包）。
+                  浏览器 iframe 里直接跑，不需要任何进程。
+        服务   —— 要跑后端进程的（Flask/Node/...）。文件解压进 F:\\空间应用\\<键>\\，
+                  由 frp-blog 那套 site-run.py 启动，走独立端口 + frp 隧道，
+                  iframe 地址是公网入口 https://47.107.31.94/<站名>/。
+        未做   —— 占位（留言板、照片墙这种「还没做」的白纸）。
+    """
+
+    类型选项 = [("静态", "静态（前端文件）"), ("服务", "服务（要跑进程）"), ("未做", "还没做")]
+
+    键 = models.CharField("应用键", max_length=40, unique=True,
+                          help_text="唯一标识，创建后不要改：用户「已装」记录存的就是它")
+    名 = models.CharField("名字", max_length=40)
+    符号 = models.CharField("签上那个字", max_length=4, default="纸")
+    色 = models.CharField("签的底色", max_length=9, default="#4a7fb5")
+    说明 = models.CharField("商店卡片介绍", max_length=200, blank=True, default="")
+    类型 = models.CharField("类型", max_length=4, choices=类型选项, default="静态")
+    自带 = models.BooleanField("自带", default=False,
+                               help_text="不用装、一进空间页就有（一般只有商店说明纸）")
+    大 = models.BooleanField("体量大", default=False,
+                             help_text="要占满屏玩的应用，给「全屏玩」档")
+    上架 = models.BooleanField("上架", default=True,
+                               help_text="下架 = 商店不显示、不能再装、已装用户的纸也收走（记录保留）")
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+
+    # ---- 静态：文件在哪
+    来源 = models.CharField("文件来源", max_length=4, blank=True, default="",
+                            choices=[("登记", "手动放静态目录"), ("包", "后台上传的包")])
+    静态路径 = models.CharField("静态目录下的路径", max_length=200, blank=True, default="",
+                                help_text="来源=登记时用，如 空间/贪吃蛇.html")
+    入口文件 = models.CharField("包里的入口文件", max_length=200, blank=True, default="",
+                                help_text="来源=包时用，如 入口.html 或 游戏/index.html")
+    包版本 = models.IntegerField("包版本", default=0,
+                                 help_text="每传一次包 +1，拼在地址 ?v= 后面让浏览器拿新的")
+
+    # ---- 服务：怎么跑（复用 frp-blog 的 new-pysite / start-all / site-guard 体系）
+    服务名 = models.CharField("站点名（ASCII）", max_length=30, blank=True, default="",
+                              help_text="frp-blog 体系只认字母数字下划线短横线，如 kongjian-liuyan")
+    启动方式 = models.CharField("启动方式", max_length=4, blank=True, default="",
+                                choices=[("入口", "Python 入口文件"), ("命令", "任意命令")])
+    入口 = models.CharField("入口文件", max_length=120, blank=True, default="",
+                            help_text="如 app.py（WSGI 对象默认找 app/application）")
+    命令 = models.CharField("启动命令", max_length=300, blank=True, default="",
+                            help_text='如 node server.js；端口用占位符 {port}')
+    对象名 = models.CharField("WSGI 对象名", max_length=40, blank=True, default="",
+                              help_text="不叫 app 时才填")
+    解释器 = models.CharField("解释器路径", max_length=200, blank=True, default="",
+                              help_text="留空用站点同款 Python 3.15")
+    本机端口 = models.IntegerField("本机端口", default=0)
+    云端端口 = models.IntegerField("云端端口", default=0)
+    要运行 = models.BooleanField("要运行", default=False,
+                                 help_text="后台「启动/停止」改的就是它；守护脚本按它决定拉不拉起")
+
+    建时间 = models.DateTimeField("上架时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "空间应用"
+        ordering = ["排序", "id"]
+
+    def __str__(self):
+        return self.名
+
+    def 包目录(self):
+        """上传包解压后的落点（相对 MEDIA_ROOT）。"""
+        from django.conf import settings
+
+        return os.path.join(str(settings.MEDIA_ROOT), "空间应用", self.键)
+
+    def 服务目录(self):
+        """服务类应用的项目目录（frp-blog 体系的 -Dir）。"""
+        return os.path.join("F:\\空间应用", self.键)
+
+    def 前台地址(self):
+        """iframe 该指向哪。空串 = 还没做（前台画白纸）。"""
+        from django.conf import settings
+        from django.templatetags.static import static
+
+        if not self.上架:
+            return ""
+        if self.类型 == "静态":
+            if self.来源 == "包" and self.入口文件:
+                return "%s空间应用/%s/%s?v=%d" % (
+                    settings.MEDIA_URL, self.键, self.入口文件, self.包版本)
+            if self.来源 == "登记" and self.静态路径:
+                return static(self.静态路径)
+            return ""
+        if self.类型 == "服务" and self.服务名:
+            # 服务走独立站点入口（IP 域名 + 站名前缀），必须 https：
+            # 博客页面是 https，iframe 里嵌 http 会被浏览器当混合内容拦掉。
+            return "https://47.107.31.94/%s/" % self.服务名
+        return ""
+
+    def 给前台(self):
+        """视图传给模板 / 空间.js 的那份字典（字段名和老的 空间应用表 一致，
+        前端不用改就能吃）。"""
+        return {
+            "键": self.键, "名": self.名, "符号": self.符号, "色": self.色,
+            "说明": self.说明, "自带": self.自带, "大": self.大,
+            "地址": self.前台地址(),
+        }

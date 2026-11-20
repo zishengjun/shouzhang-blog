@@ -71,8 +71,8 @@
           <span class="帐胶带 柠檬 左角"></span>
           <span class="帐胶带 天蓝 右角"></span>
           <div class="院画面" id="院画面">
-            <button class="院海报{% if not 当前片.封面 %} 无封面{% endif %}" type="button" id="开映钮"
-                    {% if 当前片.封面 %}style="background-image:url('{{ 当前片.封面.url }}')"{% endif %}
+            <button class="院海报{% if not 当前片.封面地址 %} 无封面{% endif %}" type="button" id="开映钮"
+                    {% if 当前片.封面地址 %}style="background-image:url('{{ 当前片.封面地址 }}')"{% endif %}
                     {% if not 当前片 %}disabled{% endif %}>
               <span class="院开映"><i>▶</i>{% if 当前片 %}开映{% else %}暂无放映{% endif %}</span>
             </button>
@@ -212,9 +212,9 @@
               <b>厅</b>
             </span>
             <span class="票身">
-              <span class="票图{% if not 张.篇.封面 %} 空{% endif %}"
-                    {% if 张.篇.封面 %}style="background-image:url('{{ 张.篇.封面.url }}')"{% endif %}>
-                {% if not 张.篇.封面 %}<i>{{ 张.篇.标题|slice:":1" }}</i>{% endif %}
+              <span class="票图{% if not 张.篇.封面地址 %} 空{% endif %}"
+                    {% if 张.篇.封面地址 %}style="background-image:url('{{ 张.篇.封面地址 }}')"{% endif %}>
+                {% if not 张.篇.封面地址 %}<i>{{ 张.篇.标题|slice:":1" }}</i>{% endif %}
               </span>
               <span class="票字">
                 <b class="票名">{{ 张.篇.标题 }}</b>

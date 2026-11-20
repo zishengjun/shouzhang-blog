@@ -1,0 +1,113 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}安利分类{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+安利分类：收藏网站的抽屉（工具 / 学习 / 素材……）。
+和 心情分组 / 片单分组 是同一套玩法：左边建，右边改 / 删 / 排序。
+删掉一个分类，收藏本身不动，只是变回「没归类」（前台落进「随手收藏」抽屉）。
+站长和一级用户都能管这一页。
+{% endcomment %}
+<div class="区块">
+  <span class="区块圆 粉">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><circle cx="19" cy="17" r="2.5"/>
+    </svg>
+  </span>
+  安利分类
+  <span class="区块数">共 {{ 组们|length }} 个分类 · 收藏 {{ 总量 }} 处{% if 隐藏数 %} · 私藏 {{ 隐藏数 }} 处{% endif %}</span>
+</div>
+
+<p class="说明" style="margin:-6px 0 14px">
+  收藏的网站按分类装进前台安利页的抽屉，比如：工具、学习、素材、灵感。
+  删掉一个分类，收藏还在，只是变回「没归类」。
+</p>
+
+<div class="双栏 分组双栏">
+
+  <div class="白卡">
+    <h3 class="白卡题">新建分类</h3>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="动作" value="新增">
+      <div class="表单行">
+        <label class="表单标">分类名</label>
+        <input class="输入" type="text" name="名字" required maxlength="20" placeholder="比如：工具类">
+      </div>
+      <div class="表单行">
+        <label class="表单标">一句话说明（可不填）</label>
+        <input class="输入" type="text" name="说明" maxlength="120" placeholder="只给你自己看，前台不显示">
+      </div>
+      <button class="按钮 主" type="submit" style="width:100%">建这个分类</button>
+      <p class="说明" style="margin-top:10px">
+        建好以后，去「<a href="{% url '后台安利' %}">安利管理</a>」加收藏的时候，
+        下拉里就能直接选它了。已有的收藏也能在列表里勾选后批量改过去。
+      </p>
+    </form>
+  </div>
+
+  <div class="白卡">
+    <h3 class="白卡题">
+      已有的分类
+      <span style="font-weight:400;font-size:12.5px;color:#93a9b8">点数量可以跳到筛好这一组的列表</span>
+    </h3>
+    {% if 组们 %}
+    <table class="媒体表">
+      <thead>
+        <tr>
+          <th>分类</th>
+          <th class="窄藏">数量</th>
+          <th class="窄藏">排序</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for 组 in 组们 %}
+        <tr>
+          <td class="媒体名">
+            <form method="post" class="歌单改名">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="改名">
+              <input type="hidden" name="编号" value="{{ 组.pk }}">
+              <input class="输入" type="text" name="名字" value="{{ 组.名字 }}" maxlength="20" aria-label="分类名">
+              <input class="输入" type="text" name="说明" value="{{ 组.说明 }}" maxlength="120" placeholder="一句话说明" aria-label="说明">
+              <button class="按钮 次" type="submit">保存</button>
+            </form>
+          </td>
+          <td class="窄藏">
+            {% if 组.条数 %}
+            <a class="药丸 绿" href="{% url '后台安利' %}?栏=收藏&类={{ 组.pk }}" title="看这一组">{{ 组.条数 }}</a>
+            {% else %}
+            <span class="药丸">0</span>
+            {% endif %}
+          </td>
+          <td class="窄藏">
+            <form class="行表单 排序框" method="post">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="排序">
+              <input type="hidden" name="编号" value="{{ 组.pk }}">
+              <input type="number" name="排序" value="{{ 组.排序 }}" aria-label="排序">
+              <button type="submit">改</button>
+            </form>
+          </td>
+          <td>
+            <span class="行钮们">
+              <form class="行表单" method="post"
+                    onsubmit="return confirm('删掉分类「{{ 组.名字|escapejs }}」？\n里面的收藏不会被删，只是变回「没归类」。')">
+                {% csrf_token %}
+                <input type="hidden" name="动作" value="删除">
+                <input type="hidden" name="编号" value="{{ 组.pk }}">
+                <button class="行钮 险" type="submit">删</button>
+              </form>
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="空行">还没有分类，左边建一个吧（比如：工具类、学习类、其他）</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

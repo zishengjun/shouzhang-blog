@@ -147,8 +147,8 @@ emo时间 = 深夜来信（第五版）。
                   <span class="台信手">{{ 歌.歌手|default:"不知名的歌手" }}</span>
                 </span>
                 <span class="台信时">{{ 歌.时长显示|default:"—" }}</span>
-                <span class="台邮票{% if not 歌.封面 %} 空{% endif %}" aria-hidden="true"
-                      {% if 歌.封面 %}style="background-image:url('{{ 歌.封面.url }}')"{% endif %}>{% if not 歌.封面 %}♪{% endif %}</span>
+                <span class="台邮票{% if not 歌.封面地址 %} 空{% endif %}" aria-hidden="true"
+                      {% if 歌.封面地址 %}style="background-image:url('{{ 歌.封面地址 }}')"{% endif %}>{% if not 歌.封面地址 %}♪{% endif %}</span>
               </a>
               {% comment %}信封按钮：点了这一封飞进我的信箱（在链接外面，点它不会顺带放歌）。图标是 CSS 画的，没有字{% endcomment %}
               <button class="台收章" type="button" data-收="{{ 歌.pk }}" aria-pressed="false" aria-label="放进我的信箱" title="放进我的信箱"></button>
@@ -200,8 +200,8 @@ emo时间 = 深夜来信（第五版）。
 
       {% comment %}撕开的信封垫在信纸后面，只露出右下角和邮票{% endcomment %}
       <div class="台空封" aria-hidden="true">
-        <span class="台空封票{% if not 当前歌 or not 当前歌.封面 %} 空{% endif %}" id="台空封票"
-              {% if 当前歌 and 当前歌.封面 %}style="background-image:url('{{ 当前歌.封面.url }}')"{% endif %}>♪</span>
+        <span class="台空封票{% if not 当前歌 or not 当前歌.封面地址 %} 空{% endif %}" id="台空封票"
+              {% if 当前歌 and 当前歌.封面地址 %}style="background-image:url('{{ 当前歌.封面地址 }}')"{% endif %}>♪</span>
       </div>
 
       <article class="台信纸" id="台信纸">

@@ -1174,7 +1174,10 @@ body.写作全屏 .区块 {
     max-width: 84vw;
     height: 100%;
     max-height: none;
-    overflow-y: auto;
+    /* 滚动只发生在导航区（.后导航），抽屉外壳自己不滚 ——
+       这样底部的「进入前台 / 退出登录」永远钉在抽屉最下面，
+       不用把菜单滑到底才找得到（用户反馈：滑到下面按钮被音乐小邮票挡住）。 */
+    overflow: hidden;
     overscroll-behavior: contain;
     padding: 14px 12px 20px;
     background: #fff;
@@ -1192,7 +1195,10 @@ body.写作全屏 .区块 {
   /* 抽屉里的站长信息可以留着了 —— 抽屉够高，不用像顶栏那样省地方 */
   .站长 { display: flex; }
 
-  /* 导航：抽屉里就是一列一列，正常排 */
+  /* 导航：抽屉里就是一列一列，正常排。
+     抽屉外壳不滚（见 .后侧栏），滚的是这一段：
+     flex:1 占满中间剩余高度，min-height:0 允许它收缩出滚动条，
+     菜单再多也挤不走底部的「进入前台 / 退出登录」。 */
   .后导航 {
     display: flex;
     position: static;
@@ -1202,8 +1208,11 @@ body.写作全屏 .区块 {
     background: transparent;
     border: 0;
     box-shadow: none;
+    flex: 1 1 auto;
+    min-height: 0;
     max-height: none;
-    overflow: visible;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .导航组 { flex-direction: column; gap: 2px; }
@@ -1211,10 +1220,12 @@ body.写作全屏 .区块 {
   .后导航项 { white-space: normal; padding: 11px 12px; font-size: 14.5px; }
   .后导航项 small { display: inline; }
 
-  /* 抽屉底部：进前台 / 退出，竖着放 */
+  /* 抽屉底部：进前台 / 退出，竖着放。
+     flex:0 0 auto —— 导航再长也挤不动它，永远贴在抽屉底部可见。 */
   .后侧底 {
     display: flex;
     flex-direction: column;
+    flex: 0 0 auto;
     gap: 8px;
     margin: 16px 0 0;
     padding: 14px 0 0;
@@ -1346,6 +1357,13 @@ body.写作全屏 .区块 {
   top: 16px;
 }
 
+/* hidden 的浏览器默认样式是 display:none，但上面这条 display:flex 会把它盖掉
+   （作者样式 > UA 样式）—— 结果「实时预览」关着时，那张 640px 的米色空纸
+   仍然铺在编辑区下面，安卓上滑到中段就是一大块空白纸，侧卡被推到很远处，
+   快速滚动时合成器还会把 sticky 的纸画在侧卡上面（用户截图：开关浮在纸页上）。
+   必须显式补这一条，hidden 才真的藏得住。 */
+.预览区[hidden] { display: none; }
+
 .预览头 {
   display: flex;
   align-items: center;
@@ -1441,21 +1459,50 @@ body.写作全屏 .区块 {
      一起滚才是对的。所以这一版：
        · 预览区取消 sticky，回到文档流
        · 预览纸去掉内部滚动和固定高度，内容多高就多高
-       · 卡片之间留点间距，滚动时不会顶到顶栏底下 */
-  .写布局.有预览 .预览区 {
+       · 卡片之间留点间距，滚动时不会顶到顶栏底下
+
+     2026-11 二次修复：这些解除规则**不再带 .写布局.有预览 前缀**。
+     之前带前缀，等于只在「JS 已经把 有预览 类挂上」时才生效 ——
+     安卓上脚本晚到 / 被缓存的旧 JS 拖住时，类还没挂上，预览区就按
+     桌面规则渲染：sticky + 640px 内滚 + 米色纸盖住下面的侧卡，
+     正是用户截图里「开关按钮浮在纸页上」的样子。手机段按视口宽度
+     直接解除，不依赖任何 JS 状态，才治得住。 */
+  .预览区 {
     grid-column: auto;
     position: static;
     top: auto;
     margin-bottom: 4px;
   }
 
-  .写布局.有预览 .预览区 > .预览纸 {
+  .预览区 > .预览纸 {
     height: auto;
     max-height: none;
     overflow: visible;
     overscroll-behavior: auto;
   }
 
+  /* 1400px 段给预览纸定过 460px 高（.写布局.有预览 .预览纸），
+     特异性比上面这条高，手机上要再压一次，否则纸又变成内部滚动 */
+  .写布局.有预览 .预览纸 { height: auto; }
+
   /* 预览头（「实时预览」那几个字）在手机上跟着滚，不用吸 */
-  .写布局.有预览 .预览头 { position: static; }
+  .预览头 { position: static; }
+}
+
+/* ============================================================ 抽屉开着：音乐播放组件让位
+   放在所有媒体查询外面 —— 与视口宽度无关：
+   安卓「桌面版网站」模式下布局视口 980px，超宽但仍是手机，
+   抽屉照样开，邮票照样会压住底部按钮，所以这条必须全局生效。
+   display:none 才是真让开（opacity:0 仍占位挡点击，踩过）。
+   关了抽屉它们自己回来，不影响听歌。 */
+body:has(.后台体.菜单开着) .播小圆,
+body:has(.后台体.菜单开着) .播放条 {
+  display: none !important;
+}
+
+/* 不支持 :has() 的老浏览器兜底：JS 开抽屉时会给 body 挂「抽屉开着」
+   （见 后台.js 的 开()），这里按类名再盖一次 */
+body.抽屉开着 .播小圆,
+body.抽屉开着 .播放条 {
+  display: none !important;
 }

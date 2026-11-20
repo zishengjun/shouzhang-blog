@@ -28,7 +28,6 @@
 <link rel="stylesheet" href="{% 版本 '样式/首屏.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/文章.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/组件.css' %}">
-<link rel="stylesheet" href="{% 版本 '样式/转屏.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/书.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/鼠标.css' %}">
 {% comment %}全站播放条：样式小、每页都用得上，直接挂在基页。脚本在 body 末尾只加载一次。{% endcomment %}
@@ -39,14 +38,6 @@
 {% block 头部 %}{% endblock %}
 </head>
 <body class="{% block 页面类型 %}{% endblock %}">
-
-<!-- 手机竖屏时提示横过来：这站的版式是按横屏设计的 -->
-<div class="转屏提示" id="转屏提示">
-  <div class="转屏图标">📱</div>
-  <div class="转屏字">把手机横过来看</div>
-  <div class="转屏小字">这个站是按横屏做的</div>
-  <button class="转屏跳过" type="button" id="转屏跳过">继续竖屏看</button>
-</div>
 
 <div class="整页">
     {% comment %}手机竖屏才露出来的一条顶栏：左边按钮拉出侧栏抽屉，中间站名 + 当前栏目；横屏 / 电脑上 display:none{% endcomment %}
@@ -126,7 +117,10 @@
 书页.js = 整站「不重载页面」的换页（SPA 式）。放在这三位（书/转屏/鼠标）前面加载：
 它只负责拦链接、换 DOM，全局脚本由它控制「只在第一次加载」，换页时不会重跑。
 {% endcomment %}
-<script src="{% static '脚本/书页.js' %}?v=6"></script>
+{% comment %}部署前缀交给前端脚本（/zisheng 入口下是 /zisheng，域名根下是空串）。
+书页.js 判断「哪些链接不接管」要用它 —— 写死 /写/ 在带前缀的入口下永远匹配不上。{% endcomment %}
+<script>window.__站前缀 = "{% url '首页' %}".replace(/\/$/, "");</script>
+<script src="{% static '脚本/书页.js' %}?v=7"></script>
 {% comment %}
 播放器.js **不能**带 data-页面脚本：那个标记是「每次换页重新插一遍」的意思
 （见 书页.js 的 换脚本）。播放器重跑就等于重新 new 一个 <audio>，歌立马断。
@@ -142,7 +136,7 @@
   每翻一页都要多发一个请求，白费。
 {% endcomment %}
 <script src="{% static '脚本/升级提示.js' %}?v=1"></script>
-<script src="{% static '脚本/转屏.js' %}?v=2"></script>
+<script src="{% static '脚本/转屏.js' %}?v=3"></script>
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>
 </body>
 </html>

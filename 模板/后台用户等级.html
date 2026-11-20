@@ -1,0 +1,127 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}用户等级{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+用户等级：站长给注册用户授权「一级」的地方。
+
+  二级（默认）＝普通注册用户：留言、点赞、签到，和以前一样
+  一级（站长授权）＝能看安利页里「隐藏」的收藏，能进安利管理那几页后台
+
+只有被站长动过的账号才会出现在左边那张表里；
+右边是所有还没授权的普通账号，搜名字 → 点「授权一级」。
+站长账号不在列表里（本来就全都能看，不需要也不允许授权操作）。
+{% endcomment %}
+<div class="区块">
+  <span class="区块圆 青">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 2 2 4-4"/>
+    </svg>
+  </span>
+  用户等级
+  <span class="区块数">一级 <b>{{ 一级们|length }}</b> 人 · 注册用户共 <b>{{ 用户总数 }}</b> 人</span>
+</div>
+
+<p class="说明" style="margin:-6px 0 14px">
+  一级用户能看安利页里勾了「隐藏」的收藏，也能进「安利管理 / 安利分类」这几页后台；
+  其余后台页仍然只有站长能进。收回授权后立刻回到普通二级用户。
+</p>
+
+<div class="双栏 分组双栏">
+
+  <div class="白卡">
+    <h3 class="白卡题">已授权的一级用户</h3>
+    {% if 一级们 %}
+    <table class="媒体表">
+      <thead>
+        <tr>
+          <th>账号</th>
+          <th class="窄藏">授权信息</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for 记录 in 一级们 %}
+        <tr>
+          <td class="媒体名">
+            <b>{{ 记录.用户.username }}</b>
+            <span>{{ 记录.用户.email|default:"没留邮箱" }}</span>
+          </td>
+          <td class="窄藏 行信息">
+            <span class="药丸 绿">一级</span>
+            <span class="淡字">{{ 记录.授权时间|date:"Y.n.j" }}{% if 记录.授权人 %} · {{ 记录.授权人.username }} 授{% endif %}</span>
+            <form method="post" class="歌单改名" style="margin-top:6px">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="备注">
+              <input type="hidden" name="编号" value="{{ 记录.用户_id }}">
+              <input class="输入" type="text" name="备注" value="{{ 记录.备注 }}" maxlength="120" placeholder="备注：比如 现实里的朋友" aria-label="备注">
+              <button class="按钮 次" type="submit">存</button>
+            </form>
+          </td>
+          <td>
+            <span class="行钮们">
+              <form class="行表单" method="post"
+                    onsubmit="return confirm('收回「{{ 记录.用户.username|escapejs }}」的一级授权？\nTA 将看不到隐藏收藏，也进不了安利管理。')">
+                {% csrf_token %}
+                <input type="hidden" name="动作" value="降二级">
+                <input type="hidden" name="编号" value="{{ 记录.用户_id }}">
+                <button class="行钮 险" type="submit">收回授权</button>
+              </form>
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="空行">还没有授权过谁。右边搜一个账号，点「授权一级」。</div>
+    {% endif %}
+  </div>
+
+  <div class="白卡">
+    <h3 class="白卡题">
+      授权一个账号
+      <span style="font-weight:400;font-size:12.5px;color:#93a9b8">对方要先在本站注册过</span>
+    </h3>
+    <form method="get" class="搜索" style="margin-bottom:12px">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" name="找" value="{{ 关键词 }}" placeholder="搜用户名…">
+    </form>
+    {% if 候选们 %}
+    <table class="媒体表">
+      <thead>
+        <tr>
+          <th>账号</th>
+          <th class="窄藏">注册时间</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for 账号 in 候选们 %}
+        <tr>
+          <td class="媒体名">
+            <b>{{ 账号.username }}</b>
+            <span>{{ 账号.email|default:"没留邮箱" }}</span>
+          </td>
+          <td class="窄藏"><span class="淡字">{{ 账号.date_joined|date:"Y.n.j" }}</span></td>
+          <td>
+            <form class="行表单" method="post">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="升一级">
+              <input type="hidden" name="编号" value="{{ 账号.pk }}">
+              <button class="行钮" type="submit">授权一级</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if 候选总数 > 50 %}
+    <p class="说明">人有点多，只显示前 50 个 —— 用上面的搜索框找名字更快。</p>
+    {% endif %}
+    {% else %}
+    <div class="空行">{% if 关键词 %}没找到叫「{{ 关键词 }}」的普通账号{% else %}所有注册用户都已经是一级了{% endif %}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

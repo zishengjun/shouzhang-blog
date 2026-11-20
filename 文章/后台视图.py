@@ -27,6 +27,7 @@ from django.views.decorators.http import require_POST
 import 配置 as 本机配置
 from .models import 分类, 友链, 推荐视频, 歌曲, 歌单, 留言, 文章, 标签
 from .models import 心情分组, 片单分组, 心情选项, 片单选项
+from .models import 安利分类, 用户等级, 取用户等级
 
 
 def 要登录(视图):
@@ -38,6 +39,7 @@ def 要登录(视图):
     **必须同时要求 is_staff。** 之前这里只判断 is_authenticated，导致
     放开访客注册以后，任何一个注册用户都能进写作后台改文章 —— 前台只需要
     「能留言、能点赞」，后台一律留给站长。
+    安利那几页是例外（一级用户被授权管理收藏），走 要登录一级。
     """
 
     def 包装(请求, *参数, **关键字):
@@ -48,6 +50,28 @@ def 要登录(视图):
         if not 请求.user.is_staff:
             # 登录了但只是访客：不给他看后台，领回自己的账户页
             messages.error(请求, "写作后台只有站长能进，你的账号可以留言和点赞。")
+            return redirect(reverse("我的账户"))
+        return 视图(请求, *参数, **关键字)
+
+    包装.__name__ = 视图.__name__
+    return 包装
+
+
+def 要登录一级(视图):
+    """站长或一级用户能进（目前只给安利那几页用）。
+
+    和 要登录 的差别：
+      · 一级用户（站长在「用户等级」页授权过的）也放行
+      · 没登录跳的是**前台登录页**而不是后台登录页 —— 后台登录只认
+        is_staff，一级用户在那里永远登不进去；前台登录页登完按
+        ?下一步= 原样送回来，正好。
+    """
+
+    def 包装(请求, *参数, **关键字):
+        if not 请求.user.is_authenticated:
+            return redirect(reverse("登录") + "?下一步=" + 请求.get_full_path())
+        if 取用户等级(请求.user) > 1:
+            messages.error(请求, "这一页要站长授权的一级用户才能进。")
             return redirect(reverse("我的账户"))
         return 视图(请求, *参数, **关键字)
 
@@ -1073,14 +1097,16 @@ class 歌曲表单(forms.ModelForm):
         # 歌单们 是这次新加的多对多：不在后台能选，歌就永远进不了自己建的单
         # 心情夹 是外键（能自建分组）；旧的 心情 文本不在表单里 ——
         # 它由 save() 自动同步，露出来给人改反而会两边打架。
-        fields = ["歌名", "歌手", "封面", "网易云编号", "音频", "歌词", "时长", "歌单们",
-                  "心情夹", "想说的话", "已上架", "排序"]
+        fields = ["歌名", "歌手", "封面", "封面外链", "网易云编号", "音频", "歌词", "歌词翻译",
+                  "时长", "歌单们", "心情夹", "想说的话", "已上架", "排序"]
         widgets = {
             "想说的话": forms.Textarea(attrs={"rows": 4}),
             "歌单们": forms.CheckboxSelectMultiple,
             "心情夹": forms.Select(attrs={"class": "下拉"}),
             # 歌词是 LRC 原文，好几百行，得给个能看能改的框
             "歌词": forms.Textarea(attrs={"rows": 10, "class": "文本域"}),
+            "歌词翻译": forms.Textarea(attrs={"rows": 6, "class": "文本域"}),
+            "封面外链": forms.URLInput(attrs={"placeholder": "https://p2.music.126.net/…"}),
         }
         labels = {"歌单们": "放进哪些歌单", "心情夹": "心情", "歌词": "歌词（LRC）"}
 
@@ -1089,11 +1115,12 @@ class 视频表单(forms.ModelForm):
     class Meta:
         model = 推荐视频
         # 片单夹 同上：外键，能自建
-        fields = ["标题", "封面", "B站号", "视频文件", "片单夹", "片长", "推荐指数",
+        fields = ["标题", "封面", "封面外链", "B站号", "视频文件", "片单夹", "片长", "推荐指数",
                   "作者", "原页", "一句话", "推荐语", "已上架", "排序"]
         widgets = {
             "推荐语": forms.Textarea(attrs={"rows": 6}),
             "片单夹": forms.Select(attrs={"class": "下拉"}),
+            "封面外链": forms.URLInput(attrs={"placeholder": "https://i0.hdslb.com/…"}),
         }
         labels = {"片单夹": "片单"}
 
@@ -1101,8 +1128,14 @@ class 视频表单(forms.ModelForm):
 class 安利表单(forms.ModelForm):
     class Meta:
         model = 友链
-        fields = ["种类", "名字", "地址", "描述", "分组", "封面", "已上架", "排序"]
-        widgets = {"地址": forms.URLInput(attrs={"placeholder": "https://"})}
+        # 分类夹 是外键（能自建分类）；旧的 分组 文本不在表单里 ——
+        # 它由 save() 自动同步，露出来给人改反而会两边打架。
+        fields = ["种类", "名字", "地址", "描述", "分类夹", "隐藏", "封面", "已上架", "排序"]
+        widgets = {
+            "地址": forms.URLInput(attrs={"placeholder": "https://"}),
+            "分类夹": forms.Select(attrs={"class": "下拉"}),
+        }
+        labels = {"分类夹": "分类"}
 
 
 媒体种类 = {
@@ -1137,9 +1170,9 @@ class 安利表单(forms.ModelForm):
         "归属字段": "歌单们",
         # 表单分组：(组名, 提示, 字段们)
         "分组": [
-            ("这首歌", "", ["歌名", "歌手", "封面"]),
+            ("这首歌", "", ["歌名", "歌手", "封面", "封面外链"]),
             ("从哪儿放", "二选一：网易云 ID，或者上传一个本地音频。填了 ID 可以点「拉信息」自动填", ["网易云编号", "音频"]),
-            ("歌词", "点「拉信息」会把网易云的歌词连时间轴一起拿过来；留空就显示「纯音乐，请欣赏」", ["歌词", "时长"]),
+            ("歌词", "点「拉信息」会把网易云的歌词连时间轴一起拿过来，有翻译也一起；留空就显示「纯音乐，请欣赏」", ["歌词", "歌词翻译", "时长"]),
             ("归到哪一单", "不勾也行，那样它就只出现在前台的「全部收藏」里", ["歌单们"]),
             ("那天的心情", "可选。下拉里没有想要的？先去「歌单分组」页建一个", ["心情夹", "想说的话"]),
             ("上架", "", ["已上架", "排序"]),
@@ -1170,7 +1203,7 @@ class 安利表单(forms.ModelForm):
         "来源字段": "视频文件",
         "来源选项": [("有", "本站有视频"), ("空", "只在 B 站")],
         "分组": [
-            ("这部片子", "填了 BV 号可以点「拉信息」自动填标题、UP 主、原链接、片长、封面", ["标题", "封面", "片单夹", "片长"]),
+            ("这部片子", "填了 BV 号可以点「拉信息」自动填标题、UP 主、原链接、片长、封面外链", ["标题", "封面", "封面外链", "片单夹", "片长"]),
             ("从哪儿放", "二选一：B站 BV 号，或者上传一个本地视频", ["B站号", "视频文件"]),
             ("出处", "B 站的片子要写清是谁做的、原页在哪，前台会显示成可点的出处", ["作者", "原页"]),
             ("推荐", "", ["推荐指数", "一句话", "推荐语"]),
@@ -1190,19 +1223,26 @@ class 安利表单(forms.ModelForm):
         "页名": "安利管理",
         "说明": "前台侧栏「安利」页里的东西：自己收藏的好网站，和小伙伴的友链。上面切换看哪一块。",
         "前台路由": "安利",
-        # 安利的「分组」是自由文本（用户可能想随手起新抽屉名），
-        # 所以这里不列死选项，改成「按现有分组动态列出来」，见 _动态分类项
-        "分类字段": "分组",
-        "分类选项": [],          # 占位，运行时用 _动态分类项 从库里现取
+        # 分类从自由文本升级成了外键（安利分类 表）：下拉里选、后台能建能改名，
+        # 「工具」和「工具类」不会再被前台当成两个抽屉
+        "分类字段": "分类夹",
+        "分类选项": [],          # 运行时从 安利分类 现取（见 _动态分类选项）
         "分类动态": True,
-        "分类名": "分组",
+        "分类关系": "外键",
+        "分类文本字段": "分组",
+        "分类名": "分类",
+        "分组模型": 安利分类,
         "搜索字段": ["名字", "地址", "描述"],
         "默认序": "排",
+        # 来源筛选：公开的 vs 只给站长和一级用户看的
+        "来源字段": "隐藏",
+        "来源选项": [("隐", "只看私藏"), ("开", "只看公开")],
         # 列表页上方按「种类」分两栏切换；新增时默认落在当前那一栏
         "分栏": ("种类", 友链.种类选项),
         "分组": [
             ("这是哪儿", "", ["种类", "名字", "地址"]),
-            ("安利一句", "收藏的网站填个分组，前台会按分组装进不同的抽屉", ["描述", "分组", "封面"]),
+            ("安利一句", "收藏的网站选个分类，前台会按分类装进不同的抽屉", ["描述", "分类夹", "封面"]),
+            ("给谁看", "打开「隐藏」后，只有站长和一级用户能在安利页看到这一条", ["隐藏"]),
             ("上架", "", ["已上架", "排序"]),
         ],
     },
@@ -1352,8 +1392,13 @@ def _套来源(qs, 说明书, 当前来源):
         union 出来的结果集不能再 filter（分类子目还要在上面数数量），
         会报 NotSupportedError: Calling QuerySet.filter() after union() is not supported。
         Q 就是一个普通条件，后面随便接着筛。
+
+    安利的「来源」是布尔字段（隐藏），不是文件字段，单独一支：
+        隐 = 只看隐藏收藏；开 = 只看公开的。
     """
     字段 = 说明书["来源字段"]
+    if 字段 == "隐藏":
+        return qs.filter(隐藏=(当前来源 == "隐"))
     空 = Q(**{字段: ""}) | Q(**{字段 + "__isnull": True})
     return qs.filter(空) if 当前来源 == "空" else qs.exclude(空)
 
@@ -1370,13 +1415,18 @@ def _媒体列表(请求, 种):
     模型 = 说明书["模型"]
     分栏字段, 当前栏 = _分栏(请求, 说明书)
 
+    # 一级用户只开放安利：别的种类就算有人手拼地址进来，这里再拦一道
+    if 种 != "安" and not 请求.user.is_staff:
+        messages.error(请求, "这一页只有站长能进。")
+        return redirect(reverse("我的账户"))
+
     if 请求.method == "POST":
         动作 = 请求.POST.get("动作")
 
         # ---------------------------------------------------------- 批量
         # 一次勾好几行再动手。为什么按「同一类动作 + 同一批勾选」做：
         #   419 首歌里想把「没归类」的几十首一次性补上心情，逐个点进去改是不现实的。
-        if 动作 in ("批量上架", "批量下架", "批量删除", "批量归类"):
+        if 动作 in ("批量上架", "批量下架", "批量删除", "批量归类", "批量隐藏", "批量公开"):
             勾了 = 请求.POST.getlist("勾")
             对象们 = 模型.objects.filter(pk__in=[号 for 号 in 勾了 if 号.isdigit()])
             数 = 对象们.count()
@@ -1392,6 +1442,17 @@ def _媒体列表(请求, 种):
             elif 动作 == "批量删除":
                 对象们.delete()
                 messages.success(请求, "已删除 %d %s" % (数, 说明书["量词"]))
+            elif 动作 in ("批量隐藏", "批量公开"):
+                # 只有安利有「隐藏」字段；别的种类传了这个动作也不该炸
+                if 说明书.get("来源字段") != "隐藏":
+                    messages.error(请求, "这一类没有隐藏功能")
+                    return _回列表(说明书, 当前栏, 请求)
+                藏 = 动作 == "批量隐藏"
+                对象们.update(隐藏=藏)
+                messages.success(
+                    请求, "%d %s已设为「%s」" % (数, 说明书["量词"],
+                    "只给站长和一级用户看" if 藏 else "所有人可见"),
+                )
             else:
                 # 批量归类：把勾中的都改成下拉里选的那一类
                 字段 = 说明书["分类字段"]
@@ -1501,6 +1562,12 @@ def _媒体列表(请求, 种):
     if 当前状态:
         说明书["_基准"] = 说明书["_基准"].filter(已上架=(当前状态 == "上架"))
     分类块 = _分类项(说明书, 当前分类, 选了空=选了分类)
+
+    # 批量条上「改分类」的下拉：动态分类（心情 / 片单 / 安利分类）的选项
+    # 要从库里现取。原来模板直接读 说明书.分类选项，而那三份都是 [] 占位，
+    # 下拉一直是空的（老 bug，这次顺手修）。浅拷一份说明书再填，
+    # 不往全局字典里塞请求级的数据。
+    批量分类选项 = _可选分类(说明书) if 说明书.get("分类字段") else []
 
     # ---------------------------------------------------------- 套条件
     qs = 全部
@@ -1667,6 +1734,7 @@ def _媒体列表(请求, 种):
             "当前序": 当前序,
             "当前星": 当前星,
             "分类块": 分类块,
+            "批量分类选项": 批量分类选项,
             "歌单们": 歌单们,
             "星们": 星们,
             "序们": 序选项,
@@ -1685,6 +1753,10 @@ def _媒体列表(请求, 种):
 
 def _媒体编辑(请求, 种, 编号=None):
     说明书 = 媒体种类[种]
+    # 一级用户只开放安利（双保险，视图装饰器已拦一道）
+    if 种 != "安" and not 请求.user.is_staff:
+        messages.error(请求, "这一页只有站长能进。")
+        return redirect(reverse("我的账户"))
     对象 = get_object_or_404(说明书["模型"], pk=编号) if 编号 else None
     分栏字段, 当前栏 = _分栏(请求, 说明书)
 
@@ -1947,14 +2019,157 @@ def 编辑视频(请求, 编号=None):
     return _媒体编辑(请求, "片", 编号)
 
 
-@要登录
+@要登录一级
 def 安利管理(请求):
     return _媒体列表(请求, "安")
 
 
-@要登录
+@要登录一级
 def 编辑安利(请求, 编号=None):
     return _媒体编辑(请求, "安", 编号)
+
+
+# ================================================================ 安利分类
+@要登录一级
+def 安利分类管理(请求):
+    """管收藏网站的分类抽屉（工具 / 学习 / 素材……）。
+
+    和 分组管理（心情 / 片单）是同一套增删改查，但单独一个视图：
+      · 准入不同：一级用户也能管（那两个只有站长）
+      · 改名 / 删除要同步 友链.分组 那份文本（前台按它装抽屉）
+    """
+    回哪 = reverse("安利分类管理")
+
+    if 请求.method == "POST":
+        动作 = 请求.POST.get("动作")
+        if 动作 == "新增":
+            名 = (请求.POST.get("名字") or "").strip()
+            说明 = (请求.POST.get("说明") or "").strip()
+            if not 名:
+                messages.error(请求, "分类得有个名字")
+            elif 安利分类.objects.filter(名字=名).exists():
+                messages.warning(请求, "已经有一个叫「%s」的分类了" % 名)
+            else:
+                尾 = 安利分类.objects.order_by("-排序").values_list("排序", flat=True).first() or 0
+                安利分类.objects.create(名字=名, 说明=说明, 排序=尾 + 1)
+                messages.success(请求, "「%s」建好了，现在去加收藏时下拉里就能选它" % 名)
+        elif 动作 == "改名":
+            对象 = 安利分类.objects.filter(pk=请求.POST.get("编号")).first()
+            if 对象:
+                新名 = (请求.POST.get("名字") or "").strip()
+                if not 新名:
+                    messages.error(请求, "名字不能空着")
+                elif 安利分类.objects.filter(名字=新名).exclude(pk=对象.pk).exists():
+                    messages.warning(请求, "已经有一个叫「%s」的了" % 新名)
+                else:
+                    旧名 = 对象.名字
+                    对象.名字 = 新名
+                    对象.说明 = (请求.POST.get("说明") or "").strip()
+                    对象.save(update_fields=["名字", "说明"])
+                    # 前台读的是 友链.分组 文本列，改名要跟着同步（update 绕过 save）
+                    友链.objects.filter(分类夹=对象).update(分组=新名)
+                    messages.success(请求, "「%s」改成「%s」了" % (旧名, 新名))
+        elif 动作 == "删除":
+            对象 = 安利分类.objects.filter(pk=请求.POST.get("编号")).first()
+            if 对象:
+                名 = 对象.名字
+                数 = 对象.站们.count()
+                对象.delete()   # SET_NULL：收藏本身不动，只是变回「没归类」
+                友链.objects.filter(分组=名, 分类夹__isnull=True).update(分组="")
+                messages.success(请求, "「%s」删了，原来在里面的 %d 处收藏还在，只是变回「没归类」" % (名, 数))
+        elif 动作 == "排序":
+            try:
+                对象 = 安利分类.objects.filter(pk=请求.POST.get("编号")).first()
+                if 对象:
+                    对象.排序 = int(请求.POST.get("排序") or 0)
+                    对象.save(update_fields=["排序"])
+                    messages.success(请求, "「%s」的排序改成 %d" % (对象.名字, 对象.排序))
+            except ValueError:
+                messages.error(请求, "排序只能填整数")
+        return redirect(回哪)
+
+    组们 = list(安利分类.objects.all())
+    for 组 in 组们:
+        组.条数 = 组.站们.count()
+    return render(
+        请求,
+        "后台安利分类.html",
+        {
+            "组们": 组们,
+            "总量": 友链.objects.filter(种类="收藏").count(),
+            "隐藏数": 友链.objects.filter(种类="收藏", 隐藏=True).count(),
+            # 单独的栏目名：不能复用「安利」，否则侧栏的「安利管理」也会亮
+            "后台栏目": "安利分类",
+        },
+    )
+
+
+# ================================================================ 用户等级（只有站长）
+@要登录
+def 用户等级管理(请求):
+    """站长给注册用户授权「一级」的地方。
+
+    一级用户能：看安利页里隐藏的收藏、进安利管理那几页后台。
+    二级（默认）就是普通注册用户，不用建记录 —— 这张表里只有被
+    站长动过的账号，列表干净。
+
+    安全线：
+      · 不能对站长账号（is_staff）操作 —— 站长本来就全都能看，
+        给他建一条「二级」记录反而制造混乱
+      · 不能对自己操作 —— 防止站长手滑把自己降级锁在门外
+    """
+    回哪 = reverse("用户等级管理")
+
+    if 请求.method == "POST":
+        动作 = 请求.POST.get("动作")
+        账号 = User.objects.filter(pk=请求.POST.get("编号")).first()
+        if not 账号:
+            messages.error(请求, "没有这个账号")
+        elif 账号.is_staff or 账号.pk == 请求.user.pk:
+            messages.error(请求, "站长账号不用授权，本来就全都能看")
+        elif 动作 == "升一级":
+            记录, 新建 = 用户等级.objects.get_or_create(
+                用户=账号, defaults={"等级": 1, "授权人": 请求.user},
+            )
+            if not 新建:
+                记录.等级 = 1
+                记录.授权人 = 请求.user
+                记录.授权时间 = timezone.now()
+            记录.备注 = (请求.POST.get("备注") or "").strip()
+            记录.save()
+            messages.success(请求, "「%s」已授权为一级用户：能看隐藏收藏、能进安利管理" % 账号.username)
+        elif 动作 == "降二级":
+            用户等级.objects.filter(用户=账号).delete()
+            messages.success(请求, "「%s」已收回授权，回到普通二级用户" % 账号.username)
+        elif 动作 == "备注":
+            记录 = 用户等级.objects.filter(用户=账号).first()
+            if 记录:
+                记录.备注 = (请求.POST.get("备注") or "").strip()
+                记录.save(update_fields=["备注"])
+                messages.success(请求, "「%s」的备注改好了" % 账号.username)
+        return redirect(回哪)
+
+    关键词 = (请求.GET.get("找") or "").strip()
+    一级们 = list(
+        用户等级.objects.filter(等级=1).select_related("用户", "授权人")
+    )
+    一级号们 = {记录.用户_id for 记录 in 一级们}
+    候选们 = User.objects.filter(is_staff=False).exclude(pk__in=一级号们).order_by("-date_joined")
+    if 关键词:
+        候选们 = 候选们.filter(username__icontains=关键词)
+        一级们 = [r for r in 一级们 if 关键词.lower() in r.用户.username.lower()]
+    return render(
+        请求,
+        "后台用户等级.html",
+        {
+            "一级们": 一级们,
+            "候选们": 候选们[:50],
+            "候选总数": 候选们.count(),
+            "关键词": 关键词,
+            "用户总数": User.objects.filter(is_staff=False).count(),
+            "后台栏目": "用户等级",
+        },
+    )
 
 
 @要登录
@@ -2023,3 +2238,290 @@ def 预览正文(请求):
         )
 
     return JsonResponse({"成功": True, "数据": {"HTML": HTML}})
+
+
+# ================================================================ 空间应用（商店货架）
+# 仅站长（要登录）：上架的东西要在本站域名下跑，权限不给一级用户。
+# 静态包上传 / 服务部署启停都在这里；写作 API 复用 空间应用包.py 的同一套函数。
+
+
+@要登录
+def 空间应用管理(请求):
+    """商店货架：列表 + 上架/下架 + 排序 + 删除。"""
+    from .models import 空间应用, 空间安装
+
+    if 请求.method == "POST":
+        动作 = 请求.POST.get("动作") or ""
+        对象 = 空间应用.objects.filter(pk=请求.POST.get("编号")).first()
+
+        if 动作 == "上下架" and 对象:
+            对象.上架 = not 对象.上架
+            对象.save(update_fields=["上架"])
+            if 对象.上架:
+                messages.success(请求, "「%s」已上架，商店里能看到了（装过的人袋里那张纸也会回来）" % 对象.名)
+            else:
+                messages.success(请求, "「%s」已下架：商店不显示、不能再装、已装用户的纸也收走（安装记录保留）" % 对象.名)
+        elif 动作 == "排序" and 对象:
+            try:
+                对象.排序 = int(请求.POST.get("排序") or 0)
+                对象.save(update_fields=["排序"])
+            except ValueError:
+                messages.error(请求, "排序要填数字")
+        elif 动作 == "删除" and 对象:
+            if 对象.键 == "商店":
+                messages.error(请求, "「商店」那张说明纸不能删，删了空袋子就是纯空白。")
+            else:
+                名 = 对象.名
+                # 服务类：先把站点体系那套拆干净再删记录
+                if 对象.类型 == "服务" and 对象.服务名:
+                    from .空间应用包 import 拆服务
+
+                    成, 输出 = 拆服务(对象)
+                    if not 成:
+                        messages.warning(请求, "拆站点脚本有报错（记录照删，云端可能留了规则）：%s" % 输出[-300:])
+                # 静态包：删掉解压目录
+                if 对象.来源 == "包" and os.path.isdir(对象.包目录()):
+                    import shutil
+
+                    shutil.rmtree(对象.包目录(), ignore_errors=True)
+                空间安装.objects.filter(应用键=对象.键).delete()
+                对象.delete()
+                messages.success(请求, "「%s」删掉了（连同所有人的安装记录）" % 名)
+        return redirect("空间应用管理")
+
+    应用们 = list(空间应用.objects.all())
+    # 每个应用多少人装着（列表里给个数，删之前心里有底）
+    装数 = {}
+    for 行 in 空间安装.objects.values("应用键").annotate(数=Count("id")):
+        装数[行["应用键"]] = 行["数"]
+    for 应用 in 应用们:
+        应用.装数 = 装数.get(应用.键, 0)
+    return render(请求, "后台空间应用.html", {
+        "应用们": 应用们,
+        "后台栏目": "空间应用",
+    })
+
+
+def _空间应用表单校验(请求, 对象):
+    """编辑页保存：把表单字段读进对象（不 save）。返回错误说明或空串。"""
+    名 = (请求.POST.get("名") or "").strip()
+    if not 名:
+        return "名字不能空着。"
+    对象.名 = 名[:40]
+    对象.符号 = (请求.POST.get("符号") or "纸").strip()[:4] or "纸"
+    色 = (请求.POST.get("色") or "").strip()
+    对象.色 = 色 if re.fullmatch(r"#[0-9a-fA-F]{3,8}", 色) else "#4a7fb5"
+    对象.说明 = (请求.POST.get("说明") or "").strip()[:200]
+    对象.大 = bool(请求.POST.get("大"))
+    try:
+        对象.排序 = int(请求.POST.get("排序") or 0)
+    except ValueError:
+        对象.排序 = 0
+
+    类型 = 请求.POST.get("类型") or "静态"
+    if 类型 not in ("静态", "服务", "未做"):
+        return "不认识的类型。"
+    对象.类型 = 类型
+
+    if 类型 == "静态":
+        来源 = 请求.POST.get("来源") or "登记"
+        if 来源 not in ("登记", "包"):
+            return "不认识的文件来源。"
+        # 传过包的应用不许切回「登记」以外再切回来时丢包：包目录还在就还能用
+        对象.来源 = 来源
+        if 来源 == "登记":
+            路径 = (请求.POST.get("静态路径") or "").strip().replace("\\", "/").lstrip("/")
+            if 路径:
+                if ".." in 路径.split("/"):
+                    return "路径里不许有 .."
+                if not os.path.isfile(os.path.join(str(settings.STATICFILES_DIRS[0]), 路径.replace("/", os.sep))):
+                    return "静态目录下没有这个文件：%s（先把文件放进 静态/ 再登记）" % 路径
+            对象.静态路径 = 路径
+        else:
+            入口 = (请求.POST.get("入口文件") or "").strip().replace("\\", "/").lstrip("/")
+            if 入口 and not os.path.isfile(os.path.join(对象.包目录(), 入口.replace("/", os.sep))):
+                return "包里没有这个入口文件：%s（先传包，或从包里现有的 html 选）" % 入口
+            对象.入口文件 = 入口
+    elif 类型 == "服务":
+        from .空间应用包 import 服务名合法
+
+        服务名 = (请求.POST.get("服务名") or "").strip()
+        if 服务名 and not 服务名合法(服务名):
+            return "站点名要用字母开头，只含字母数字下划线短横线（2~30 位）。"
+        if 服务名 and 服务名 != 对象.服务名 and 对象.本机端口:
+            return "已经部署过的应用不能改站点名（隧道和云端规则都挂着旧名）。要换名先「拆掉站点」。"
+        对象.服务名 = 服务名
+        方式 = 请求.POST.get("启动方式") or "入口"
+        if 方式 not in ("入口", "命令"):
+            return "不认识的启动方式。"
+        对象.启动方式 = 方式
+        对象.入口 = (请求.POST.get("入口") or "").strip()[:120]
+        对象.命令 = (请求.POST.get("命令") or "").strip()[:300]
+        对象.对象名 = (请求.POST.get("对象名") or "").strip()[:40]
+        对象.解释器 = (请求.POST.get("解释器") or "").strip()[:200]
+    return ""
+
+
+@要登录
+def 编辑空间应用(请求, 编号=None):
+    """新建 / 编辑一个空间应用。键创建后不可改（安装记录靠它对上）。"""
+    from .models import 空间应用
+
+    对象 = get_object_or_404(空间应用, pk=编号) if 编号 else None
+    新建 = 对象 is None
+
+    if 请求.method == "POST":
+        if 新建:
+            键 = (请求.POST.get("键") or "").strip()
+            if not re.fullmatch(r"[\w\u4e00-\u9fa5-]{1,40}", 键):
+                messages.error(请求, "应用键只能用汉字、字母、数字、下划线、短横线（40 字以内）。")
+                return render(请求, "后台空间应用编辑.html", {
+                    "对象": None, "表单": 请求.POST, "后台栏目": "空间应用"})
+            if 空间应用.objects.filter(键=键).exists():
+                messages.error(请求, "已经有键为「%s」的应用了。" % 键)
+                return render(请求, "后台空间应用编辑.html", {
+                    "对象": None, "表单": 请求.POST, "后台栏目": "空间应用"})
+            对象 = 空间应用(键=键, 上架=bool(请求.POST.get("上架")))
+        else:
+            对象.上架 = bool(请求.POST.get("上架"))
+
+        错 = _空间应用表单校验(请求, 对象)
+        if 错:
+            messages.error(请求, 错)
+            return render(请求, "后台空间应用编辑.html", {
+                "对象": 对象 if not 新建 else None, "表单": 请求.POST,
+                "后台栏目": "空间应用"})
+        对象.save()
+        messages.success(请求, "「%s」保存好了%s" % (对象.名, "，已上架" if 对象.上架 else "（还没上架）"))
+        return redirect("编辑空间应用", 编号=对象.pk)
+
+    # GET：包里的 html 清单（给入口下拉用）
+    包内页们 = []
+    if 对象 and 对象.来源 == "包" and os.path.isdir(对象.包目录()):
+        for 根, 目录们, 文件们 in os.walk(对象.包目录()):
+            for 件 in 文件们:
+                if 件.lower().endswith((".html", ".htm")):
+                    相对 = os.path.relpath(os.path.join(根, 件), 对象.包目录())
+                    包内页们.append(相对.replace("\\", "/"))
+        包内页们.sort()
+    return render(请求, "后台空间应用编辑.html", {
+        "对象": 对象, "表单": None, "包内页们": 包内页们,
+        "后台栏目": "空间应用",
+    })
+
+
+@要登录
+@require_POST
+def 空间应用传包(请求, 编号):
+    """收 zip / 单 HTML。静态 → 上传/空间应用/<键>/；服务 → F:\\空间应用\\<键>\\。"""
+    from .models import 空间应用
+    from .空间应用包 import (包上限, 解开包, 收单页, 挑入口, 静态后缀, 服务后缀)
+
+    对象 = get_object_or_404(空间应用, pk=编号)
+    文件 = 请求.FILES.get("文件")
+    if not 文件:
+        messages.error(请求, "没有收到文件。")
+        return redirect("编辑空间应用", 编号=对象.pk)
+    if 文件.size > 包上限:
+        messages.error(请求, "包太大（上限 %d MB）。" % (包上限 // 1024 // 1024))
+        return redirect("编辑空间应用", 编号=对象.pk)
+
+    if 对象.类型 == "服务":
+        目标 = 对象.服务目录()
+        候选, 错 = 解开包(文件, 目标, 服务后缀)
+        if 错:
+            messages.error(请求, 错)
+        else:
+            对象.包版本 += 1
+            对象.save(update_fields=["包版本"])
+            messages.success(请求, "服务包已解压到 %s（%d 个页面文件）。改过代码记得「重启服务」。" % (目标, len(候选)))
+        return redirect("编辑空间应用", 编号=对象.pk)
+
+    # 静态：zip 或单 HTML
+    目标 = 对象.包目录()
+    if (文件.name or "").lower().endswith((".html", ".htm")):
+        候选, 错 = 收单页(文件, 目标)
+        # 单页落盘固定叫 入口.html：别再拿旧包的入口（index.html）去挑，
+        # 新包里根本没有那个文件，会挑空（实测踩过）
+        旧入口 = ""
+    else:
+        候选, 错 = 解开包(文件, 目标, 静态后缀)
+        旧入口 = 请求.POST.get("入口文件") or 对象.入口文件
+    if 错:
+        messages.error(请求, 错)
+        return redirect("编辑空间应用", 编号=对象.pk)
+
+    入口 = 挑入口(候选, 旧入口)
+    if not 入口:
+        messages.error(请求, "包里没有一个 html 文件，装进袋子会是白纸。包解开了，但入口没设。")
+    对象.来源 = "包"
+    对象.入口文件 = 入口
+    对象.包版本 += 1
+    对象.save(update_fields=["来源", "入口文件", "包版本"])
+    if 入口:
+        messages.success(请求, "包收好了，入口：%s（版本 v%d，浏览器会自动拿新的）" % (入口, 对象.包版本))
+    return redirect("编辑空间应用", 编号=对象.pk)
+
+
+@要登录
+@require_POST
+def 空间应用服务(请求, 编号):
+    """服务类应用的 部署 / 启动 / 停止 / 重启 / 拆掉。都是站长按钮，串行执行。"""
+    from .models import 空间应用
+    from .空间应用包 import 部署服务, 起服务, 停服务, 拆服务
+
+    对象 = get_object_or_404(空间应用, pk=编号)
+    if 对象.类型 != "服务":
+        messages.error(请求, "只有服务类应用才有这些按钮。")
+        return redirect("编辑空间应用", 编号=对象.pk)
+
+    动作 = 请求.POST.get("动作") or ""
+    if 动作 == "部署":
+        成, 说明, 本机, 云端 = 部署服务(对象)
+        if 本机:
+            对象.本机端口 = 本机
+        if 云端:
+            对象.云端端口 = 云端
+        对象.要运行 = 成
+        对象.save(update_fields=["本机端口", "云端端口", "要运行"])
+        if 成:
+            messages.success(请求, "部署成功：本机 %d → 云端 %d，公网 https://47.107.31.94/%s/" % (本机, 云端, 对象.服务名))
+        else:
+            messages.error(请求, 说明)
+    elif 动作 == "启动":
+        成, 说明 = 起服务(对象)
+        对象.要运行 = 成
+        对象.save(update_fields=["要运行"])
+        (messages.success if 成 else messages.error)(请求, 说明)
+    elif 动作 == "停止":
+        成, 说明 = 停服务(对象)
+        对象.要运行 = False
+        对象.save(update_fields=["要运行"])
+        messages.success(请求, 说明 + "（守护不会再自动拉起，直到你点「启动」）")
+    elif 动作 == "重启":
+        停服务(对象)
+        成, 说明 = 起服务(对象)
+        对象.要运行 = 成
+        对象.save(update_fields=["要运行"])
+        (messages.success if 成 else messages.error)(请求, "重启：" + 说明)
+    elif 动作 == "拆掉":
+        成, 说明 = 拆服务(对象)
+        对象.要运行 = False
+        对象.本机端口 = 0
+        对象.云端端口 = 0
+        对象.save(update_fields=["要运行", "本机端口", "云端端口"])
+        (messages.success if 成 else messages.warning)(请求, "拆站点：%s" % 说明)
+    return redirect("编辑空间应用", 编号=对象.pk)
+
+
+@要登录
+def 空间应用服务状态(请求, 编号):
+    """编辑页轮询用：进程/隧道在不在跑 + 日志尾巴。JSON。"""
+    from .models import 空间应用
+    from .空间应用包 import 服务状态, 读服务日志
+
+    对象 = get_object_or_404(空间应用, pk=编号)
+    if 对象.类型 != "服务" or not 对象.服务名:
+        return JsonResponse({"ok": True, "状态": {"进程": False, "隧道": False}, "日志": {}})
+    return JsonResponse({"ok": True, "状态": 服务状态(对象),
+                         "日志": 读服务日志(对象, 行数=30)})

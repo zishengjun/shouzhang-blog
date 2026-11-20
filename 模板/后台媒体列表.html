@@ -87,6 +87,15 @@
     </div>
     {% endif %}
 
+    {# 安利：分类旁边给一个管理入口，建抽屉不用回侧栏找 #}
+    {% if 种 == '安' %}
+    <div class="分类侧栏头" style="margin-top:14px">
+      <span>分类管理</span>
+      <a href="{% url '安利分类管理' %}" title="建 / 改名 / 删分类">⚙</a>
+    </div>
+    <p class="说明" style="padding:0 10px">收藏按分类装进前台的抽屉。勾了「私藏」的只有站长和一级用户能看到。</p>
+    {% endif %}
+
     {% if 在筛选 %}
     <a class="媒体清筛选" href="{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% else %}{{ 说明书.列表路由|urlencode }}{% endif %}">✕ 取消全部筛选</a>
     {% endif %}
@@ -161,12 +170,16 @@
         {% if 说明书.分类字段 %}
         <span class="批量组">
           <select name="新分类" aria-label="批量改{{ 说明书.分类名 }}">
-            {% for 值, 名 in 说明书.分类选项 %}
+            {% for 值, 名 in 批量分类选项 %}
             <option value="{{ 值 }}">{{ 名 }}</option>
             {% endfor %}
           </select>
           <button class="小签钮" type="submit" name="动作" value="批量归类">改{{ 说明书.分类名 }}</button>
         </span>
+        {% endif %}
+        {% if 种 == '安' %}
+        <button class="小签钮" type="submit" name="动作" value="批量隐藏" title="只给站长和一级用户看">设私藏</button>
+        <button class="小签钮" type="submit" name="动作" value="批量公开">设公开</button>
         {% endif %}
         <button class="小签钮 险" type="submit" name="动作" value="批量删除"
                 onclick="return confirm('删掉勾选的这些？删了找不回来。')">删除</button>
@@ -178,7 +191,7 @@
             <th class="勾列"><input type="checkbox" id="全勾" aria-label="全选"></th>
             <th style="width:1%">{% if 种 == '安' %}图标{% else %}封面{% endif %}</th>
             <th>{% if 种 == '歌' %}歌名 / 歌手{% elif 种 == '安' %}站点 / 网址{% else %}标题 / 片长{% endif %}</th>
-            <th class="窄藏 行信息">{% if 种 == '歌' %}心情 / 来源 / 歌单{% elif 种 == '安' %}分组 / 安利 / 来源{% else %}片单 / 星级 / 来源{% endif %}</th>
+            <th class="窄藏 行信息">{% if 种 == '歌' %}心情 / 来源 / 歌单{% elif 种 == '安' %}分类 / 可见 / 安利{% else %}片单 / 星级 / 来源{% endif %}</th>
             <th>上架</th>
             <th class="窄藏">排序</th>
             <th></th>
@@ -189,7 +202,11 @@
           <tr class="{% if not 条.已上架 %}下架{% endif %}">
             <td class="勾列"><input type="checkbox" class="行勾" name="勾" value="{{ 条.pk }}" aria-label="勾选"></td>
             <td>
-              <span class="媒体缩略{% if 种 == '安' %} 方{% endif %}"{% if 条.封面 %} style="background-image:url('{{ 条.封面.url }}')"{% endif %}>{% if not 条.封面 %}{% if 种 == '歌' %}🎵{% elif 种 == '安' %}{{ 条.首字 }}{% else %}🎬{% endif %}{% endif %}</span>
+              {% if 种 == '安' %}
+              <span class="媒体缩略 方"{% if 条.封面 %} style="background-image:url('{{ 条.封面.url }}')"{% endif %}>{% if not 条.封面 %}{{ 条.首字 }}{% endif %}</span>
+              {% else %}
+              <span class="媒体缩略"{% if 条.封面地址 %} style="background-image:url('{{ 条.封面地址 }}')"{% endif %}>{% if not 条.封面地址 %}{% if 种 == '歌' %}🎵{% else %}🎬{% endif %}{% endif %}</span>
+              {% endif %}
             </td>
             <td class="媒体名">
               {% if 种 == '歌' %}
@@ -216,7 +233,11 @@
               {% elif 种 == '安' %}{% if 条.分组 %}<span class="药丸 绿">{{ 条.分组 }}</span>{% endif %}
               {% else %}{% if 条.片单 %}<span class="药丸 绿">{{ 条.片单 }}</span>{% endif %}{% endif %}
               {% if 种 == '片' %}<span class="星串">{{ 条.get_推荐指数_display }}</span>{% endif %}
+              {% if 种 == '安' %}
+              <span class="药丸{% if 条.隐藏 %} 粉{% endif %}">{% if 条.隐藏 %}🔒 私藏{% else %}公开{% endif %}</span>
+              {% else %}
               <span class="药丸{% if 条.来源 == '本地' %} 黄{% endif %}">{{ 条.来源 }}</span>
+              {% endif %}
               {% if 种 == '歌' %}
               {% for 单 in 条.歌单们.all %}<span class="药丸">{{ 单.名字 }}</span>{% empty %}<span class="淡字">没归单</span>{% endfor %}
               {% endif %}

@@ -1,0 +1,291 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}{% if 对象 %}编辑空间应用{% else %}上架新应用{% endif %}{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+空间应用编辑页。三种类型：
+  静态 —— 传 zip / 单 HTML（落 上传/空间应用/<键>/），或登记 静态/ 下手动放的路径
+  服务 —— 传 zip（落 F:\空间应用\<键>\），填启动方式，点「部署」交给站点体系
+  未做 —— 占位白纸
+键创建后不可改：用户「已装」记录存的就是它。
+{% endcomment %}
+<div class="区块">
+  <span class="区块圆 粉">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M3 9h18v11H3z"/><path d="M3 9l2-5h14l2 5"/><path d="M9 13h6"/>
+    </svg>
+  </span>
+  {% if 对象 %}{{ 对象.名 }}{% else %}上架新应用{% endif %}
+  <span class="区块数"><a href="{% url '空间应用管理' %}">← 回货架</a></span>
+</div>
+
+<div class="双栏">
+  <div class="白卡">
+    <h3 class="白卡题">基本信息</h3>
+    <form method="post">
+      {% csrf_token %}
+      {% if not 对象 %}
+      <div class="表单行">
+        <label class="表单标">应用键（定了就不能改）</label>
+        <input class="输入" type="text" name="键" required maxlength="40"
+               value="{{ 表单.键|default:'' }}" placeholder="如：贪吃蛇2 / 计时器">
+        <p class="说明">用户「装进袋子」的记录存的就是这个键。汉字字母数字都行。</p>
+      </div>
+      {% else %}
+      <div class="表单行">
+        <label class="表单标">应用键</label>
+        <input class="输入" type="text" value="{{ 对象.键 }}" disabled>
+      </div>
+      {% endif %}
+      <div class="表单行">
+        <label class="表单标">名字</label>
+        <input class="输入" type="text" name="名" required maxlength="40"
+               value="{% if 对象 %}{{ 对象.名 }}{% else %}{{ 表单.名|default:'' }}{% endif %}">
+      </div>
+      <div class="表单行">
+        <label class="表单标">签上那个字（1~2 字）</label>
+        <input class="输入" type="text" name="符号" maxlength="4"
+               value="{% if 对象 %}{{ 对象.符号 }}{% else %}{{ 表单.符号|default:'纸' }}{% endif %}">
+      </div>
+      <div class="表单行">
+        <label class="表单标">签的底色</label>
+        <input class="输入" type="color" name="色"
+               value="{% if 对象 %}{{ 对象.色 }}{% else %}{{ 表单.色|default:'#4a7fb5' }}{% endif %}" style="height:38px;padding:3px">
+      </div>
+      <div class="表单行">
+        <label class="表单标">商店卡片介绍</label>
+        <input class="输入" type="text" name="说明" maxlength="200"
+               value="{% if 对象 %}{{ 对象.说明 }}{% else %}{{ 表单.说明|default:'' }}{% endif %}">
+      </div>
+      <div class="表单行">
+        <label class="表单标">类型</label>
+        <select class="输入" name="类型" id="类型选">
+          <option value="静态" {% if 对象.类型 == '静态' or not 对象 %}selected{% endif %}>静态（前端文件，iframe 直接跑）</option>
+          <option value="服务" {% if 对象.类型 == '服务' %}selected{% endif %}>服务（要跑 Python/Node 进程）</option>
+          <option value="未做" {% if 对象.类型 == '未做' %}selected{% endif %}>还没做（占位白纸）</option>
+        </select>
+      </div>
+      <div class="表单行">
+        <label class="表单标">排序（小的在前）</label>
+        <input class="输入" type="number" name="排序" value="{% if 对象 %}{{ 对象.排序 }}{% else %}{{ 表单.排序|default:0 }}{% endif %}">
+      </div>
+      <div class="表单行">
+        <label class="表单标"><input type="checkbox" name="大" value="1" {% if 对象.大 %}checked{% endif %}> 体量大（给「全屏玩」档）</label>
+      </div>
+      <div class="表单行">
+        <label class="表单标"><input type="checkbox" name="上架" value="1" {% if 对象.上架 or not 对象 %}checked{% endif %}> 上架（商店里可见、可装）</label>
+      </div>
+
+      <div data-类型块="静态">
+        <div class="表单行">
+          <label class="表单标">文件来源</label>
+          <select class="输入" name="来源" id="来源选">
+            <option value="包" {% if 对象.来源 == '包' %}selected{% endif %}>后台上传的包（右边传）</option>
+            <option value="登记" {% if 对象.来源 == '登记' %}selected{% endif %}>手动放静态目录，这里登记路径</option>
+          </select>
+        </div>
+        <div class="表单行" data-来源块="登记">
+          <label class="表单标">静态目录下的路径</label>
+          <input class="输入" type="text" name="静态路径" maxlength="200"
+                 value="{{ 对象.静态路径|default:'' }}" placeholder="如：空间/贪吃蛇.html">
+        </div>
+        <div class="表单行" data-来源块="包">
+          <label class="表单标">包里的入口文件</label>
+          {% if 包内页们 %}
+          <select class="输入" name="入口文件">
+            {% for 页 in 包内页们 %}
+            <option value="{{ 页 }}" {% if 页 == 对象.入口文件 %}selected{% endif %}>{{ 页 }}</option>
+            {% endfor %}
+          </select>
+          {% else %}
+          <input class="输入" type="text" name="入口文件" maxlength="200"
+                 value="{{ 对象.入口文件|default:'' }}" placeholder="传包后自动挑，一般是 入口.html / index.html">
+          {% endif %}
+          {% if 对象.包版本 %}<p class="说明">当前包版本 v{{ 对象.包版本 }}（每传一次 +1，浏览器自动拿新的）。</p>{% endif %}
+        </div>
+      </div>
+
+      <div data-类型块="服务">
+        <div class="表单行">
+          <label class="表单标">站点名（ASCII，部署后不能改）</label>
+          <input class="输入" type="text" name="服务名" maxlength="30"
+                 value="{{ 对象.服务名|default:'' }}" placeholder="如 kongjian-timer（字母开头）">
+          <p class="说明">公网入口就是 https://47.107.31.94/站点名/ ，走独立端口 + frp 隧道。</p>
+        </div>
+        <div class="表单行">
+          <label class="表单标">启动方式</label>
+          <select class="输入" name="启动方式" id="启动选">
+            <option value="入口" {% if 对象.启动方式 != '命令' %}selected{% endif %}>Python 入口文件（Flask/Django/WSGI）</option>
+            <option value="命令" {% if 对象.启动方式 == '命令' %}selected{% endif %}>任意命令（Node / uvicorn / …）</option>
+          </select>
+        </div>
+        <div class="表单行" data-启动块="入口">
+          <label class="表单标">入口文件</label>
+          <input class="输入" type="text" name="入口" maxlength="120"
+                 value="{{ 对象.入口|default:'' }}" placeholder="app.py">
+          <p class="说明">程序别写死端口：WSGI 交给启动器；自己 listen 的话读环境变量 PORT。</p>
+        </div>
+        <div class="表单行" data-启动块="入口">
+          <label class="表单标">WSGI 对象名（不叫 app 才填）</label>
+          <input class="输入" type="text" name="对象名" maxlength="40" value="{{ 对象.对象名|default:'' }}">
+        </div>
+        <div class="表单行" data-启动块="命令">
+          <label class="表单标">启动命令</label>
+          <input class="输入" type="text" name="命令" maxlength="300"
+                 value="{{ 对象.命令|default:'' }}" placeholder="node server.js --port {port}">
+          <p class="说明">占位符 {port} {host} {prefix} 会被替换；环境变量 PORT/HOST/SITE_PREFIX 也设好了。</p>
+        </div>
+        <div class="表单行" data-启动块="入口">
+          <label class="表单标">解释器路径（留空用 Python 3.15）</label>
+          <input class="输入" type="text" name="解释器" maxlength="200" value="{{ 对象.解释器|default:'' }}">
+        </div>
+      </div>
+
+      <button class="按钮 主" type="submit" style="width:100%">保存</button>
+    </form>
+  </div>
+
+  {% if 对象 %}
+  <div>
+    <div class="白卡" style="margin-bottom:16px">
+      <h3 class="白卡题">{% if 对象.类型 == '服务' %}传服务包（zip）{% else %}传应用包（zip / 单个 HTML）{% endif %}</h3>
+      {% if 对象.类型 == '未做' %}
+      <p class="说明">「还没做」类型不用传包。先把类型改成 静态 / 服务 并保存。</p>
+      {% else %}
+      <form method="post" action="{% url '空间应用传包' 对象.pk %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="表单行">
+          <input class="输入" type="file" name="文件" accept=".zip,.html,.htm" required>
+        </div>
+        {% if 对象.类型 == '静态' %}
+        <p class="说明">
+          zip 里放 入口.html（或 index.html）和其它 js/图片/素材，目录结构随意，
+          相对路径不会断。传新包 = 整体替换旧包。上限 100MB。
+        </p>
+        {% else %}
+        <p class="说明">
+          zip 里放要跑的程序（app.py / server.js / 依赖清单…），解压到 F:\空间应用\{{ 对象.键 }}\。
+          依赖要自己装好（服务器上 pip install）。改代码重传后点「重启服务」。
+        </p>
+        {% endif %}
+        <button class="按钮 主" type="submit" style="width:100%">传上去</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if 对象.类型 == '服务' %}
+    <div class="白卡" style="margin-bottom:16px">
+      <h3 class="白卡题">服务运行</h3>
+      {% if 对象.本机端口 %}
+      <p class="说明">
+        本机 {{ 对象.本机端口 }} → 云端 {{ 对象.云端端口 }} ·
+        公网 <a href="https://47.107.31.94/{{ 对象.服务名 }}/" target="_blank">https://47.107.31.94/{{ 对象.服务名 }}/</a>
+      </p>
+      <p class="说明" id="服务状态行">状态查询中…</p>
+      {% else %}
+      <p class="说明">还没部署。传好包、填好启动方式并保存后，点「部署」：分配端口 → 起进程 → 开隧道 → 配云端 nginx，一条链全自动。</p>
+      {% endif %}
+      <span class="行钮们" style="flex-wrap:wrap">
+        {% if not 对象.本机端口 %}
+        <form class="行表单" method="post" action="{% url '空间应用服务' 对象.pk %}">
+          {% csrf_token %}<input type="hidden" name="动作" value="部署">
+          <button class="按钮 主" type="submit">部署（可能要等半分钟）</button>
+        </form>
+        {% else %}
+        <form class="行表单" method="post" action="{% url '空间应用服务' 对象.pk %}">
+          {% csrf_token %}<input type="hidden" name="动作" value="启动">
+          <button class="按钮 次" type="submit">启动</button>
+        </form>
+        <form class="行表单" method="post" action="{% url '空间应用服务' 对象.pk %}">
+          {% csrf_token %}<input type="hidden" name="动作" value="停止">
+          <button class="按钮 次" type="submit">停止</button>
+        </form>
+        <form class="行表单" method="post" action="{% url '空间应用服务' 对象.pk %}">
+          {% csrf_token %}<input type="hidden" name="动作" value="重启">
+          <button class="按钮 次" type="submit">重启服务</button>
+        </form>
+        <form class="行表单" method="post" action="{% url '空间应用服务' 对象.pk %}"
+              onsubmit="return confirm('拆掉站点「{{ 对象.服务名|escapejs }}」？\n进程、隧道、云端规则、项目目录全删。\n应用记录还在，可以重新传包再部署。')">
+          {% csrf_token %}<input type="hidden" name="动作" value="拆掉">
+          <button class="按钮 险" type="submit">拆掉站点</button>
+        </form>
+        {% endif %}
+      </span>
+      <details style="margin-top:12px">
+        <summary class="说明" style="cursor:pointer">看运行日志</summary>
+        <pre id="服务日志" style="max-height:260px;overflow:auto;background:#f6f0e3;padding:10px;font-size:12px;white-space:pre-wrap">点开自动加载…</pre>
+      </details>
+    </div>
+    {% endif %}
+
+    <div class="白卡">
+      <h3 class="白卡题">前台效果</h3>
+      <p class="说明">
+        {% if 对象.上架 %}已上架。{% else %}<b>已下架</b>：商店不显示，已装用户的纸也收走了。{% endif %}
+        <a href="{% url '空间' %}" target="_blank">去空间页看看 →</a>
+      </p>
+      {% if 对象.前台地址 %}
+      <p class="说明">应用地址：<a href="{{ 对象.前台地址 }}" target="_blank" style="word-break:break-all">{{ 对象.前台地址 }}</a></p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block 脚本 %}
+<script>
+// 类型/来源/启动方式 三组联动显隐：不相关的那几块直接藏掉，表单短一半
+(function () {
+  var 类型选 = document.getElementById("类型选");
+  var 来源选 = document.getElementById("来源选");
+  var 启动选 = document.getElementById("启动选");
+  function 刷() {
+    var 类型 = 类型选 ? 类型选.value : "";
+    document.querySelectorAll("[data-类型块]").forEach(function (块) {
+      块.hidden = 块.dataset.类型块 !== 类型;
+    });
+    var 来源 = 来源选 ? 来源选.value : "";
+    document.querySelectorAll("[data-来源块]").forEach(function (块) {
+      块.hidden = 块.dataset.来源块 !== 来源;
+    });
+    var 启动 = 启动选 ? 启动选.value : "";
+    document.querySelectorAll("[data-启动块]").forEach(function (块) {
+      块.hidden = 块.dataset.启动块 !== 启动;
+    });
+  }
+  [类型选, 来源选, 启动选].forEach(function (选) {
+    if (选) 选.addEventListener("change", 刷);
+  });
+  刷();
+})();
+
+{% if 对象 and 对象.类型 == '服务' and 对象.服务名 %}
+// 服务状态 + 日志：进页面查一次，之后每 15 秒刷一次（只在标签页可见时）
+(function () {
+  var 址 = "{% url '空间应用服务状态' 对象.pk %}";
+  var 行 = document.getElementById("服务状态行");
+  var 志 = document.getElementById("服务日志");
+  function 查() {
+    if (document.hidden) return;
+    fetch(址, { credentials: "same-origin" })
+      .then(function (回) { return 回.ok ? 回.json() : null; })
+      .then(function (果) {
+        if (!果 || !果.ok) return;
+        if (行) {
+          行.textContent = "进程：" + (果.状态.进程 ? "运行中 ✓" : "没在跑 ✗") +
+            " · 隧道：" + (果.状态.隧道 ? "通 ✓" : "断 ✗");
+        }
+        if (志) {
+          志.textContent = (果.日志.err ? "---- 报错 ----\n" + 果.日志.err + "\n" : "") +
+            (果.日志.log ? "---- 输出 ----\n" + 果.日志.log : "") || "（日志是空的）";
+        }
+      })
+      .catch(function () {});
+  }
+  查();
+  setInterval(查, 15000);
+})();
+{% endif %}
+</script>
+{% endblock %}

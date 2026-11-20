@@ -78,23 +78,44 @@ urlpatterns = [
     path("写/视频/新/", 后台.编辑视频, name="后台视频新"),
     path("写/视频/<int:编号>/", 后台.编辑视频, name="后台视频改"),
     # 安利：收藏的网站 + 小伙伴的友链（同一张表，按种类分两栏）
+    # 这三页一级用户（站长授权）也能进，视图里用 要登录一级 把关
     path("写/安利/", 后台.安利管理, name="后台安利"),
     path("写/安利/新/", 后台.编辑安利, name="后台安利新"),
     path("写/安利/<int:编号>/", 后台.编辑安利, name="后台安利改"),
+    # 安利分类：收藏网站的抽屉（工具 / 学习 / 素材……），一级用户也能管
+    path("写/安利分类/", 后台.安利分类管理, name="安利分类管理"),
+    # 用户等级：站长给注册用户授权「一级」（能看隐藏收藏）的地方
+    path("写/用户/", 后台.用户等级管理, name="用户等级管理"),
+    # 空间应用：商店货架的管理（仅站长）。上架/下架/传包/服务启停
+    path("写/空间应用/", 后台.空间应用管理, name="空间应用管理"),
+    path("写/空间应用/新/", 后台.编辑空间应用, name="新建空间应用"),
+    path("写/空间应用/<int:编号>/", 后台.编辑空间应用, name="编辑空间应用"),
+    path("写/空间应用/<int:编号>/传包/", 后台.空间应用传包, name="空间应用传包"),
+    path("写/空间应用/<int:编号>/服务/", 后台.空间应用服务, name="空间应用服务"),
+    path("写/空间应用/<int:编号>/服务状态/", 后台.空间应用服务状态, name="空间应用服务状态"),
     # Django admin 还留着（/后台/），两者并存
     path("后台/", admin.site.urls),
     # SEO
     path("robots.txt", 视图.robots, name="robots"),
     path("sitemap.xml", 视图.sitemap, name="sitemap"),
-    # 给 AI / 外部程序用的写作接口（令牌鉴权，只开写入）
+    # 给 AI / 外部程序用的写作接口（令牌鉴权：读 + 写 + 改，见 写作接口.py 的安全边界）
     path("api/", 写作接口.说明, name="接口说明"),
     path("api/文章/", 写作接口.文章接口, name="接口文章"),
     path("api/分类/", 写作接口.分类接口, name="接口分类"),
     path("api/歌曲/", 写作接口.歌曲接口, name="接口歌曲"),
+    path("api/歌单/", 写作接口.歌单接口, name="接口歌单"),
+    path("api/心情分组/", 写作接口.心情分组接口, name="接口心情分组"),
     path("api/视频/", 写作接口.视频接口, name="接口视频"),
+    path("api/片单分组/", 写作接口.片单分组接口, name="接口片单分组"),
+    path("api/安利/", 写作接口.安利接口, name="接口安利"),
+    path("api/安利分类/", 写作接口.安利分类接口, name="接口安利分类"),
+    path("api/拉信息/", 写作接口.拉信息接口, name="接口拉信息"),
     path("api/标签/", 写作接口.标签接口, name="接口标签"),
     path("api/留言/", 写作接口.留言接口, name="接口留言"),
     path("api/图片/", 写作接口.图片接口, name="接口图片"),
+    path("api/上传/", 写作接口.上传接口, name="接口上传"),
+    path("api/空间应用/", 写作接口.空间应用接口, name="接口空间应用"),
+    path("api/空间应用包/", 写作接口.空间应用包接口, name="接口空间应用包"),
 ]
 
 # 静态文件：自己发，不依赖 nginx 也不依赖 DEBUG
@@ -373,6 +394,55 @@ def 上传视图(请求, path):
     页.append("</p></div></body></html>")
     return HttpResponse("".join(页), status=403)
 
+
+# ---------------------------------------------------------------- 空间应用包托管
+# 后台传上来的应用包解压在 上传/空间应用/<键>/，iframe 指向这里。
+# 为什么不直接走下面的 上传视图：
+#   · 应用要「下架即消失」：这里查库，应用不在了 / 下架了直接 404，
+#     文件留在磁盘上也没用（重新上架又能访问，安装记录同理）
+#   · 缓存策略不同：包带 ?v=包版本，可以放心给长缓存；传新包版本号变了
+#     地址就变了，浏览器自然拿新的
+# **必须注册在 ^上传/ 那条前面**：urlpatterns 按顺序匹配，放后面的话
+# 请求全被 上传视图 接走，这里永远轮不到（实测踩过：下架了还能 200）。
+def 空间包视图(请求, 键, path):
+    from django.http import Http404, HttpResponse
+
+    from 文章.models import 空间应用
+
+    应用 = 空间应用.objects.filter(键=键, 上架=True, 类型="静态", 来源="包").first()
+    if 应用 is None:
+        raise Http404("应用不存在或已下架")
+
+    根 = 应用.包目录()
+    全路径 = os.path.normpath(os.path.join(根, path.replace("/", os.sep)))
+    if not 全路径.startswith(os.path.normpath(根) + os.sep) or not os.path.isfile(全路径):
+        raise Http404("没有这个文件")
+
+    后缀 = os.path.splitext(path)[1].lower()
+
+    # .crx/.zip：应用包里也可能带扩展安装包（梦夏手账那种），MIME 要给对
+    if 后缀 in (".crx", ".zip"):
+        from django.http import FileResponse
+
+        回应 = FileResponse(
+            open(全路径, "rb"),
+            content_type="application/x-chrome-extension"
+            if 后缀 == ".crx" else "application/zip")
+    else:
+        # 整读整发，不用 serve() 的 FileResponse：那个句柄要等 GC 才关，
+        # Windows 上站长紧接着传新包（rmtree 旧目录）会撞 WinError 32（实测踩过）。
+        # 应用包里的文件都不大（大包整体也就几 MB），整读没有内存压力。
+        with open(全路径, "rb") as 读:
+            回应 = HttpResponse(读.read(), content_type=_类型(全路径))
+
+    回应["Cache-Control"] = "public, max-age=604800"
+    _加修改时间(回应, 全路径)
+    return 回应
+
+
+urlpatterns += [
+    re_path(r"^上传/空间应用/(?P<键>[^/]+)/(?P<path>.*)$", 空间包视图),
+]
 
 urlpatterns += [
     re_path(r"^上传/(?P<path>.*)$", 上传视图, name="上传文件"),

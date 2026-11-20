@@ -33,7 +33,11 @@
     </svg>
   </button>
 
-  <a class="牌" href="{% url '后台首页' %}">
+  {% comment %}
+  牌链接按身份分流：站长回后台首页；一级用户没有后台首页的权限，
+  点了会被弹回「我的账户」，所以直接指到他能进的安利管理。
+  {% endcomment %}
+  <a class="牌" href="{% if request.user.is_staff %}{% url '后台首页' %}{% else %}{% url '后台安利' %}{% endif %}">
     <span class="牌图">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5"/>
@@ -42,7 +46,7 @@
     <span class="牌字">子书梦夏</span>
   </a>
 
-  <form class="搜索" method="get" action="{% url '后台文章' %}">
+  <form class="搜索" method="get" action="{% if request.user.is_staff %}{% url '后台文章' %}{% else %}{% url '后台安利' %}{% endif %}">
     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
       <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
     </svg>
@@ -59,7 +63,10 @@
       <img src="{% 头像 %}" alt="">
       <span class="顶上圆"></span>
     </span>
-    <a class="顶钮" href="{% url '后台退出' %}" title="退出登录">
+    {% comment %}退出走前台的 /退出/：它不分身份，登出后回首页。
+    后台的 /写/退出/ 会跳回后台登录页 —— 一级用户在那里登不进去（只认站长），
+    等于被锁在一个进不来的门前。统一走前台退出，两种身份都顺。{% endcomment %}
+    <a class="顶钮" href="{% url '退出' %}" title="退出登录">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
       </svg>
@@ -75,10 +82,16 @@
       <img class="站长头" src="{% 头像 %}" alt="">
       <div class="站长文">
         <b>{{ request.user.username|default:"子书梦夏" }}</b>
-        <span>正在写东西</span>
+        <span>{% if request.user.is_staff %}正在写东西{% else %}一级用户 · 管收藏{% endif %}</span>
       </div>
     </div>
 
+    {% comment %}
+    一级用户（站长授权、非 staff）只开放安利那几页。
+    侧栏收成一个小导航，别把十几个进不去的菜单摆出来让人挨个点着被弹回。
+    服务端同样有 要登录 / 要登录一级 把关，这里只是界面收口。
+    {% endcomment %}
+    {% if request.user.is_staff %}
     <nav class="后导航">
       <div class="导航组">
         <a class="后导航项{% if 后台栏目 == '首页' %} 选中{% endif %}" href="{% url '后台首页' %}">后台首页</a>
@@ -112,15 +125,35 @@
       <div class="导航组">
         <div class="后导航标">安利</div>
         <a class="后导航项{% if 后台栏目 == '安利' %} 选中{% endif %}" href="{% url '后台安利' %}">安利管理<small>收藏 · 友链</small></a>
+        <a class="后导航项{% if 后台栏目 == '安利分类' %} 选中{% endif %}" href="{% url '安利分类管理' %}">安利分类<small>收藏的抽屉</small></a>
+      </div>
+
+      <div class="导航组">
+        <div class="后导航标">用户</div>
+        <a class="后导航项{% if 后台栏目 == '用户等级' %} 选中{% endif %}" href="{% url '用户等级管理' %}">用户等级<small>授权一级</small></a>
       </div>
 
       <div class="导航组">
         <div class="后导航标">站点</div>
+        <a class="后导航项{% if 后台栏目 == '空间应用' %} 选中{% endif %}" href="{% url '空间应用管理' %}">空间应用<small>商店货架</small></a>
         <a class="后导航项{% if 后台栏目 == '附件' %} 选中{% endif %}" href="{% url '附件管理' %}">附件管理</a>
         <a class="后导航项{% if 后台栏目 == '设置' %} 选中{% endif %}" href="{% url '后台设置' %}">网站设置</a>
         <a class="后导航项{% if 后台栏目 == '个人' %} 选中{% endif %}" href="{% url '后台个人' %}">个人中心</a>
       </div>
     </nav>
+    {% else %}
+    {# 一级用户的小导航：只有安利那几页 #}
+    <nav class="后导航">
+      <div class="导航组">
+        <div class="后导航标">安利</div>
+        <a class="后导航项{% if 后台栏目 == '安利' %} 选中{% endif %}" href="{% url '后台安利' %}">安利管理<small>收藏 · 友链</small></a>
+        <a class="后导航项{% if 后台栏目 == '安利分类' %} 选中{% endif %}" href="{% url '安利分类管理' %}">安利分类<small>收藏的抽屉</small></a>
+      </div>
+      <div class="导航组">
+        <a class="后导航项" href="{% url '我的账户' %}">我的账户</a>
+      </div>
+    </nav>
+    {% endif %}
 
     {% comment %}
     手机端（见 后台.css 的 max-width:860px）：
@@ -130,7 +163,7 @@
     {% endcomment %}
     <div class="后侧底">
       <a class="侧大按钮" href="{% url '首页' %}" target="_blank">进入前台</a>
-      <a class="侧大按钮 淡" href="{% url '后台退出' %}">退出登录</a>
+      <a class="侧大按钮 淡" href="{% url '退出' %}">退出登录</a>
     </div>
   </aside>
   <div class="菜单幕"></div>
@@ -150,7 +183,7 @@
 
 </div>
 
-<script src="{% static '脚本/后台.js' %}?v=2"></script>
+<script src="{% static '脚本/后台.js' %}?v=3"></script>
 {% block 脚本 %}{% endblock %}
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>
 </body>

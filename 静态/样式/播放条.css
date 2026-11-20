@@ -38,7 +38,7 @@
   left: var(--帐侧宽, 300px);
   right: 0;
   bottom: 0;
-  z-index: 90;               /* 压在纸页上方，但低于抽屉罩（100）和转屏提示（200） */
+  z-index: 90;               /* 压在纸页上方，但低于抽屉罩（100） */
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) auto;
   grid-template-areas: "左 中 右";

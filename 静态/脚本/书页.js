@@ -42,8 +42,14 @@
   var 根 = document.documentElement;
   var 能过渡 = typeof document.startViewTransition === "function";
 
-  // 不接管的地址：后台、admin、接口、静态资源、外站
-  var 跳过前缀 = ["/写/", "/后台/", "/api/", "/静态/", "/上传/"];
+  // 不接管的地址：后台、admin、接口、静态资源、外站。
+  // 前缀从模板给的 window.__站前缀 拿：/zisheng 入口下真实路径是 /zisheng/写/，
+  // 写死 "/写/" 永远匹配不上 —— 后台页会被当普通页塞进 .主区，而后台模板
+  // 根本没有 .主区，换页失败地址却已经 push 成 /写/，表现就是「点写作后台
+  // 先进了我的账户、再点一次才真进后台」（实测踩过）。
+  var 前缀 = window.__站前缀 || "";
+  var 跳过前缀 = [前缀 + "/写/", 前缀 + "/后台/", 前缀 + "/api/",
+                  前缀 + "/静态/", 前缀 + "/上传/"];
 
   function 可接管(地址) {
     if (地址.origin !== location.origin) return false;
@@ -189,6 +195,16 @@
       .then(function (html) {
         window.__书页.取回 += 1;
         var 新doc = new DOMParser().parseFromString(html, "text/html");
+
+        // 新页不是前台书版式（没有 .主区，比如后台登录页）：别 push 地址再失败，
+        // 直接整页跳过去。先 push 后失败的话，地址已经变成 /写/ 而画面还停着
+        // 旧页 —— 看起来就是「点了一次没进去」（实测踩过）。
+        if (!新doc.querySelector(".主区")) {
+          合环();
+          正在换 = false;
+          location.href = 地址.href;
+          return;
+        }
 
         if (历史方式 === "push") {
           history.pushState({ 书页: true }, "", 地址.href);

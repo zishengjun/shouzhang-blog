@@ -80,6 +80,10 @@
 
     function 开(要开) {
       体.classList.toggle("菜单开着", 要开);
+      // body 上也挂一份：给不支持 :has() 的老浏览器用 ——
+      // 抽屉开着时音乐小邮票/播放条要 display:none 让位（见 后台.css），
+      // 那条规则按 body.抽屉开着 兜底。
+      document.body.classList.toggle("抽屉开着", 要开);
       键.setAttribute("aria-expanded", 要开 ? "true" : "false");
       // 抽屉开了就别让底下的内容跟着滚（手机上很好用）
       document.body.style.overflow = 要开 && 是手机() ? "hidden" : "";
