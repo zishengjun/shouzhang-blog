@@ -975,6 +975,18 @@ class 空间应用(models.Model):
     符号 = models.CharField("签上那个字", max_length=4, default="纸")
     色 = models.CharField("签的底色", max_length=9, default="#4a7fb5")
     说明 = models.CharField("商店卡片介绍", max_length=200, blank=True, default="")
+    # 出处：和 推荐视频 的 作者 / 原页 同一套思路。商店里不少东西是别人的
+    # （贪吃蛇、几猫3A 之类），写清是谁做的、能点回他那儿，是版权底线。
+    # 为什么两栏而不是一栏「作者（附链接）」：作者名要能显示成文字，
+    # 链接要能点，一栏里塞两种东西模板里还得拆。
+    作者 = models.CharField(
+        "作者", max_length=60, blank=True, default="",
+        help_text="这个应用是谁做的。留空就不显示这一行",
+    )
+    作者链接 = models.URLField(
+        "作者链接", max_length=300, blank=True, default="",
+        help_text="点作者名跳去的地方，如原作者主页 / 仓库。留空则只显示名字不能点",
+    )
     类型 = models.CharField("类型", max_length=4, choices=类型选项, default="静态")
     自带 = models.BooleanField("自带", default=False,
                                help_text="不用装、一进空间页就有（一般只有商店说明纸）")
@@ -1057,5 +1069,26 @@ class 空间应用(models.Model):
         return {
             "键": self.键, "名": self.名, "符号": self.符号, "色": self.色,
             "说明": self.说明, "自带": self.自带, "大": self.大,
+            "作者": self.作者显示(), "作者链接": self.作者址(),
             "地址": self.前台地址(),
         }
+
+    def 作者显示(self):
+        """卡片上那行署名。没填就空串 —— 模板里据此整行不画。"""
+        return (self.作者 or "").strip()
+
+    def 作者址(self):
+        """作者链接，只放 http/https 出去。
+
+        为什么要在这里过一遍：这栏是站长手填的，万一写成 javascript: 或者
+        别的 scheme，模板里直接 href= 就把它执行了（XSS）。
+        前台每张卡片都会渲染它，所以在模型这一处收口，比在模板里到处判断可靠。
+        """
+        from urllib.parse import urlparse
+
+        链 = (self.作者链接 or "").strip()
+        if not 链:
+            return ""
+        if urlparse(链).scheme not in ("http", "https"):
+            return ""
+        return 链

@@ -978,17 +978,26 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
   padding: 8px 2px 4px;
 }
 
-/* 一件货：像夹进袋里的纸卡，左上角压一截小胶带 */
+/* 一件货：像夹进袋里的纸卡，左上角压一截小胶带。
+   竖着摆两段：.货行（图标 + 名字介绍 + 按钮）在上，作者通栏在下。
+   为什么作者不塞进 .货行：那行中间那列被图标和按钮夹着只剩一百来像素，
+   名字稍长就折行、把「作者：」孤零零留在上一行（实拍见过）。通栏才排得开。 */
 .货 {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
+  flex-direction: column;
+  gap: 0;
   padding: 13px 13px 12px;
   border: 1px solid var(--帐线);
   border-radius: 3px;
   background: var(--帐纸);
   box-shadow: 0 4px 10px -8px rgba(70, 50, 20, .5);
+}
+
+.货行 {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
 }
 
 .货::before {
@@ -1032,6 +1041,49 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
 }
 
 .货说 { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--帐墨浅); }
+
+/* ---- 作者：卡片底部通栏那行「作者：某某 ↗」
+   和放映室的「出处」同一套语言（衬线小字、墨色淡、箭头做成一枚小签），
+   但这里更轻：货架上卡片本来就小，这一行不能比介绍还显眼。
+   没有这栏时模板整行不画，所以不会留出空缝。 */
+.货作 {
+  margin: 9px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(110, 90, 60, .22);
+  font-family: var(--帐衬线);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--帐墨淡);
+}
+
+/* 名字太长（有些 UP 主名字很长）：省略号收尾，别把卡片撑宽。
+   为什么用 inline-block 而不是 inline-flex —— inline-flex 的宽度会顶到 max-width，
+   结果是「作者：」后面换行、虚线横拉一整条（实拍见过）。inline-block 是自己收缩的。 */
+.货作链 {
+  display: inline-block;
+  max-width: calc(100% - 2.2em);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  color: var(--帐墨浅);
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(110, 90, 60, .45);
+  transition: color .18s, border-color .18s;
+}
+
+.货作链:hover { color: var(--帐红); border-bottom-color: var(--帐红); }
+
+.货作去 {
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  color: var(--帐红);
+  opacity: .75;
+}
+
+.货作链:hover .货作去 { opacity: 1; }
+
+.货作名 { font-family: var(--帐楷); font-weight: 700; color: var(--帐墨浅); }
 
 /* ---------------------------------------------------------- 下载进度条
    点「装进袋子」才开始下载（几猫3A 有 1.4 MB），下载过程显示在这里。

@@ -2312,6 +2312,14 @@ def _空间应用表单校验(请求, 对象):
     色 = (请求.POST.get("色") or "").strip()
     对象.色 = 色 if re.fullmatch(r"#[0-9a-fA-F]{3,8}", 色) else "#4a7fb5"
     对象.说明 = (请求.POST.get("说明") or "").strip()[:200]
+    # 作者 / 作者链接：商店卡片上署名 + 点回原作者那儿。
+    # 链接只收 http/https：这栏是手填的，javascript: / data: 直接渲染成 href
+    # 就是一个站内的 XSS 洞（会让访客账号干任意事）。宁可存空、报个错。
+    对象.作者 = (请求.POST.get("作者") or "").strip()[:60]
+    链接 = (请求.POST.get("作者链接") or "").strip()[:300]
+    if 链接 and not re.match(r"^https?://", 链接, re.IGNORECASE):
+        return "作者链接要写完整的 http:// 或 https:// 地址（留空也行）。"
+    对象.作者链接 = 链接
     对象.大 = bool(请求.POST.get("大"))
     try:
         对象.排序 = int(请求.POST.get("排序") or 0)

@@ -58,6 +58,20 @@
                value="{% if 对象 %}{{ 对象.说明 }}{% else %}{{ 表单.说明|default:'' }}{% endif %}">
       </div>
       <div class="表单行">
+        <label class="表单标">作者（谁做的）</label>
+        <input class="输入" type="text" name="作者" maxlength="60"
+               value="{% if 对象 %}{{ 对象.作者 }}{% else %}{{ 表单.作者|default:'' }}{% endif %}"
+               placeholder="如：某某 / 自己做的就填子书梦夏">
+        <p class="说明">商店卡片上会显示成「作者：某某」。留空就整行不显示。</p>
+      </div>
+      <div class="表单行">
+        <label class="表单标">作者链接（点名字跳去哪）</label>
+        <input class="输入" type="url" name="作者链接" maxlength="300"
+               value="{% if 对象 %}{{ 对象.作者链接 }}{% else %}{{ 表单.作者链接|default:'' }}{% endif %}"
+               placeholder="https://space.bilibili.com/xxxx">
+        <p class="说明">填了就是能点的链接（新窗口打开）；留空则只显示名字、点不动。只收 http / https。</p>
+      </div>
+      <div class="表单行">
         <label class="表单标">类型</label>
         <select class="输入" name="类型" id="类型选">
           <option value="静态" {% if 对象.类型 == '静态' or not 对象 %}selected{% endif %}>静态（前端文件，iframe 直接跑）</option>
