@@ -163,26 +163,20 @@
             <div class="货架">
               {% for 应用 in 货架应用 %}
               <article class="货" data-应用="{{ 应用.键 }}">
-                <div class="货行">
-                  <span class="货图" style="--色:{{ 应用.色 }}">{{ 应用.符号 }}</span>
-                  <div class="货文">
-                    <h3 class="货名">{{ 应用.名 }}</h3>
-                    <p class="货说">{{ 应用.说明 }}</p>
-                    {% comment %}下载进度条：点「装进袋子」先把这个应用拉到本地，拉的过程中显示在这里{% endcomment %}
-                    <span class="货进" aria-live="polite"></span>
-                  </div>
-                  <button class="货钮" type="button" data-装="{{ 应用.键 }}">装进袋子</button>
+                <span class="货图" style="--色:{{ 应用.色 }}">{{ 应用.符号 }}</span>
+                <div class="货文">
+                  <h3 class="货名">{{ 应用.名 }}</h3>
+                  <p class="货说">{{ 应用.说明 }}</p>
+                  {% comment %}下载进度条：点「装进袋子」先把这个应用拉到本地，拉的过程中显示在这里{% endcomment %}
+                  <span class="货进" aria-live="polite"></span>
                 </div>
+                <button class="货钮" type="button" data-装="{{ 应用.键 }}">装进袋子</button>
                 {% comment %}
-                作者：写清是谁做的东西，点名字回他那儿去（和放映室「出处」同一套思路）。
-                放在卡片底部通栏，不塞进中间那列 —— 那列被图标和按钮挤得只剩一百来像素，
-                名字稍长就折成两行，「作者：」孤零零留在上一行（实拍见过）。
-                两种情形分开画：有链接是能点的 <a>，没链接只留名字 ——
-                统一成 <a href=""> 会在没有链接时变成「点了跳回本页」，很怪。
+                卡片上不印作者（用户 2026-11-22 定）。
+                署名统一印在档案袋的表格里 —— 那是"外面这层"，而且只对当前抽出来的
+                那一张显示，卡片上再印一遍纯属重复占地方（几个字就能折一行、把卡片撑高）。
+                作者数据仍然存在库和接口里，前端 空间.js 的 填袋作者() 负责往袋面印。
                 {% endcomment %}
-                {% if 应用.作者 %}
-                <p class="货作">作者：{% if 应用.作者链接 %}<a class="货作链" href="{{ 应用.作者链接 }}" target="_blank" rel="noopener noreferrer nofollow">{{ 应用.作者 }}<span class="货作去"> ↗</span></a>{% else %}<b class="货作名">{{ 应用.作者 }}</b>{% endif %}</p>
-                {% endif %}
               </article>
               {% empty %}
               <p class="商说">货架上暂时空着。</p>

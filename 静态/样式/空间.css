@@ -640,7 +640,10 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
 
 /* 档案袋表格里的「作者」一行：跟着当前抽出来的应用变。
    看起来要像用笔填进档案袋表格里的字，跟上面「名称/份数」一致；
-   有链接时下划一道虚点线（和卡片的 .货作链 同一套语言），没有就只是字。 */
+   有链接时下划一道虚点线，没有就只是字。
+   注意：卡片上不再显示作者（用户 2026-11-22 定），这里是唯一的署名位置。
+   手机上档案表格整个藏起来了（见下面媒体查询 .档表{display:none}），
+   所以这一行不用单独适配 —— 名字还是靠袋面「正抽着 某某」那行。 */
 .档作行[hidden] { display: none; }
 
 .档作链 {
@@ -1045,25 +1048,19 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
 }
 
 /* 一件货：像夹进袋里的纸卡，左上角压一截小胶带。
-   竖着摆两段：.货行（图标 + 名字介绍 + 按钮）在上，作者通栏在下。
-   为什么作者不塞进 .货行：那行中间那列被图标和按钮夹着只剩一百来像素，
-   名字稍长就折行、把「作者：」孤零零留在上一行（实拍见过）。通栏才排得开。 */
+   一行排：图标 + 名字介绍 + 按钮。
+   作者不在这儿（用户 2026-11-22 定）：署名统一印在档案袋上，
+   卡片里再印一遍就是重复占地方 —— 几个字就能折一行、把卡片撑高。 */
 .货 {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  align-items: flex-start;
+  gap: 11px;
   padding: 13px 13px 12px;
   border: 1px solid var(--帐线);
   border-radius: 3px;
   background: var(--帐纸);
   box-shadow: 0 4px 10px -8px rgba(70, 50, 20, .5);
-}
-
-.货行 {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
 }
 
 .货::before {
@@ -1107,52 +1104,6 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
 }
 
 .货说 { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--帐墨浅); }
-
-/* ---- 作者：卡片底部通栏那行「作者：某某 ↗」
-   字体跟卡片里其余的字统一走楷体（原来是衬线体 Georgia/Times，
-   和旁边的货名、货说、货钮放到一起像两张纸上剪下来的 —— 用户反馈"字体没统一"）。
-   手帐这一套只用两种字：名字/标题用楷，正文小字用正文字体，
-   不要为了"做旧"再引入第三种。 */
-.货作 {
-  margin: 9px 0 0;
-  padding-top: 8px;
-  border-top: 1px dashed rgba(110, 90, 60, .22);
-  font-family: var(--帐楷);
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--帐墨淡);
-}
-
-/* 名字太长（有些 UP 主名字很长）：省略号收尾，别把卡片撑宽。
-   为什么用 inline-block 而不是 inline-flex —— inline-flex 的宽度会顶到 max-width，
-   结果是「作者：」后面换行、虚线横拉一整条（实拍见过）。inline-block 是自己收缩的。
-   字体显式写楷体：<a> 默认不吃父级字族以外的规则，这里跟 .货作 保持一致。 */
-.货作链 {
-  display: inline-block;
-  max-width: calc(100% - 2.2em);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  font-family: var(--帐楷);
-  color: var(--帐墨浅);
-  text-decoration: none;
-  border-bottom: 1px dashed rgba(110, 90, 60, .45);
-  transition: color .18s, border-color .18s;
-}
-
-.货作链:hover { color: var(--帐红); border-bottom-color: var(--帐红); }
-
-.货作去 {
-  font-family: var(--帐楷);
-  font-size: 10.5px;
-  color: var(--帐红);
-  opacity: .75;
-}
-
-.货作链:hover .货作去 { opacity: 1; }
-
-.货作名 { font-family: var(--帐楷); font-weight: 700; color: var(--帐墨浅); }
 
 /* ---------------------------------------------------------- 下载进度条
    点「装进袋子」才开始下载（几猫3A 有 1.4 MB），下载过程显示在这里。
