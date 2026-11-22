@@ -30,9 +30,11 @@
   var 店纸 = document.getElementById("纸-商店");
   var 袋正 = document.getElementById("袋正");
   var 袋份数 = document.getElementById("袋份数");
-  // 档案袋表格里的「作者」一行：没有作者的应用会把整行收起来
-  var 档作行 = document.getElementById("档作行");
-  var 档作者 = document.getElementById("档作者");
+  // 袋面「作者 某某」那行：没有作者的应用会把整行收起来
+  // 注意 id 用「袋」不用「档」—— 和模板 空间.html 里的 id="袋作行"/"袋作者" 必须一字不差，
+  // 差一个字 getElementById 就返回 null，整行永远不显示（坑过一次）
+  var 档作行 = document.getElementById("袋作行");
+  var 档作者 = document.getElementById("袋作者");
   var 收好了 = document.getElementById("收好了");
   var 绕线扣 = document.getElementById("绕线扣");
   var 扣字 = document.getElementById("扣字");
@@ -318,9 +320,9 @@
     填袋作者(找应用(键));
   }
 
-  // 档案袋表格里的「作者」一行：跟着当前抽出来的应用走。
+  // 袋面「作者 某某」那行：跟着当前抽出来的应用走（模板里 id=袋作行，class=袋作）。
   // 没有作者（或商店那张说明纸）就整行收起来，不留一条空行。
-  // 有作者链接就做成能点的，点了新窗口出去 —— 和商店卡片上那个链接同一套路。
+  // 有作者链接就做成能点的，点了新窗口出去。
   function 填袋作者(应用) {
     if (!档作行 || !档作者) return;
     var 谁 = 应用 && 应用.作者 ? String(应用.作者).trim() : "";
@@ -333,7 +335,6 @@
     var 链 = 应用.作者链接 ? String(应用.作者链接).trim() : "";
     if (链) {
       var a = document.createElement("a");
-      a.className = "档作链";
       a.href = 链;
       a.target = "_blank";
       a.rel = "noopener noreferrer nofollow";

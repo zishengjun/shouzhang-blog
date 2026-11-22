@@ -604,21 +604,16 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
   letter-spacing: .3em;
 }
 
-/* 表格四行：名称 / 份数 / 作者 / 此刻。
-   档案签是固定尺寸的纸片，放不下就会溢出被裁 —— 加了「作者」那行以后原来就溢出，
-   「此刻」被切掉一半（实拍见过）。所以这里把行高和字号都收紧，四行都保证放得下：
-     行高 1.3（原来继承 body 的 1.5 太大，一行占 27px）
-     gap 0（行距靠 dd 的下虚线分隔，不需要额外空隙）
-     dd 13px → 12.5px
-   四行合计约 4×17=68px，留足余量。 */
-.档表 { margin: 0; display: grid; gap: 0; }
+/* 表格三行：名称 / 份数 / 此刻（作者已搬到袋面宽带）。
+   原来为塞下第四行把行高压到 1.3、gap 归零，现在少一行，恢复成宽松一些的样子。 */
+.档表 { margin: 0; display: grid; gap: 3px; }
 
 .档表 > div {
   display: grid;
   grid-template-columns: 2.6em 1fr;
   align-items: baseline;
   font-size: 12px;
-  line-height: 1.3;
+  line-height: 1.45;
 }
 
 .档表 dt { letter-spacing: .1em; }
@@ -638,25 +633,9 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
 
 .档表 #空间钟 { font-family: var(--帐衬线); font-style: italic; letter-spacing: .06em; }
 
-/* 档案袋表格里的「作者」一行：跟着当前抽出来的应用变。
-   看起来要像用笔填进档案袋表格里的字，跟上面「名称/份数」一致；
-   有链接时下划一道虚点线，没有就只是字。
-   注意：卡片上不再显示作者（用户 2026-11-22 定），这里是唯一的署名位置。
-   手机上档案表格整个藏起来了（见下面媒体查询 .档表{display:none}），
-   所以这一行不用单独适配 —— 名字还是靠袋面「正抽着 某某」那行。 */
-.档作行[hidden] { display: none; }
-
-.档作链 {
-  color: #8c3a24;
-  text-decoration: none;
-  border-bottom: 1px dotted rgba(170, 58, 40, .6);
-  transition: color .18s, border-color .18s;
-}
-
-.档作链:hover { color: var(--帐红); border-bottom-color: var(--帐红); }
-
-/* 手机上档案表格整个藏起来了（见下面媒体查询 .档表{display:none}），
-   所以这一行不用单独适配 —— 名字还是靠袋面「正抽着 某某」那行。 */
+/* 作者那一行已经搬出档案签、挪到袋面宽带里（见 .袋作）。
+   搬的理由：档案签是张固定尺寸的小纸片，塞四行挤得行距只剩 2px，
+   「此刻」还溢出被裁过；袋面那条通带宽得多，署名放那儿更松快。 */
 
 /* ---- 中：正抽着哪张 + 一句提示（在拇指缺口下面）
    这是「当前是哪个应用」的唯一显眼标识（应用内部已经不写名字了，见 空间.html 的注释），
@@ -679,6 +658,35 @@ body.空间页 .主区 > .空间 { flex: 1 1 auto; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 作者：跟在「正抽着 某某」下面一行，占袋面那条宽带。
+   为什么放这儿（用户 2026-11-22 定的位置）：
+     档案签是固定尺寸的小纸片，塞四行挤得行距只剩 2px，「此刻」还溢出被裁过；
+     袋面这条通带宽得多，署名放这儿松快，而且和上面那行连起来读正好是一句话：
+       「正抽着 贪吃蛇 / 作者 子书梦夏」
+   没有作者时整行不显示（模板里 hidden，JS 控制），不留空缝。 */
+.袋作 {
+  margin: 0 0 3px;
+  font-family: var(--帐楷);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #866a43;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.袋作[hidden] { display: none; }
+
+/* 有链接：下划一道虚点线，点了新窗口去原作者那儿 */
+.袋作 a {
+  color: #8c3a24;
+  text-decoration: none;
+  border-bottom: 1px dotted rgba(170, 58, 40, .6);
+  transition: color .18s, border-color .18s;
+}
+
+.袋作 a:hover { color: var(--帐红); border-bottom-color: var(--帐红); }
 
 .空间注 {
   margin: 0;
@@ -1434,6 +1442,9 @@ html.整本 .书角 { display: none; }
   /* 手机上名字再收一点，前缀也缩，免得一行放不下就折两行 */
   .袋正名 { font-size: 15px; }
   .袋正在 { font-size: 10.5px; letter-spacing: .12em; margin-right: 4px; }
+  /* 作者行在手机上也要收：袋面高度是固定的，多一行容易把「正抽着」顶出袋沿
+     （实测挤出 4px）。字号压到 11px、行距收到 1.25。 */
+  .袋作 { font-size: 11px; line-height: 1.25; margin: 0 0 2px; }
   .空间注 { display: none; }
 
   .袋右 { gap: 8px; }
