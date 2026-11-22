@@ -30,6 +30,9 @@
   var 店纸 = document.getElementById("纸-商店");
   var 袋正 = document.getElementById("袋正");
   var 袋份数 = document.getElementById("袋份数");
+  // 档案袋表格里的「作者」一行：没有作者的应用会把整行收起来
+  var 档作行 = document.getElementById("档作行");
+  var 档作者 = document.getElementById("档作者");
   var 收好了 = document.getElementById("收好了");
   var 绕线扣 = document.getElementById("绕线扣");
   var 扣字 = document.getElementById("扣字");
@@ -288,15 +291,59 @@
     跑道.style.height = "1px";
   }
 
+  // 袋面那行是「当前是哪个应用」的唯一显眼标识（应用内部已经不写名字了），
+  // 所以名字单独包一层 <b>，CSS 放大加粗；前缀用小字，弱化。
+  // 顺手把档案袋上那行「作者」也一起换掉 —— 署名跟着当前这张纸走。
   function 填袋正(键) {
     if (!袋正) return;
     if (!键) {
       袋正.textContent = "都收在袋里";
+      袋正.classList.remove("有");
+      填袋作者(null);
       return;
     }
     var 签 = document.getElementById("签-" + 键);
     var 名 = 签 ? 签.querySelector(".签字").textContent : 键;
-    袋正.textContent = "正抽着：" + 名;
+    // textContent 赋纯文本、名字用 createElement 包，避免应用名里的 < > 被当标签
+    袋正.textContent = "";
+    var 前 = document.createElement("span");
+    前.className = "袋正在";
+    前.textContent = "正抽着";
+    袋正.appendChild(前);
+    var 名格 = document.createElement("b");
+    名格.className = "袋正名";
+    名格.textContent = 名;
+    袋正.appendChild(名格);
+    袋正.classList.add("有");
+    填袋作者(找应用(键));
+  }
+
+  // 档案袋表格里的「作者」一行：跟着当前抽出来的应用走。
+  // 没有作者（或商店那张说明纸）就整行收起来，不留一条空行。
+  // 有作者链接就做成能点的，点了新窗口出去 —— 和商店卡片上那个链接同一套路。
+  function 填袋作者(应用) {
+    if (!档作行 || !档作者) return;
+    var 谁 = 应用 && 应用.作者 ? String(应用.作者).trim() : "";
+    if (!谁) {
+      档作行.hidden = true;
+      档作者.textContent = "";
+      return;
+    }
+    档作者.textContent = "";
+    var 链 = 应用.作者链接 ? String(应用.作者链接).trim() : "";
+    if (链) {
+      var a = document.createElement("a");
+      a.className = "档作链";
+      a.href = 链;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer nofollow";
+      a.textContent = 谁;
+      档作者.appendChild(a);
+    } else {
+      // 没链接就只是名字，别做成 <a href="">（点了会跳回本页）
+      档作者.textContent = 谁;
+    }
+    档作行.hidden = false;
   }
 
   // 懒加载：抽出来才给 iframe 设地址

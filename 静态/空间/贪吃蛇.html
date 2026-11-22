@@ -50,30 +50,26 @@
     padding: 14px 14px 12px;
   }
 
-  .条 {
-    width: 100%;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px dashed var(--线);
-  }
-
-  .题 {
-    margin: 0;
-    font-family: var(--楷);
-    font-size: 17px;
-    font-weight: 700;
-  }
-
+  /* 得分牌：浮在棋盘右上角，不占行高。
+     为什么不做成顶上一条：名字已经由外层袋面标了，剩得分单独占一整行太浪费，
+     而且那条虚线横穿整张纸，看着像上面被切掉一页。 */
   .分 {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    z-index: 2;
+    padding: 3px 9px;
+    border: 1px solid var(--线);
+    border-radius: 20px;
+    background: rgba(255, 253, 247, .82);
     font-family: var(--楷);
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--墨浅);
+    pointer-events: none;
+    white-space: nowrap;
   }
 
-  .分 b { color: var(--红); font-size: 16px; }
+  .分 b { color: var(--红); font-size: 15px; }
 
   /* 棋盘：canvas 铺满剩余高度，靠 JS 算格子大小 */
   .盘框 {
@@ -173,12 +169,14 @@
 </head>
 <body>
 <div class="整">
-  <div class="条">
-    <h1 class="题">贪吃蛇</h1>
-    <span class="分">得分 <b id="分数">0</b> · 最高 <span id="最高">0</span></span>
-  </div>
-
+  <!--
+    原来这里有一条 .条（名字 + 得分），名字删掉后只剩得分，还横着一条虚线，
+    在纸里看着像"上面还有一页被切了"。现在得分做成浮在棋盘右上角的小牌，
+    完全不占行高，游戏区能顶到最高。
+    注意：这是纯静态 HTML，不是 Django 模板，注释别用 {％ comment ％}。
+  -->
   <div class="盘框">
+    <span class="分" id="分牌">得分 <b id="分数">0</b> · 最高 <span id="最高">0</span></span>
     <canvas id="盘" width="400" height="400"></canvas>
     <div class="罩" id="罩">
       <div class="罩字" id="罩字">准备好了吗</div>
