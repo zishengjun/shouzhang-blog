@@ -1,0 +1,310 @@
+{% extends "后台基页.html" %}
+{% block 标题 %}写作接口{% endblock %}
+
+{% block 主区 %}
+<div class="区块">
+  <span class="区块圆">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <rect x="3" y="11" width="18" height="10" rx="2"/>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+    </svg>
+  </span>
+  写作接口
+</div>
+
+{% comment %}
+这一页的用途：把「给 AI 用的网址」和「限时令牌」两件事放在一处。
+站长要做的动作只有两步 —— 复制网址给对方、领一个令牌给对方。
+{% endcomment %}
+
+{% if 新令牌 %}
+{# 明文只有这一次机会看到，必须放在最上面、最显眼 #}
+<div class="白卡" style="border:2px solid #e8b64c;background:#fffdf3;margin-bottom:18px">
+  <h3 class="白卡题" style="color:#a8701a">令牌领好了，就显示这一次</h3>
+  <p class="说明" style="margin:-4px 0 12px;font-size:13px">
+    复制下面的令牌交给对方。关掉或刷新本页后，它只剩一串哈希存在库里，
+    <b>再也显示不出来</b>，丢了就重新领一张。
+  </p>
+
+  <div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap">
+    <input class="输入" id="令牌明文" type="text" readonly value="{{ 新令牌.明文 }}"
+           onclick="this.select()"
+           style="flex:1;min-width:260px;font-family:ui-monospace,Consolas,monospace;
+                  font-size:13.5px;background:#fff;border-color:#e8b64c">
+    <button class="按钮 主" type="button" id="复制令牌" style="white-space:nowrap">复制令牌</button>
+  </div>
+
+  <p class="说明" style="margin-top:10px;font-size:13px">
+    有效期 <b>{{ 新令牌.时长小时 }} 小时</b>，
+    到 <b>{{ 新令牌.到期 }}</b> 自动作废，中途不能续期。
+  </p>
+
+  <form method="post" style="margin-top:12px">
+    {% csrf_token %}
+    <input type="hidden" name="动作" value="收起">
+    <button class="按钮 次" type="submit">我看好了，收起来</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="双栏 分组双栏">
+
+  {# ------------------------------------------------ 左：给对方的两个地址 #}
+  <div>
+    <div class="白卡" style="margin-bottom:16px">
+      <h3 class="白卡题">给 AI 看的网址</h3>
+      <p class="说明" style="margin:-4px 0 14px">
+        这两个地址<b>都要令牌才能打开</b>。所以顺序是：
+        先在右边领一个令牌 → 把网址和令牌<b>一起</b>交给 AI → 它就能读到全部接口说明。
+      </p>
+
+      <div class="表单行">
+        <label class="表单标">说明书（HTML，人读好看）</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="输入" id="文档地址" type="text" readonly value="{{ 文档地址 }}"
+                 onclick="this.select()" style="flex:1;min-width:220px;font-size:12.5px">
+          <a class="按钮 次" href="{{ 文档地址 }}" target="_blank" rel="noopener">预览</a>
+          <button class="按钮 主" type="button" data-复制="文档地址">复制</button>
+        </div>
+        <p class="说明">
+          「预览」是给你自己看的 —— 你登录着后台，不用令牌就能打开。
+        </p>
+      </div>
+
+      <div class="表单行">
+        <label class="表单标">说明书（纯文本 Markdown）</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="输入" id="文档纯文本" type="text" readonly value="{{ 文档纯文本 }}"
+                 onclick="this.select()" style="flex:1;min-width:220px;font-size:12.5px">
+          <button class="按钮 主" type="button" data-复制="文档纯文本">复制</button>
+        </div>
+        <p class="说明">
+          有的 AI 读纯文本比读网页干净。两个地址内容一样，选一个给它就行。
+        </p>
+      </div>
+
+      <div class="表单行" style="margin-bottom:0">
+        <label class="表单标">机器可读清单（JSON）</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="输入" id="清单地址" type="text" readonly value="{{ 清单地址 }}"
+                 onclick="this.select()" style="flex:1;min-width:220px;font-size:12.5px">
+          <button class="按钮 次" type="button" data-复制="清单地址">复制</button>
+        </div>
+        <p class="说明">
+          这个不用令牌，但它只是接口名录（路径 + 一句话作用），没有字段细节。
+          字段细节在说明书里。
+        </p>
+      </div>
+    </div>
+
+    <div class="白卡">
+      <h3 class="白卡题">怎么用（照着做就行）</h3>
+      <ol style="margin:0;padding-left:20px;line-height:2.05;font-size:13.5px">
+        <li>在右边领一个令牌（先想好用 1 小时还是 5 小时）。</li>
+        <li>把上面那个「说明书」网址复制给 AI。</li>
+        <li><b>把令牌也给它</b> —— 没有令牌它打不开这个网址，会收到 401。</li>
+        <li>它到点会失效。AI 再说「401 / 已过期」，你回来再领一张给它。</li>
+      </ol>
+      <p class="说明" style="margin-top:12px">
+        ⚠️ 现在令牌既是「写内容的钥匙」，也是「看说明书的钥匙」。
+        别发在群里、别贴进公开页面。
+      </p>
+    </div>
+  </div>
+
+  {# ------------------------------------------------ 右：领令牌 #}
+  <div>
+    <div class="白卡" style="margin-bottom:16px">
+      <h3 class="白卡题">领一个令牌</h3>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="动作" value="领取">
+
+        <div class="表单行">
+          <label class="表单标">有效期</label>
+          <select class="下拉" name="时长">
+            <option value="1">1 小时（推荐，够一次活儿）</option>
+            <option value="5">5 小时（要连着干很久的活儿）</option>
+          </select>
+          <p class="说明">从点下按钮那一刻起算，到点作废，不能续期。</p>
+        </div>
+
+        <div class="表单行">
+          <label class="表单标">备注（可空）</label>
+          <input class="输入" type="text" name="备注" maxlength="200"
+                 placeholder="比如：那台笔记本上的 AI">
+          <p class="说明">只是让你自己认得出这张是给谁的。</p>
+        </div>
+
+        <div class="表单行">
+          <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">
+            <input type="checkbox" name="顶掉旧的" value="1" checked style="margin-top:4px">
+            <span style="font-size:13px;line-height:1.7">
+              领新的时，把还在有效期内的旧令牌<b>立刻作废</b>
+              <span class="说明" style="display:block;margin-top:2px">
+                这样同一时间只有一张能用的令牌。想让两个 AI 各用一张，就去掉这个勾。
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <button class="按钮 主" type="submit" style="width:100%">领取令牌</button>
+      </form>
+    </div>
+
+    <div class="白卡">
+      <h3 class="白卡题">
+        正在有效
+        <span style="float:right;font-size:12px;font-weight:500;color:#93a9b8">
+          {{ 有效的|length }} 张
+        </span>
+      </h3>
+
+      {% if 有效的 %}
+      <div style="display:flex;flex-direction:column;gap:10px">
+        {% for 条 in 有效的 %}
+        <div style="border:1px solid #e1eef5;border-radius:8px;padding:11px 13px;background:#fbfdff">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">
+            <b style="font-size:13.5px">{{ 条.剩余说明 }}</b>
+            <span style="font-size:11.5px;color:#93a9b8">{{ 条.时长小时 }} 小时档</span>
+          </div>
+          <div style="font-size:12px;color:#7b8b99;margin-top:5px;line-height:1.7">
+            领于 {{ 条.领取时间|date:"m-d H:i" }} · 到 {{ 条.到期时间|date:"m-d H:i" }} 作废
+            {% if 条.备注 %}<br>备注：{{ 条.备注 }}{% endif %}
+          </div>
+          <form method="post" style="margin-top:8px">
+            {% csrf_token %}
+            <input type="hidden" name="动作" value="作废">
+            <input type="hidden" name="编号" value="{{ 条.pk }}">
+            <button class="按钮 险" type="submit" style="font-size:12px;padding:4px 12px">
+              立即作废
+            </button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+
+      <form method="post" style="margin-top:14px">
+        {% csrf_token %}
+        <input type="hidden" name="动作" value="全部作废">
+        <button class="按钮 险" type="submit" style="width:100%">全部作废</button>
+      </form>
+      {% else %}
+      <p class="说明" style="margin:0;line-height:1.9">
+        现在没有能用的令牌，AI 调用接口会收到 401。
+        要领一个才知道上面「有效期」选哪个。
+      </p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if 历史的 %}
+<div class="白卡" style="margin-top:16px">
+  <h3 class="白卡题">最近的记录</h3>
+  <p class="说明" style="margin:-4px 0 12px">
+    过期的和手动作废的都在这儿，只看不评。明文早就不在了，这些行只是留个痕迹。
+  </p>
+  <div style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+      <thead>
+        <tr style="text-align:left;color:#93a9b8">
+          <th style="padding:7px 9px;border-bottom:1px solid #eef4f8">领取</th>
+          <th style="padding:7px 9px;border-bottom:1px solid #eef4f8">时长</th>
+          <th style="padding:7px 9px;border-bottom:1px solid #eef4f8">到期</th>
+          <th style="padding:7px 9px;border-bottom:1px solid #eef4f8">状态</th>
+          <th style="padding:7px 9px;border-bottom:1px solid #eef4f8">备注</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for 条 in 历史的 %}
+        <tr>
+          <td style="padding:7px 9px;border-bottom:1px solid #f4f9fc;white-space:nowrap">
+            {{ 条.领取时间|date:"m-d H:i" }}
+          </td>
+          <td style="padding:7px 9px;border-bottom:1px solid #f4f9fc">{{ 条.时长小时 }} 小时</td>
+          <td style="padding:7px 9px;border-bottom:1px solid #f4f9fc;white-space:nowrap">
+            {{ 条.到期时间|date:"m-d H:i" }}
+          </td>
+          <td style="padding:7px 9px;border-bottom:1px solid #f4f9fc">
+            {% if 条.作废时间 %}
+              <span style="color:#c0392b">已作废</span>
+            {% else %}
+              <span style="color:#93a9b8">已过期</span>
+            {% endif %}
+          </td>
+          <td style="padding:7px 9px;border-bottom:1px solid #f4f9fc;color:#7b8b99">
+            {{ 条.备注|default:"—" }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block 脚本 %}
+<script>
+/* 复制按钮：点一下把目标输入框的内容放进剪贴板。
+   为什么不用 navigator.clipboard 就直接写：线上是 https 才有它，
+   本地 http://127.0.0.1 有些浏览器不给这个 API，退了还得有办法复制。 */
+(function () {
+  function 复制(文字) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(文字);
+    }
+    return new Promise(function (成, 败) {
+      var 框 = document.createElement('textarea');
+      框.value = 文字;
+      框.style.position = 'fixed';
+      框.style.opacity = '0';
+      document.body.appendChild(框);
+      框.select();
+      try {
+        document.execCommand('copy') ? 成() : 败();
+      } catch (错) {
+        败(错);
+      } finally {
+        document.body.removeChild(框);
+      }
+    });
+  }
+
+  function 提示(钮, 文字) {
+    var 原 = 钮.textContent;
+    钮.textContent = 文字;
+    钮.disabled = true;
+    setTimeout(function () { 钮.textContent = 原; 钮.disabled = false; }, 1600);
+  }
+
+  document.querySelectorAll('[data-复制]').forEach(function (钮) {
+    钮.addEventListener('click', function () {
+      var 框 = document.getElementById(钮.getAttribute('data-复制'));
+      if (!框) return;
+      复制(框.value).then(function () {
+        提示(钮, '已复制');
+      }, function () {
+        框.select();
+        提示(钮, '请按 Ctrl+C');
+      });
+    });
+  });
+
+  var 复制令牌 = document.getElementById('复制令牌');
+  if (复制令牌) {
+    复制令牌.addEventListener('click', function () {
+      var 框 = document.getElementById('令牌明文');
+      if (!框) return;
+      复制(框.value).then(function () {
+        提示(复制令牌, '已复制');
+      }, function () {
+        框.select();
+        提示(复制令牌, '请按 Ctrl+C');
+      });
+    });
+  }
+})();
+</script>
+{% endblock %}

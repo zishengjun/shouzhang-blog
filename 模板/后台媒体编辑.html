@@ -40,8 +40,17 @@
               <button class="按钮 次" type="submit" name="抓图标" value="1">🔍 自动获取网站图标</button>
               <span class="说明">保存时会照着「网址」去抓，抓不到就还用手动传的图。</span>
             </div>
+
             {% endif %}
-            {% else %}{{ 字段 }}{% endif %}
+            {% else %}
+            {{ 字段 }}
+            {% if 种 == '片外' and 字段.name == '封面外链' %}
+            <div class="抓图标行">
+              <button class="按钮 次" type="submit" name="抓原页封面" value="1">🔍 自动获取原页面封面</button>
+              <span class="说明">保存时读取原页面的 og:image；抓不到时可手动填写外链。</span>
+            </div>
+            {% endif %}
+            {% endif %}
             {% endif %}
             {% if 字段.help_text %}<p class="说明">{{ 字段.help_text }}</p>{% endif %}
 
@@ -75,9 +84,9 @@
       <div class="侧卡">
         <h3 class="侧卡题">{% if 种 == '安' %}图标预览{% else %}封面预览{% endif %}</h3>
         <div class="封面预览{% if 种 == '歌' or 种 == '安' %} 方{% endif %}">
-          {% if 对象.封面地址 %}<img src="{{ 对象.封面地址 }}" alt="">{% elif 对象.封面 %}<img src="{{ 对象.封面.url }}" alt="">{% else %}<div class="媒体预览空">{% if 种 == '歌' %}🎵{% elif 种 == '安' %}{% if 对象 %}{{ 对象.首字 }}{% else %}🔖{% endif %}{% else %}🎬{% endif %}</div>{% endif %}
+          {% if 对象.封面地址 %}<img src="{{ 对象.封面地址 }}" alt="">{% elif 对象.封面 %}<img src="{{ 对象.封面.url }}" alt="">{% else %}<div class="媒体预览空">{% if 种 == '歌' %}🎵{% elif 种 == '安' %}{% if 对象 %}{{ 对象.首字 }}{% else %}🔖{% endif %}{% elif 种 == '片外' %}↗{% else %}🎬{% endif %}</div>{% endif %}
         </div>
-        <p class="说明">{% if 种 == '安' %}不传图标，前台就用名字的第一个字做一枚圆贴纸。{% else %}选了新图片，保存后这里会换。{% endif %}</p>
+        <p class="说明">{% if 种 == '安' %}不传图标，前台就用名字的第一个字做一枚圆贴纸。{% elif 种 == '片外' %}此处仅设置封面，访客点击卡片后会前往你填写的原页面。{% else %}选了新图片，保存后这里会换。{% endif %}</p>
       </div>
 
       <div class="侧卡">

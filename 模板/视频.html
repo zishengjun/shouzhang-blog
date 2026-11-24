@@ -60,7 +60,38 @@
     {% for 单 in 片单们 %}
     <button class="帐索引贴" type="button" data-片单="{{ 单.名 }}">{{ 单.名 }} <i>{{ 单.数 }}</i></button>
     {% endfor %}
+    {% if 片外收藏们 %}<button class="帐索引贴 片外索引贴" type="button" data-片外入口>片外收藏 <i>{{ 片外收藏们|length }}</i><span aria-hidden="true">↗</span></button>{% endif %}
   </nav>
+
+  <section class="片外收藏区" id="片外收藏区" hidden aria-label="片外收藏">
+    <span class="帐胶带 薄荷 片外胶带"></span>
+    <div class="片外首">
+      <b>片外收藏</b>
+      <span><i>{{ 片外收藏们|length }}</i> 部</span>
+      <span class="片外首注">不在本站播放 · 点开去原页</span>
+    </div>
+    <nav class="片外分类签们" aria-label="按片外分类筛选">
+      <button class="片外分类签 当前" type="button" data-片外分类="">全部 <i>{{ 片外收藏们|length }}</i></button>
+      {% for 组 in 片外分类们 %}
+      <button class="片外分类签" type="button" data-片外分类="{{ 组.pk }}">{{ 组.名字 }} <i>{{ 组.收藏数 }}</i></button>
+      {% endfor %}
+    </nav>
+    <div class="片外卡们">
+      {% for 项 in 片外收藏们 %}
+      <a class="片外卡" href="{{ 项.原页面地址 }}" target="_blank" rel="noopener noreferrer" data-片外项 data-片外分类值="{{ 项.分类_id|default:'' }}">
+        <span class="片外封面{% if not 项.封面地址 %} 空{% endif %}"{% if 项.封面地址 %} style="background-image:url('{{ 项.封面地址 }}')"{% endif %}>
+          {% if not 项.封面地址 %}<i>{{ 项.标题|slice:":1" }}</i>{% endif %}
+          <span class="片外去">去原页 ↗</span>
+        </span>
+        <strong class="片外名">{{ 项.标题 }}</strong>
+        {% if 项.简介 %}<em class="片外语">{{ 项.简介|truncatechars:38 }}</em>{% endif %}
+        <small class="片外签">{% if 项.分类 %}{{ 项.分类.名字 }}{% else %}片外收藏{% endif %}</small>
+      </a>
+      {% empty %}
+      <p class="片外空">还没有片外收藏，之后可以在写作后台添加。</p>
+      {% endfor %}
+    </div>
+  </section>
 
   <div class="帐双栏">
     <div class="帐主栏">
@@ -204,7 +235,7 @@
             emo 页的歌曲行、两个信箱签也都是这么标的。
           {% endcomment %}
           <a class="场次{% if 当前片 and 张.篇.pk == 当前片.pk %} 在映{% endif %}"
-             href="?部={{ 张.篇.pk }}" data-不换页
+             href="{{ 张.票址 }}" data-不换页
              data-编号="{{ 张.篇.pk }}" data-片单="{{ 张.篇.片单 }}"
              aria-label="放《{{ 张.篇.标题 }}》">
             <span class="票厅">
@@ -281,5 +312,6 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=35"></script>
+<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=46"></script>
+<script data-页面脚本 src="{% static '脚本/片外收藏.js' %}?v=1"></script>
 {% endblock %}

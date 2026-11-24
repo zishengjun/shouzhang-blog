@@ -2,7 +2,7 @@
 """博客的数据模型：文章、分类、标签、友链、站点设置。"""
 import os
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.db import models
@@ -913,6 +913,57 @@ class 推荐视频(models.Model):
         return [段.strip() for 段 in re.split(r"\n\s*\n", self.推荐语.strip()) if 段.strip()]
 
 
+class 片外分类(models.Model):
+    """片外收藏的独立分类，不与站内视频片单混用。"""
+
+    名字 = models.CharField("分类名", max_length=40, unique=True)
+    说明 = models.CharField("一句话说明", max_length=160, blank=True, default="")
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    添加时间 = models.DateTimeField("添加时间", default=timezone.now)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "片外收藏分类"
+        ordering = ["排序", "id"]
+
+    def __str__(self):
+        return self.名字
+
+    def 收藏数(self):
+        return self.收藏们.filter(已上架=True).count()
+
+
+class 片外收藏(models.Model):
+    """只链接到原页面观看的推荐；不进入本站视频播放器和排片。"""
+
+    标题 = models.CharField("标题", max_length=200)
+    简介 = models.TextField("推荐语", blank=True, default="")
+    原页面地址 = models.URLField("原页面地址", max_length=500)
+    封面 = models.ImageField("封面", upload_to="片外收藏/", blank=True, null=True)
+    封面外链 = models.URLField("封面外链", max_length=500, blank=True, default="")
+    分类 = models.ForeignKey(
+        片外分类, verbose_name="分类", blank=True, null=True,
+        on_delete=models.SET_NULL, related_name="收藏们",
+    )
+    已上架 = models.BooleanField("放在片外收藏里", default=True)
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    添加时间 = models.DateTimeField("添加时间", default=timezone.now)
+    修改时间 = models.DateTimeField("修改时间", auto_now=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "片外收藏"
+        ordering = ["排序", "-添加时间"]
+        indexes = [models.Index(fields=["已上架", "排序"], name="片外收藏_上架_排序_idx")]
+
+    def __str__(self):
+        return self.标题
+
+    def 封面地址(self):
+        if self.封面:
+            return self.封面.url
+        链 = (self.封面外链 or "").strip()
+        return 链.replace("http://", "https://", 1) if 链 else ""
+
+
 # ================================================================ 网站空间：装进袋子的记录
 class 空间安装(models.Model):
     """谁把哪个应用装进了自己的袋子。
@@ -1055,6 +1106,8 @@ class 空间应用(models.Model):
                 return "%s空间应用/%s/%s?v=%d" % (
                     settings.MEDIA_URL, self.键, self.入口文件, self.包版本)
             if self.来源 == "登记" and self.静态路径:
+                if self.键 == "桌球" and self.静态路径 == "空间/桌球.html":
+                    return reverse("桌球游戏")
                 return static(self.静态路径)
             return ""
         if self.类型 == "服务" and self.服务名:
@@ -1092,3 +1145,193 @@ class 空间应用(models.Model):
         if urlparse(链).scheme not in ("http", "https"):
             return ""
         return 链
+
+
+class 写作令牌(models.Model):
+    """给 AI / 外部程序用的限时令牌。站长在后台点一下领一个。
+
+    为什么不继续用 配置.py 里那个静态令牌：
+        那是永不过期的钥匙。一旦泄漏出去，对方能一直以站长身份写内容，
+        除非你想起来去改配置文件再重启。限时令牌把这个窗口压到可接受的长度。
+
+    **库里只存哈希，不存令牌本身。**
+        数据库备份泄漏、Django admin 被人看了一眼，都不等于令牌泄漏。
+        和存密码是同一个道理（这里用 Django 自己的密码哈希器，带上盐的慢哈希）。
+        代价：明文只在领取的那一刻显示一次，关掉页面就再也看不到，只能重领。
+
+    过期时间怎么算：
+        领取时定死「到期时间 = 此刻 + 站长选的时长」，之后不会因为使用而延长。
+        这就是站长要的「从领的时间开始记起，时间一到作废」——
+        没有续命这回事，想继续用就重新领一张。
+    """
+
+    令牌哈希 = models.CharField("令牌哈希", max_length=128, unique=True)
+    领取人 = models.ForeignKey(
+        User, verbose_name="领取人", on_delete=models.CASCADE,
+        related_name="写作令牌们", null=True, blank=True,
+    )
+    时长小时 = models.PositiveSmallIntegerField("有效期（小时）", default=1)
+    领取时间 = models.DateTimeField("领取时间", default=timezone.now)
+    到期时间 = models.DateTimeField("到期时间", db_index=True)
+    作废时间 = models.DateTimeField("作废时间", null=True, blank=True)
+    备注 = models.CharField(
+        "备注", max_length=200, blank=True, default="",
+        help_text="留给站长自己认的，比如「那台笔记本上的 AI」。不填也行。",
+    )
+
+    class Meta:
+        verbose_name = verbose_name_plural = "写作令牌"
+        ordering = ["-领取时间"]
+        indexes = [models.Index(fields=("到期时间",), name="写作令牌到期")]
+
+    def __str__(self):
+        return "%s（%s 小时）" % (self.领取时间.strftime("%m-%d %H:%M"), self.时长小时)
+
+    # ------------------------------------------------------------ 状态
+    def 过期了吗(self):
+        return timezone.now() >= self.到期时间
+
+    def 还有效吗(self):
+        """没作废、没到期才算有效。"""
+        if self.作废时间:
+            return False
+        return not self.过期了吗()
+
+    def 剩余秒数(self):
+        """还能用多久。已经过期就是 0（不返回负数，别让调用方减出奇怪的值）。"""
+        return max(0, int((self.到期时间 - timezone.now()).total_seconds()))
+
+    def 剩余说明(self):
+        """给人看的一句话：「还剩 43 分钟」。"""
+        if self.作废时间:
+            return "已作废"
+        if self.过期了吗():
+            return "已过期"
+        秒 = self.剩余秒数()
+        if 秒 >= 3600:
+            时 = 秒 // 3600
+            分 = (秒 % 3600) // 60
+            return "还剩 %d 小时 %d 分" % (时, 分) if 分 else "还剩 %d 小时" % 时
+        # 秒数向上取整：刚领的 1 小时令牌显示「还剩 60 分钟」，
+        # 而不是「59 分钟」—— 差一秒就显示少一分钟，看着像少给了。
+        分 = (秒 + 59) // 60
+        return "还剩 %d 分钟" % max(1, 分)
+
+    # ------------------------------------------------------------ 造 / 验
+    @staticmethod
+    def 造一个(领取人=None, 时长小时=1, 备注=""):
+        """生成一张新令牌。返回 (记录, 明文令牌)。
+
+        明文只有这一次机会拿到 —— 之后就只剩哈希了。
+        """
+        import secrets
+
+        from django.contrib.auth.hashers import make_password
+
+        # 前缀方便肉眼认出来（和原来的 ZSMX- 一脉相承，日志/截图里一眼能看出是令牌）。
+        # 后面的随机段 32 字节 ≈ 43 个 base64 字符，够硬。
+        明文 = "ZSMX-" + secrets.token_urlsafe(32)
+
+        现在 = timezone.now()
+        记录 = 写作令牌.objects.create(
+            令牌哈希=make_password(明文),
+            领取人=领取人 if (领取人 and 领取人.is_authenticated) else None,
+            时长小时=时长小时,
+            领取时间=现在,
+            到期时间=现在 + timedelta(hours=时长小时),
+            备注=(备注 or "")[:200],
+        )
+        return 记录, 明文
+
+    @staticmethod
+    def 清理过期():
+        """把已经到期但还没标作废的记录标上作废时间。返回改了几条。
+
+        为什么要有这一步：过期是「时间走到那儿」算出来的，库里的 作废时间
+        一直是空的。列表页要区分「过期」和「手动作废」，这里顺手把过期的
+        标清楚，页面上就不用每次现算两遍。
+        """
+        现在 = timezone.now()
+        return 写作令牌.objects.filter(
+            作废时间__isnull=True, 到期时间__lte=现在
+        ).update(作废时间=现在)
+
+    @staticmethod
+    def 按明文找(明文):
+        """用明文令牌找出对应记录（找不到 / 不唯一都算没有）。
+
+        为什么要遍历：Django 的密码哈希每次带的盐不同，没法用哈希值直接查。
+        但有效的令牌最多几张（站长手动领的），遍历成本可以忽略。
+        先按「未作废且未到期」筛，减少要算哈希的条数。
+        """
+        from django.contrib.auth.hashers import check_password
+
+        明文 = (明文 or "").strip()
+        if not 明文:
+            return None
+        现在 = timezone.now()
+        候选 = 写作令牌.objects.filter(作废时间__isnull=True, 到期时间__gt=现在)
+        for 记录 in 候选:
+            try:
+                if check_password(明文, 记录.令牌哈希):
+                    return 记录
+            except Exception:
+                continue
+        return None
+
+
+class 桌球匹配闸(models.Model):
+    """固定的数据库锁记录，协调所有站点进程的排队及房间操作。"""
+
+    上次清理 = models.DateTimeField(null=True)
+
+
+class 桌球房间(models.Model):
+    房号 = models.UUIDField(primary_key=True, editable=False)
+    版本 = models.PositiveIntegerField(default=0)
+    轮次 = models.PositiveSmallIntegerField(default=1, null=True)
+    球 = models.JSONField()
+    分数 = models.JSONField()
+    球组别 = models.JSONField(default=list)
+    自由球 = models.BooleanField(default=False)
+    最近一杆 = models.JSONField(null=True)
+    观战状态 = models.JSONField(default=dict)
+    观战更新时间 = models.DateTimeField(null=True)
+    胜方 = models.PositiveSmallIntegerField(null=True)
+    结束原因 = models.CharField(max_length=16, default="", blank=True)
+    最后操作 = models.DateTimeField(db_index=True)
+
+
+class 桌球席位(models.Model):
+    账号 = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
+    房间 = models.ForeignKey(桌球房间, on_delete=models.CASCADE, null=True, related_name="席位们")
+    席次 = models.PositiveSmallIntegerField(null=True)
+    加入时间 = models.DateTimeField()
+    在线时间 = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("房间", "席次"), name="桌球房间席次唯一")]
+        indexes = [models.Index(fields=("房间", "加入时间"), name="桌球排队次序")]
+
+
+class 桌球在线(models.Model):
+    """最近进入桌球大厅的账号心跳。"""
+
+    账号 = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
+    在线时间 = models.DateTimeField(db_index=True)
+
+
+class 桌球邀请(models.Model):
+    """桌球玩家之间的定向对局邀请。"""
+
+    发起人 = models.ForeignKey(User, on_delete=models.CASCADE, related_name="发起的桌球邀请")
+    接收人 = models.ForeignKey(User, on_delete=models.CASCADE, related_name="收到的桌球邀请")
+    状态 = models.CharField(max_length=8, default="待处理")
+    创建时间 = models.DateTimeField(auto_now_add=True)
+    更新时间 = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=("接收人", "状态", "创建时间"), name="桌球邀请接收状态"),
+            models.Index(fields=("发起人", "状态", "创建时间"), name="桌球邀请发起状态"),
+        ]

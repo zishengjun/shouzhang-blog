@@ -470,8 +470,306 @@
   100% { opacity: 0; }
 }
 
-/* 筛选时被藏起来的场次（放映室.js 会给 .hidden） */
+/* 筛选时被藏起来的场次（放映室.js 会给 hidden） */
 .场次[hidden] { display: none; }
+
+/* 片外收藏：和排片表同一块纸板，只是把票根换成「一张一行」的收藏条目。
+   内容不在本站播放，所以每条右侧单独挂一个「去原页」。 */
+.片外索引贴 { color: #476a92 !important; }
+
+.片外收藏区 {
+  position: relative;
+  margin: 6px 0 34px;
+  padding: 52px 20px 26px;
+  background:
+    linear-gradient(180deg, rgba(110, 85, 55, .16) 0 34px, transparent 34px),
+    linear-gradient(180deg, transparent 33px, rgba(255, 253, 247, .9) 34px 35px, transparent 35px),
+    linear-gradient(160deg, rgba(255, 253, 245, .85), rgba(255, 253, 245, 0) 42%),
+    var(--帐卡纸);
+  border: 1px solid rgba(110, 85, 55, .26);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .55),
+    0 1px 2px rgba(70, 50, 20, .12),
+    0 20px 38px -22px rgba(70, 50, 20, .55);
+}
+
+.片外收藏区[hidden] { display: none; }
+.帐双栏[hidden] { display: none; }
+
+/* 板头也压一排小图钉，和排片表是同一块板子的两种用法 */
+.片外收藏区::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  height: 10px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 4px 5px, #7d9ec0 0 3px, rgba(125, 158, 192, .25) 3.2px 4.6px, transparent 4.8px) 0 0 / 24px 10px repeat-x;
+  opacity: .45;
+}
+
+.片外胶带 { top: -12px; left: 46px; transform: rotate(-4deg); }
+
+.片外首 {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: -30px 0 12px;
+  padding: 0 2px 10px;
+  border-bottom: 1.5px dashed rgba(110, 90, 60, .32);
+  font-family: var(--帐楷);
+  color: var(--帐墨浅);
+  position: relative;
+  z-index: 2;
+}
+
+.片外首 b { font-size: 19px; font-weight: 700; color: var(--帐墨); letter-spacing: .08em; }
+.片外首 > span { font-size: 13px; }
+.片外首 i { font-family: var(--帐衬线); font-style: italic; font-size: 16px; color: var(--帐红); }
+.片外首 .片外首注 { margin-left: auto; font-size: 12.5px; color: var(--帐墨淡); }
+
+.片外分类签们 { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; padding: 0 2px; }
+.片外分类签 { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border: 1px solid rgba(110, 90, 60, .26); border-radius: 999px; color: var(--帐墨浅); background: rgba(255, 253, 247, .6); cursor: pointer; font: 13px var(--帐楷); transition: .2s; }
+.片外分类签:hover, .片外分类签.当前 { border-color: #7898b8; color: #365d83; background: #e6eef6; }
+.片外分类签 i { color: var(--帐墨淡); font: 11px var(--帐衬线); }
+
+/* 海报墙：做成一面「拍立得墙」。
+   每张是一枚白框相片，顶上一截和纸胶带，微微歪着贴在纸板上；
+   末尾永远留一个手写的空位，只有一两张时也不显得空。 */
+.片外卡们 {
+  counter-reset: 片外;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  align-items: stretch;
+  gap: 26px 20px;
+  padding: 8px 4px 4px;
+}
+
+.片外卡 {
+  counter-increment: 片外;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 9px 9px 8px;
+  border: 1px solid rgba(110, 90, 60, .16);
+  border-radius: 1px;
+  background: #fffdf7;
+  color: var(--帐墨);
+  text-decoration: none;
+  box-shadow:
+    0 1px 1px rgba(70, 50, 20, .1),
+    0 12px 18px -14px rgba(70, 50, 20, .55);
+  transform: rotate(-1.1deg);
+  transition: transform .26s var(--帐缓), box-shadow .26s;
+}
+
+.片外卡:nth-child(3n + 2) { transform: rotate(.9deg); }
+.片外卡:nth-child(3n) { transform: rotate(-.45deg); }
+
+.片外卡:hover, .片外卡:focus-visible {
+  outline: none;
+  z-index: 3;
+  transform: rotate(0deg) translateY(-6px);
+  box-shadow:
+    0 2px 3px rgba(70, 50, 20, .12),
+    0 20px 28px -14px rgba(70, 50, 20, .62);
+}
+
+/* 顶上一截胶带，三张一换色 */
+.片外卡::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  top: -11px;
+  left: 50%;
+  width: 62px;
+  height: 18px;
+  margin-left: -31px;
+  transform: rotate(-3deg);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px),
+    var(--胶, rgba(246, 218, 110, .85));
+  clip-path: polygon(0 8%, 3% 0, 6% 10%, 9% 0, 91% 0, 94% 10%, 97% 0, 100% 8%, 97% 24%, 100% 40%, 97% 56%, 100% 72%, 97% 88%, 100% 100%, 3% 100%, 0 90%, 3% 74%, 0 58%, 3% 42%, 0 26%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.片外卡:nth-child(3n + 2) { --胶: rgba(150, 214, 192, .85); }
+.片外卡:nth-child(3n) { --胶: rgba(244, 172, 188, .82); }
+
+/* 相片右下角不再压编号：那一格留给「去原页」，两个挤在一起会打架 */
+.片外卡::after { content: none; }
+
+.片外封面 {
+  position: relative;
+  display: block;
+  aspect-ratio: 2/3;
+  overflow: hidden;
+  border: 1px solid rgba(110, 90, 60, .18);
+  background: var(--帐纸深) center/cover no-repeat;
+}
+
+.片外封面.空 { display: grid; place-items: center; background: linear-gradient(145deg, #efe6d2, #ded0b6); }
+.片外封面.空::before { content: ""; position: absolute; inset: 7px; border: 1px dashed rgba(110, 90, 60, .32); }
+.片外封面.空 i { position: relative; z-index: 1; color: #8a7a5e; font: normal 34px var(--帐楷); }
+
+/* 相片下沿压一道浅影，像画压在相纸上 */
+.片外封面::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 30%;
+  background: linear-gradient(transparent, rgba(24, 30, 42, .42));
+  pointer-events: none;
+}
+
+/* 「去原页」贴在海报右下，平时淡着，指上去才实 */
+.片外去 {
+  position: absolute;
+  z-index: 2;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 253, 247, .62);
+  border-radius: 2px;
+  color: #fffdf7;
+  background: rgba(38, 52, 70, .42);
+  font: 11px var(--帐楷);
+  white-space: nowrap;
+  opacity: .55;
+  transition: opacity .2s, background .2s;
+}
+
+.片外卡:hover .片外去, .片外卡:focus-visible .片外去 {
+  opacity: 1;
+  background: rgba(38, 52, 70, .62);
+}
+
+.片外名 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  padding: 0 2px;
+  font: 700 15px/1.4 var(--帐楷);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.片外语 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 3px;
+  padding: 0 2px 12px;
+  color: var(--帐墨浅);
+  font: normal 12px/1.6 var(--帐楷);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.片外签 { display: none; }
+
+.片外卡[hidden] { display: none; }
+.片外空 { grid-column: 1/-1; padding: 40px 15px; color: var(--帐墨淡); font: 15px var(--帐楷); text-align: center; }
+
+/* ------------------------------------------------------------
+   兼容旧标记：线上进程若还是 .片外卡字 那版 HTML，
+   不用等模板重启，这里直接把卡片拉成拍立得墙。
+   ------------------------------------------------------------ */
+.片外卡字 { display: contents; }
+
+.片外卡字 strong {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  padding: 0 2px;
+  font: 700 15px/1.4 var(--帐楷);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.片外卡字 em {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 3px;
+  padding: 0 2px 12px;
+  color: var(--帐墨浅);
+  font: normal 12px/1.6 var(--帐楷);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.片外卡字 small { display: none; }
+
+/* 旧标记里「去原页」不是海报里的角标，单独拉回文字链 */
+/* 「去原页」从海报角标改成相纸最下面一行，右对齐：
+   这样它和标题各占一行，长标题再长也压不到它。 */
+.片外卡 > .片外去 {
+  position: static;
+  align-self: flex-end;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4a6f96;
+  font: 11px var(--帐楷);
+  opacity: 1;
+}
+
+.片外卡:hover > .片外去 { color: #2f5378; border-bottom: 1px solid currentColor; background: none; }
+
+/* 旧版把封面写成 16:9，统一按海报 2:3 */
+.片外卡 > .片外封面, .片外封面 { aspect-ratio: 2/3; }
+
+/* ------------------------------------------------------------
+   末尾那一格「待贴」：一张小小的空白相纸，手写一行提示。
+   贴到六张以上就自动收起来，不占地方。
+   ------------------------------------------------------------ */
+.片外卡们::after {
+  content: "慢慢收藏 +";
+  align-self: start;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2/3;
+  padding: 10px;
+  border: 1.5px dashed rgba(110, 90, 60, .32);
+  border-radius: 1px;
+  color: rgba(110, 90, 60, .58);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 23px, rgba(110, 140, 190, .13) 23px 24px),
+    rgba(255, 253, 247, .38);
+  font: 13px/1.6 var(--帐楷);
+  letter-spacing: .12em;
+  text-align: center;
+  transform: rotate(-1.1deg);
+}
+
+/* 收满六张就不必再提示空位 */
+.片外卡们:has(.片外卡:nth-child(6))::after { display: none; }
+
+@media (max-width: 900px) {
+  .片外卡们 { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 15px; }
+  .片外名, .片外卡字 strong { font-size: 14px; }
+}
+
+@media (max-width: 560px) {
+  .片外收藏区 { padding: 48px 13px 20px; }
+  .片外首 { flex-wrap: wrap; gap: 8px; }
+  .片外首 .片外首注 { margin-left: 0; }
+  .片外卡们 { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 18px 11px; }
+  .片外卡 { padding: 7px 7px 6px; }
+  .片外名, .片外卡字 strong { font-size: 13px; }
+  .片外语, .片外卡字 em { display: none; }
+  .片外卡们::after { min-height: 160px; font-size: 12px; letter-spacing: .22em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .片外卡, .片外分类签, .片外去 { transition: none; }
+  .片外卡, .片外卡:nth-child(3n + 2), .片外卡:nth-child(3n) { transform: none; }
+  .片外卡:hover { transform: none; }
+}
 
 /* ---- 窄屏：票根那三行小字换行到底下，别把片名挤没 */
 @media (max-width: 760px) {

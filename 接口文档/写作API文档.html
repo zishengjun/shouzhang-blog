@@ -27,7 +27,7 @@ a { color:var(--红); }
 @media (max-width:640px){ .纸{padding:26px 16px 70px;} table{display:block;overflow-x:auto;} }
 @media print { body{background:#fff;} pre{white-space:pre-wrap;} }
 </style></head><body><div class='纸'><h1 id="子书梦夏博客-写作-API-文档-给-AI-外部程序用">子书梦夏博客 · 写作 API 文档（给 AI / 外部程序用）</h1>
-<blockquote>这份文档是给<b>另一个 AI 或外部程序</b>看的完整调用说明。<br>读完这一份就能直接调用，不需要再看代码。<br>机器可读的接口清单随时可取：<code>GET /api/</code>（不需要令牌）。</blockquote>
+<blockquote>这份文档是给<b>另一个 AI 或外部程序</b>看的完整调用说明。<br>读完这一份就能直接调用，不需要再看代码。<br><b>你能读到这份文档，说明站长已经给了你令牌</b> —— 这份文档本身也要令牌才能打开。<br>令牌不在这份文档里，也不会公开在任何网页上。详见第 1 节「令牌获取」。<br>机器可读的接口清单：<code>GET /api/</code>（不需要令牌，但只有路径和一句话作用）。<br>这份文档的网页版：<code>GET /api/文档/</code>（要令牌；纯文本版加 <code>?格式=md</code>）。</blockquote>
 <hr>
 <h2 id="1-基本信息">1. 基本信息</h2>
 <table><thead><tr><th>项</th><th>值</th></tr></thead><tbody>
@@ -35,41 +35,41 @@ a { color:var(--红); }
 <tr><td>备用入口</td><td><code>https://47.107.31.94/zisheng</code>（注意带 <code>/zisheng</code> 前缀）</td></tr>
 <tr><td>接口根</td><td><code>&lt;入口&gt;/api/</code></td></tr>
 <tr><td>鉴权方式</td><td>请求头 <code>X-Write-Token: &lt;令牌&gt;</code></td></tr>
+<tr><td>令牌有效期</td><td><b>限时</b>，1 小时或 5 小时，到点作废，不能续期</td></tr>
 <tr><td>令牌从哪来</td><td>见下方「令牌获取」</td></tr>
 <tr><td>请求体格式</td><td><code>Content-Type: application/json</code>（UTF-8），也兼容表单</td></tr>
 <tr><td>上传格式</td><td><code>multipart/form-data</code>，文件字段名固定为 <code>文件</code></td></tr>
 <tr><td>路径注意</td><td>所有路径<b>末尾的 <code>/</code> 不能省</b>；中文路径要按 URL 规则百分号编码（requests 等库会自动处理）</td></tr>
 </tbody></table>
 <p>两个入口是同一个站、同一个数据库，用哪个都行；备用入口的每条路径前面都要加 <code>/zisheng</code>。</p>
-<h3 id="令牌获取-站长操作">令牌获取（站长操作）</h3>
-<p>令牌存在服务器的 <code>F:\wwwroot\zisheng\配置.py</code> 里，变量名 <code>写作令牌</code>，形如 <code>ZSMX-…</code>。</p>
+<h3 id="令牌获取-AI-必读">令牌获取（AI 必读）</h3>
+<p><b>令牌不在本文档里，也不会公开在任何网页上 —— 只有站长能发给你。</b></p>
+<p>站长在后台「写作接口」页点一下领取，选 1 小时或 5 小时，然后把那串 <code>ZSMX-…</code> 交给你。</p>
 <ul>
-<li><b>查看当前令牌</b>：打开 <code>配置.py</code> 找 <code>写作令牌 = '…'</code> 那一行；或在服务器上跑：</li>
+<li>令牌<b>从领取那一刻开始计时</b>，到点自动作废，<b>没有续期这回事</b></li>
+<li>默认领取新令牌时会把旧的立刻作废，所以<b>同一时间通常只有一张能用</b></li>
+<li>过期或被顶掉后，你的请求会收到 <code>401</code> + 「令牌已过期 / 请站长重新领取」——</li>
 </ul>
-<p><code>python -c "import 配置; print(配置.写作令牌)"</code></p>
+<p>这时<b>不要反复重试同一个令牌</b>，去请站长重新领一张</p>
 <ul>
-<li><b>换一个新令牌</b>（旧的立刻作废）：改 <code>配置.py</code> 里那一行的值，然后重启实例</li>
-</ul>
-<p>（<code>python 重启本站.py</code>）。令牌是每次请求现读的，改完重启即生效。</p>
-<ul>
-<li><b>关闭整套接口</b>：把 <code>写作令牌</code> 改成空串 <code>''</code> 并重启，所有接口返回 503。</li>
-<li>把令牌交给另一个 AI 时<b>单独给</b>，不要写进公开文档 / 仓库 / 日志。</li>
+<li>站长把令牌全部作废后，所有接口（含本文档）都返回 <code>401</code></li>
 </ul>
 <h3 id="鉴权示例">鉴权示例</h3>
 <pre><code>GET /api/文章/ HTTP/1.1
 Host: zishumengxia.xyz
 X-Write-Token: ZSMX-xxxxxxxxxxxxxxxx</code></pre>
 <ul>
-<li>缺请求头或令牌错 → <code>401</code></li>
-<li>服务器把令牌配置清空（接口整体关闭）→ <code>503</code></li>
-<li><code>GET /api/</code>（说明清单）是唯一不需要令牌的地址</li>
+<li>缺请求头 → <code>401</code>，提示「令牌请向站长索取」</li>
+<li>令牌错 / 过期 / 被新令牌顶替 → <code>401</code>，提示「请站长重新领取」</li>
+<li><b><code>GET /api/</code>（机器可读清单）是唯一不需要令牌的地址</b> ——</li>
 </ul>
+<p>它只有路径和一句话作用，字段细节仍以本文档为准</p>
 <h3 id="统一返回格式">统一返回格式</h3>
 <p>成功：</p>
 <pre><code>{"ok": true, "id": 123, "...": "各接口自己的字段"}</code></pre>
 <p>失败：</p>
 <pre><code>{"ok": false, "错误": "人能读懂的原因", "详情": {"字段名": ["校验错误"]}}</code></pre>
-<p>常见状态码：<code>200</code> 成功 / <code>400</code> 参数或校验错 / <code>401</code> 令牌错 / <code>404</code> 找不到那条 / <code>409</code> 重名冲突 / <code>503</code> 接口没开。</p>
+<p>常见状态码：<code>200</code> 成功 / <code>400</code> 参数或校验错 / <code>401</code> 令牌缺失、过期或被顶替 / <code>404</code> 找不到那条 / <code>409</code> 重名冲突。</p>
 <p><b>判断成功请看 <code>ok</code> 字段，不要只看状态码。</b></p>
 <hr>
 <h2 id="2-三条通用协议-所有接口共用">2. 三条通用协议（所有接口共用）</h2>
@@ -388,10 +388,11 @@ print("入口：", 果["入口文件"], "地址：", 果["前台地址"])
 <li><b>导歌/导片先走 <code>/api/拉信息/</code></b>，返回字段和入参同名直接转填；封面用 <code>封面外链</code>（官方 CDN 可直连），<b>不要</b>为了封面去下载图片再上传。</li>
 <li><b>翻译歌词顺带拿</b>：拉信息返回的 <code>歌词翻译</code> 原样填进歌曲的同名字段；空串就是官方没给翻译，不用编造。</li>
 <li>上传返回的 <code>文件名</code> 用于本地封面字段；正文里的图片/附件用 <code>上传/...</code> <b>相对路径</b>。</li>
-<li>令牌泄漏 = 别人能以站长身份写内容。只放在环境变量或本地配置里，<b>绝不</b>写进公开仓库、日志或给访客看的页面。</li>
+<li>令牌泄漏 = 别人能以站长身份写内容。<b>只放在环境变量或本地配置里</b>，绝不写进公开仓库、日志或给访客看的页面。令牌是限时的，但有效期内一样危险。</li>
 <li>批量操作请逐条调用并检查每条的 <code>ok</code>；接口没有批量端点，也没有撤销。拉信息失败（502）是第三方限流，隔几秒重试。</li>
 <li>机器可读清单：随时 <code>GET /api/</code> 拿最新的字段说明（无需令牌），以它为准。</li>
 <li><b>空间应用的键定了就别改</b>（接口也不让改）；下架用 <code>"上架": false</code>，别删条目 —— 下架保留安装记录，重新上架用户装过的自动回来。服务类应用只能登记字段，部署/启停留给站长后台点按钮。</li>
+<li><b>收到 401 先分辨是哪一种</b>：提示「令牌要单独向站长索取」= 你还没拿到，去要；提示「已过期或被顶替」= 手上这张废了，请站长重新领。两种情况都<b>别再重试同一个令牌</b>，重试只会一直失败。</li>
 </ol>
 <hr>
-<p><i>文档对应版本：2026-11-20 空间应用上架版（17 个端点路径 / 29 条方法条目）。接口行为以线上 <code>GET /api/</code> 返回为准。</i></p></div></body></html>
+<p><i>文档对应版本：2026-11-22 限时令牌版（17 个端点路径 / 29 条方法条目）。接口行为以线上 <code>GET /api/</code> 返回为准。</i></p></div></body></html>

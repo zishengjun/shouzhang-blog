@@ -1,0 +1,1943 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>桌球</title>
+<style>
+:root { color-scheme: dark; --金: #e8bd7d; --字: #f5ecdb; --淡: #c4b5a3; --线: #493c33; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(ellipse at 50% 0, #352721, #191715 70%); color: var(--字); font: 14px system-ui, "Microsoft YaHei", sans-serif; }
+.整 { min-height: 100dvh; max-width: 1080px; margin: auto; padding: clamp(10px, 2.5vw, 26px); display: grid; align-content: start; gap: 13px; }
+.控制条, .控制组, .比分, .台签 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.控制条, .台签 { justify-content: space-between; }
+.眉题, .台签, .蓄力签 { color: var(--金); font-size: 11px; letter-spacing: .14em; }
+.题 { margin: 2px 0 0; font: 700 clamp(22px, 4vw, 37px)/1.15 "Songti SC", SimSun, serif; letter-spacing: .07em; }
+.控制组 label { color: var(--淡); }
+select, button { min-height: 36px; border: 1px solid var(--线); border-radius: 7px; background: #29231e; color: var(--字); font: inherit; padding: 4px 9px; }
+button { background: var(--金); border-color: transparent; color: #221a14; font-weight: 650; cursor: pointer; }
+button:hover { background: #ffdaa5; }
+:focus-visible { outline: 2px solid #ffdc9e; outline-offset: 2px; }
+[hidden] { display: none !important; }
+.台签 { min-height: 43px; padding: 6px 9px; border: 1px solid var(--线); background: #211d19; border-radius: 8px; }
+.比分 > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid transparent; border-radius: 5px; color: var(--淡); letter-spacing: normal; }
+.比分 .当值 { border-color: #765a3e; color: #fff1d7; background: #423023; }
+.比分 .边签 { color: var(--金); }
+.杆签 { display: inline-block; width: 9px; height: 20px; border: 1px solid #f4dfb6; border-radius: 3px; background: #b97838; box-shadow: inset 2px 0 #e4b879; }
+.杆签.青玉 { border-color: #c4e0d8; background: #317e76; box-shadow: inset 2px 0 #72b4a6; }
+.杆名 { color: #d5c6ae; font-size: 11px; }
+.台签 > div:last-child { color: var(--淡); letter-spacing: normal; }
+.台签 > div:last-child b { color: var(--金); }
+.目标签 { margin-left: 5px; padding: 3px 7px; border: 1px solid #596450; border-radius: 4px; color: #e6ddc6; font-size: 11px; letter-spacing: 0; }
+.目标签.全色 { border-color: #d6a54e; color: #f2c66f; }
+.目标签.花色 { border-color: #77aaa3; color: #9dd4ca; }
+.目标球 { filter: drop-shadow(0 0 7px #ffe69a); animation: 目标球闪烁 1.4s ease-in-out infinite; }
+@keyframes 目标球闪烁 { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+.比分 b { margin-left: 7px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.游戏区 { display: grid; grid-template-columns: 108px minmax(0, 1fr) 150px; align-items: stretch; gap: 12px; min-width: 0; }
+.球台列 { min-width: 0; display: grid; gap: 8px; }
+.球台框 { position: relative; width: 100%; aspect-ratio: 25 / 14; }
+canvas { display: block; width: 100%; height: 100%; border-radius: 14px; box-shadow: 0 12px 28px #080706b0; touch-action: none; cursor: crosshair; }
+.反馈 { display: grid; grid-template-columns: 1fr; align-items: center; gap: 6px 10px; min-height: 28px; }
+.角度控制, .击杆控制 { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px 9px; border: 1px solid #5b4738; border-radius: 12px; background: linear-gradient(160deg, #2c231d, #191715); color: var(--淡); box-shadow: inset 0 1px #ffffff0a, 0 10px 24px #0003; }
+.角度控制::before, .击杆控制::before { content: ""; position: absolute; inset: 7px; border: 1px solid #e8bd7d20; border-radius: 8px; pointer-events: none; }
+.侧栏标题 { color: var(--金); font-size: 12px; writing-mode: vertical-rl; letter-spacing: .18em; text-shadow: 0 1px #000; }
+.角度轨 { position: relative; width: 44px; height: min(250px, 40dvh); cursor: ns-resize; touch-action: none; user-select: none; }
+.角度盘 { position: absolute; inset: 0; pointer-events: none; border: 1px solid #765d45; border-radius: 12px; background: linear-gradient(90deg, #100e0d, #4b392b 48%, #171311); }
+.角度盘::before { content: ""; position: absolute; inset: 10% 45%; border-radius: 4px; background: #e8bd7d55; }
+.角度盘::after { content: ""; position: absolute; width: 56%; height: 6px; left: 22%; top: var(--角度纵位, 50%); border-radius: 3px; background: #ffe4a7; box-shadow: 0 0 8px #f8d18b; transform: translateY(-50%); }
+.角度轨 input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.角度轨:focus-within { outline: 2px solid #ffdc9e; outline-offset: 2px; border-radius: 12px; }
+.角度确认 { width: 100%; min-height: 30px; padding: 3px 5px; font-size: 11px; }
+.滚轮提示 { margin: 0; color: #8d8172; font-size: 10px; line-height: 1.4; text-align: center; }
+.击杆示意 { position: relative; width: 112px; height: 286px; overflow: hidden; border-radius: 14px; background: linear-gradient(90deg, #110f0d, #30251d 48%, #110f0d); border: 1px solid #72563c; cursor: ns-resize; touch-action: none; user-select: none; pointer-events: auto; }
+.击杆示意::after { content: "向下拖动球杆击球"; position: absolute; left: 0; right: 0; bottom: 10px; color: #bca78b; font-size: 10px; text-align: center; }
+.示意球杆 { position: absolute; z-index: 2; width: 16px; height: 220px; left: 48px; top: 18px; border-radius: 9px; background: linear-gradient(90deg, #5e351f, #f0c77d 22%, #c28a4c 72%, #623821); transform: translateY(var(--球杆后拉, 0px)); box-shadow: 0 4px 8px #000b; transition: transform .05s linear; }
+.示意球杆::before { content: ""; position: absolute; left: 2px; top: -7px; width: 12px; height: 10px; border-radius: 3px; background: #f4e2b7; box-shadow: 0 0 8px #ffe2a188; }
+.示意球杆::after { content: ""; position: absolute; left: -6px; top: 20px; width: 28px; height: 34px; border-radius: 8px; border: 1px solid #edc88766; background: #8e5d2e55; }
+.示意白球 { position: absolute; width: 24px; height: 24px; left: 44px; bottom: 42px; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff, #e8dfca 65%, #8d897b); box-shadow: 0 0 12px #ffe6a188; }
+.示意撞击点 { position: absolute; width: 34px; height: 34px; left: 39px; bottom: 37px; border: 1px solid #f5d390aa; border-radius: 50%; animation: 撞击波纹 1.5s ease-out infinite; }
+@keyframes 撞击波纹 { 0% { transform: scale(.65); opacity: .8; } 100% { transform: scale(1.4); opacity: 0; } }
+.击杆控制 .蓄力签 { width: 126px; flex-direction: column; gap: 7px; color: #d8c7ad; }
+.击杆控制 .蓄力签 input { display: none; }
+.击杆控制 .蓄力 { width: 10px; height: 220px; border: 1px solid #604b37; border-radius: 8px; background: #100e0c; box-shadow: inset 0 0 8px #000; }
+.击杆控制 .蓄力 i { width: 100%; height: 0; border-radius: 7px; background: linear-gradient(0deg, #8b4f28, #ffe1a5); }
+.击杆控制 button { width: 126px; min-height: 42px; border-radius: 9px; box-shadow: 0 5px 0 #8d5f31, 0 8px 16px #0004; }
+.击杆控制 button:active { transform: translateY(2px); box-shadow: 0 3px 0 #8d5f31, 0 5px 10px #0004; }
+.蓄力签 { display: flex; align-items: center; gap: 6px; letter-spacing: 0; }
+.蓄力签 input { width: clamp(56px, 14vw, 122px); accent-color: var(--金); }
+button:disabled, input:disabled { opacity: .55; cursor: default; }
+.音量控制 { display: inline-flex; align-items: center; gap: 4px; color: var(--淡); white-space: nowrap; font-size: 11px; }
+.音量控制 input { width: 72px; accent-color: var(--金); }
+@media (max-width: 760px) { .音量控制 input { width: 64px; } }
+@media (orientation: landscape) and (max-height: 600px) { .音量控制 { font-size: 9px; } .音量控制 input { width: 48px; } }
+.蓄力 { height: 4px; grid-column: 1 / -1; border-radius: 9px; background: #473a30; overflow: hidden; }
+.蓄力 i { display: block; width: 100%; height: 0; background: linear-gradient(0deg, #b97f42, #ffe1a5); transition: height .08s linear; }
+.说明 { margin: 0; color: var(--淡); font-size: 12px; line-height: 1.5; }
+.结果 { position: absolute; inset: 0; display: grid; place-items: center; background: #0b0908a6; border-radius: 14px; }
+.面板 { text-align: center; background: #29211b; border: 1px solid #937049; border-radius: 10px; padding: 16px 28px; }
+.面板 strong { display: block; margin-bottom: 10px; font-size: 23px; }
+.封面 { position: fixed; z-index: 5; inset: 0; display: grid; place-items: center; overflow: auto; padding: 24px; background: #111a17; }
+.封面内 { width: 100%; max-width: 980px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); align-items: center; gap: clamp(24px, 6vw, 72px); }
+.封面球台 { position: relative; width: 100%; min-width: 0; aspect-ratio: 1.72; border: 12px solid #714b35; border-radius: 24px; background: radial-gradient(ellipse at 48% 44%, #28785f, #16513f 78%); box-shadow: inset 0 0 0 7px #102d25, 0 28px 70px #0008; }
+.封面球台::before { content: ""; position: absolute; inset: 5%; border: 1px solid #ffffff25; border-radius: 15px; }
+.封面球 { position: absolute; width: 4.2%; aspect-ratio: 1; border-radius: 50%; background: #f5ead1; box-shadow: 2px 4px 0 #08130f88; }
+.封面球:nth-child(1) { left: 24%; top: 48%; width: 5%; }
+.封面球:nth-child(2) { left: 67%; top: 38%; background: #d8a832; }
+.封面球:nth-child(3) { left: 71%; top: 44%; background: #3877b6; }
+.封面球:nth-child(4) { left: 67%; top: 50%; background: #bc4037; }
+.封面球:nth-child(5) { left: 75%; top: 50%; background: #eee1c4; }
+.封面球:nth-child(6) { left: 71%; top: 56%; background: #29866a; }
+.封面球:nth-child(7) { left: 79%; top: 44%; background: #e2b84a; }
+.封面文案 { display: grid; min-width: 0; gap: 18px; }
+.封面眉题 { color: #9cb7a6; font-size: 12px; letter-spacing: .18em; }
+.封面标题 { margin: 0; font: 700 clamp(38px, 6vw, 66px)/1.06 "Songti SC", SimSun, serif; }
+.封面说明 { max-width: 100%; margin: 0; color: #b8c5bd; line-height: 1.7; overflow-wrap: anywhere; }
+.玩法列表 { display: grid; gap: 9px; margin-top: 8px; }
+.玩法按钮 { display: flex; justify-content: space-between; align-items: center; width: 100%; min-width: 0; min-height: 54px; padding: 10px 14px; border: 1px solid #42554a; background: #1c2923; color: var(--字); text-align: left; }
+.玩法按钮:hover { background: #26392f; }
+.玩法按钮 span:last-child { color: #a9b8ae; font-size: 12px; }
+.大厅 { display: grid; gap: 14px; }
+.大厅头 { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.大厅标题 { margin: 0; font-size: 23px; }
+.在线数 { color: #a9b8ae; font-size: 12px; }
+.在线列表 { display: grid; gap: 7px; max-height: 230px; overflow: auto; }
+.在线玩家 { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #1c2923; border: 1px solid #33463a; border-radius: 6px; }
+.在线玩家 small { color: #a9b8ae; }
+.在线玩家按钮 { min-height: 28px; padding: 2px 8px; font-size: 11px; }
+.在线圆点 { display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #8fc89c; }
+.联网状态栏 { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; min-height: 24px; color: #b8c5bd; font-size: 12px; }
+.联网状态栏 strong { color: var(--金); }
+.邀请列表 { display: grid; gap: 7px; }
+.邀请条目 { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #5b4738; border-radius: 6px; background: #211d19; color: var(--淡); font-size: 12px; }
+.邀请条目按钮 { min-height: 28px; padding: 2px 8px; font-size: 11px; }
+.大厅空态 { color: #a9b8ae; font-size: 13px; }
+.大厅操作 { display: flex; gap: 8px; }
+.次按钮 { background: #28372e; border: 1px solid #42554a; color: var(--字); }
+/* 手机竖屏先给出横屏入口；桌面端和横屏端不显示。 */
+.横屏提示 {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: none;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 25%, #3b2a20, #11100f 72%);
+}
+.横屏提示内 {
+  width: min(100%, 360px);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 28px 22px;
+  border: 1px solid #76583d;
+  border-radius: 18px;
+  background: #211b17ef;
+  box-shadow: 0 18px 50px #0009;
+  text-align: center;
+}
+.横屏图标 { font-size: 48px; line-height: 1; transform: rotate(90deg); }
+.横屏标题 { margin: 0; color: var(--金); font-size: 24px; }
+.横屏说明 { margin: 0; color: var(--淡); line-height: 1.65; }
+.横屏按钮 { width: 100%; min-height: 48px; font-size: 16px; }
+.横屏状态 { min-height: 1.5em; margin: 0; color: #e9c997; font-size: 12px; }
+@media (orientation: portrait) and (max-width: 760px) {
+  .横屏提示 { display: grid; }
+}
+@media (max-width: 760px) {
+  .游戏区 { grid-template-columns: 1fr; gap: 8px; }
+  .角度控制, .击杆控制 {
+    min-width: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 8px;
+  }
+  .侧栏标题 { writing-mode: horizontal-tb; flex: 0 0 auto; }
+  .滚轮提示 { width: 100%; text-align: left; }
+  .击杆示意 { width: min(30vw, 112px); height: 180px; flex: 0 1 112px; }
+  .示意球杆 { width: 12px; height: 130px; left: calc(50% - 6px); top: 12px; }
+  .示意白球 { width: 20px; height: 20px; left: calc(50% - 10px); bottom: 28px; }
+  .示意撞击点 { left: calc(50% - 17px); bottom: 23px; }
+  .击杆控制 .示意球杆 { transform: translateY(calc(var(--球杆后拉, 0px) * .69)); }
+  .击杆控制 .蓄力签 { width: 72px; flex-direction: column; gap: 4px; }
+  .击杆控制 .蓄力签 input { display: none; }
+  .击杆控制 .蓄力 { width: 10px; height: 150px; flex: 0 0 10px; }
+  .击杆控制 button { width: 78px; min-height: 40px; }
+}
+@media (max-width: 360px) {
+  .击杆控制 { gap: 5px; padding-inline: 4px; }
+  .击杆示意 { width: 96px; flex-basis: 96px; }
+  .击杆控制 .蓄力签 { width: 62px; }
+  .击杆控制 button { width: 68px; padding-inline: 5px; }
+}
+@media (max-width: 520px), (max-height: 440px) { .整 { gap: 7px; padding: 8px; } .控制条, .控制组 { gap: 5px; } select, button { font-size: 12px; } .台签 { min-height: 34px; padding-block: 2px; } }
+@media (max-width: 700px) { .封面内 { grid-template-columns: minmax(0, 1fr); gap: 26px; max-width: 520px; } .封面球台 { order: 0; max-width: 100%; } .封面文案 { order: 1; width: 100%; } .封面 { place-items: start center; } }
+@media (min-aspect-ratio: 2/1) { .整 { max-width: min(1080px, max(550px, calc((100dvh - 142px) * 1.78))); } }
+/* 桌面与嵌入 iframe：顶部信息占固定行，球台只占剩余行，避免 iframe 高度不足时被拉长并出现内层滚动。 */
+@media (min-width: 761px) {
+  html, body { height: 100%; overflow: hidden; }
+  .整 {
+    height: 100dvh;
+    min-height: 0;
+    align-content: stretch;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .游戏区 { min-height: 0; height: 100%; align-items: stretch; }
+  .球台列 {
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .球台框 {
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    aspect-ratio: 25 / 14;
+  }
+  .反馈 { width: 100%; min-height: 28px; }
+  .角度控制, .击杆控制 { min-height: 0; height: auto; align-self: center; }
+}
+/* 手机横屏优先：球台居中，角度控制在左，击杆控制在右。 */
+@media (orientation: landscape) and (max-height: 600px) {
+  html, body { overflow: hidden; }
+  .整 {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    max-width: none;
+    padding: 5px 9px;
+    gap: 5px;
+    grid-template-rows: auto auto minmax(0, 1fr) 0;
+  }
+  .控制条 { min-height: 28px; flex-wrap: nowrap; gap: 8px; }
+  .眉题 { font-size: 8px; line-height: 1; }
+  .题 { margin: 0; font-size: 19px; line-height: 1.1; white-space: nowrap; }
+  .控制组 { min-width: 0; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
+  select, button { min-height: 28px; padding: 2px 6px; font-size: 11px; }
+  .控制组 label { white-space: nowrap; }
+  .台签 { min-height: 27px; padding: 2px 6px; flex-wrap: nowrap; overflow: hidden; }
+  .比分 { min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+  .比分 > span { flex: 0 1 auto; min-width: 0; padding: 2px 5px; font-size: 11px; white-space: nowrap; }
+  .比分 .杆名, .比分 .目标签 { display: none; }
+  .台签 > div:last-child { flex: 0 0 auto; white-space: nowrap; font-size: 11px; }
+  .游戏区 {
+    min-height: 0;
+    height: 100%;
+    grid-template-columns: 64px minmax(0, 1fr) 86px;
+    gap: 6px;
+  }
+  .球台列 {
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  /* 不让高度反过来拉扁 canvas：用横屏视口高度反推球台宽度，始终保持 25:14。 */
+  .球台框 {
+    flex: 0 0 auto;
+    align-self: center;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100% - 24px);
+    aspect-ratio: 25 / 14;
+  }
+  .反馈 { flex: 0 0 20px; width: 100%; min-height: 20px; }
+  .角度控制, .击杆控制 {
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    align-self: center;
+    max-height: 100%;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 3px;
+    border-radius: 7px;
+  }
+  .侧栏标题 { font-size: 9px; }
+  .滚轮提示 { width: auto; font-size: 8px; line-height: 1.2; }
+  .击杆示意 { width: 64px; height: min(34vh, 128px); flex: 0 0 auto; }
+  .示意球杆 { width: 10px; height: 112px; left: 27px; top: 10px; }
+  .示意白球 { width: 18px; height: 18px; left: 23px; bottom: 24px; }
+  .示意撞击点 { left: 15px; bottom: 19px; }
+  .击杆控制 .蓄力签 { width: auto; flex-direction: row; gap: 3px; font-size: 9px; }
+  .击杆控制 .蓄力签 b { font-size: 10px; }
+  .击杆控制 .蓄力 { width: 7px; height: min(18vh, 68px); flex: 0 0 7px; }
+  .击杆控制 button { width: 72px; min-height: 30px; font-size: 11px; }
+  .说明 { display: none; }
+}
+
+/* ============================================================
+   最终比例锁定：所有横屏尺寸以高度为基准，不允许 Grid/iframe 拉伸。
+   球台固定 25:14；左右控制栏的宽度也由同一基准高度计算。
+   多出来的宽度只留作背景，不参与拉伸。
+   ============================================================ */
+@media (orientation: landscape) {
+  html, body { overflow: hidden; }
+  .整 {
+    /* 总宽 = 球台宽(25/14) + 左栏(.205h) + 右栏(.255h) + 两个间隔；反推高度，绝不横向溢出。 */
+    --球台高: max(105px, min(calc(100dvh - 126px), calc((100vw - 32px) / 2.245)));
+    --球台宽: calc(var(--球台高) * 1.785714);
+    --左栏宽: calc(var(--球台高) * .205);
+    --右栏宽: calc(var(--球台高) * .255);
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    max-width: none;
+    align-content: center;
+    justify-items: center;
+    grid-template-rows: auto auto calc(var(--球台高) + 24px) 0;
+  }
+  .控制条, .台签 { width: min(100%, calc(var(--球台宽) + var(--左栏宽) + var(--右栏宽) + 24px)); }
+  .游戏区 {
+    width: min(100%, calc(var(--球台宽) + var(--左栏宽) + var(--右栏宽) + 24px));
+    height: calc(var(--球台高) + 24px);
+    min-height: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+  }
+  .角度控制, .击杆控制 {
+    flex: 0 0 auto;
+    width: var(--左栏宽);
+    height: var(--球台高);
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    align-self: flex-start;
+    overflow: hidden;
+  }
+  .击杆控制 { width: var(--右栏宽); }
+  .球台列 {
+    flex: 0 0 var(--球台宽);
+    width: var(--球台宽);
+    height: calc(var(--球台高) + 24px);
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .球台框 {
+    flex: 0 0 var(--球台高);
+    width: var(--球台宽);
+    height: var(--球台高);
+    max-width: none;
+    max-height: none;
+    aspect-ratio: 25 / 14;
+  }
+  .反馈 { flex: 0 0 20px; width: 100%; height: 20px; min-height: 20px; }
+  .角度轨 { flex: none; width: min(100%, 44px); height: min(calc(var(--球台高) * .62), 250px); }
+  .角度控制 { padding-inline: 3px; }
+  /* 右栏只保留球杆：力度文字、力度条和独立击球按钮全部取消。 */
+  .击杆控制 {
+    justify-content: stretch;
+    padding: 7px;
+  }
+  .击杆示意 {
+    width: min(42%, 76px);
+    height: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+  .示意球杆 {
+    width: 10px;
+    height: 82%;
+    left: calc(50% - 5px);
+    top: 9%;
+  }
+  .示意球杆::before { left: 1px; width: 8px; height: 8px; top: -6px; }
+  .示意球杆::after { left: -5px; width: 20px; height: 28px; }
+  .示意白球 { left: calc(50% - 10px); bottom: 12%; width: 20px; height: 20px; }
+  .示意撞击点 { left: calc(50% - 15px); bottom: calc(12% - 5px); width: 30px; height: 30px; }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .角度轨 { width: min(58vw, 240px); height: 44px; cursor: ew-resize; }
+  .角度盘::before { inset: 45% 10%; }
+  .角度盘::after { width: 6px; height: 56%; left: var(--角度横位, 50%); top: 22%; transform: translateX(-50%); }
+}
+</style>
+</head>
+<body>
+<div class="横屏提示" id="横屏提示" role="dialog" aria-modal="true" aria-labelledby="横屏标题">
+  <div class="横屏提示内">
+    <div class="横屏图标" aria-hidden="true">📱</div>
+    <h2 class="横屏标题" id="横屏标题">建议横屏游玩</h2>
+    <p class="横屏说明">桌球操作区会放在球台左右两侧。点击下面按钮后，将尝试进入全屏并锁定横屏；如果浏览器不支持，请手动旋转手机。</p>
+    <button class="横屏按钮" id="进入横屏" type="button">进入横屏模式</button>
+    <button class="次按钮" id="暂不横屏" type="button">暂不，我要继续</button>
+    <p class="横屏状态" id="横屏状态" aria-live="polite"></p>
+  </div>
+</div>
+<main class="整">
+  <section class="封面" id="封面" aria-label="桌球俱乐部开始界面">
+    <div class="封面内">
+      <div class="封面球台" aria-hidden="true"><i class="封面球"></i><i class="封面球"></i><i class="封面球"></i><i class="封面球"></i><i class="封面球"></i><i class="封面球"></i><i class="封面球"></i></div>
+      <div class="封面文案">
+        <div class="封面眉题">十五球 · 六袋</div>
+        <h1 class="封面标题">桌球俱乐部</h1>
+        <p class="封面说明">挑选一张球桌，和电脑练习、与朋友同屏，或在线寻找球友。</p>
+        <div class="玩法列表" id="玩法列表">
+          <button class="玩法按钮" type="button" data-玩法="人机"><span>单人人机</span><span>开始练习 ↗</span></button>
+          <button class="玩法按钮" type="button" data-玩法="双人"><span>同屏双人</span><span>两位玩家 · 一张球桌</span></button>
+          <button class="玩法按钮" type="button" data-玩法="联网"><span>在线对战</span><span>查看在线球友 ↗</span></button>
+        </div>
+        <div class="大厅" id="大厅" hidden>
+          <div class="大厅头"><h2 class="大厅标题">在线球友</h2><span class="在线数" id="在线数">正在刷新…</span></div>
+          <div class="联网状态栏" id="大厅状态" aria-live="polite"><strong>连接状态：</strong><span id="大厅连接状态">准备连接</span></div>
+          <div class="在线列表" id="在线列表" aria-live="polite"></div>
+          <div class="邀请列表" id="邀请列表" aria-live="polite" hidden></div>
+          <div class="大厅操作"><button id="开始匹配" type="button">开始匹配</button><button class="次按钮" id="返回封面" type="button">返回</button><a id="登录联网" target="_top" hidden>登录并开始匹配 ↗</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="控制条">
+    <div><div class="眉题">十五球 · 六袋</div><h1 class="题">桌球俱乐部</h1></div>
+    <div class="控制组">
+      <label>模式 <select id="模式"><option value="人机">单人人机</option><option value="双人">同屏双人</option><option value="联网">联网匹配</option></select></label>
+      <label id="难度组">难度 <select id="难度"><option selected>简单</option><option>普通</option><option>困难</option></select></label>
+      <button id="音效开关" class="次按钮" type="button" aria-pressed="true" aria-label="关闭音效">音效开</button>
+      <label class="音量控制" title="音效音量">音量 <input id="音效音量" type="range" min="0" max="100" step="5" value="35" aria-label="音效音量"></label>
+      <button id="新局" type="button">新开一局</button>
+      <button id="退出联网" type="button" hidden>退出匹配</button>
+    </div>
+  </div>
+  <div class="台签">
+    <div class="比分" aria-label="比分">
+      <span id="先手"><i class="杆签 琥珀" aria-hidden="true"></i><span id="先手名">你</span><small class="杆名">琥珀球杆</small><small class="目标签" id="先手目标">待分组</small><b id="先手分">0</b></span>
+      <span id="后手"><i class="杆签 青玉" aria-hidden="true"></i><span id="后手名">电脑</span><small class="杆名">青玉球杆</small><small class="目标签" id="后手目标">待分组</small><b id="后手分">0</b></span>
+    </div>
+    <div>余球 <b id="余球">15</b> / 15</div>
+  </div>
+  <div class="游戏区">
+    <aside class="角度控制" aria-label="角度控制">
+      <strong class="侧栏标题">微调角度</strong>
+      <div class="角度轨" id="角度轨">
+        <div class="角度盘" aria-hidden="true"></div>
+        <input id="瞄准角度" type="range" min="-10" max="10" step="0.5" value="0" aria-label="微调击球角度">
+      </div>
+      <button id="确定角度" class="角度确认" type="button">确定角度</button>
+      <p class="滚轮提示">先微调，确认后再拉杆</p>
+    </aside>
+    <div class="球台列">
+      <div class="球台框">
+        <canvas id="球台" width="1000" height="560" aria-label="六袋桌球球台"></canvas>
+        <div class="结果" id="结果" hidden><div class="面板"><strong id="结局"></strong><button id="重玩" type="button">再来一局</button></div></div>
+      </div>
+      <div class="反馈"><div id="提示" role="status"></div></div>
+    </div>
+    <aside class="击杆控制" aria-label="击杆控制">
+      <strong class="侧栏标题">击杆</strong>
+      <div class="击杆示意" id="击杆示意" aria-label="球杆装饰，请在桌面白球后方拖动蓄力"><i class="示意球杆"></i><i class="示意白球"></i><i class="示意撞击点"></i></div>
+    </aside>
+  </div>
+  <p class="说明"><strong>左侧微调角度；右侧球杆或桌面白球后方都可拉杆击球。</strong> 首次合法进球分组；必须先碰本方球，清完本方球后下一杆再打黑八。空杆或合法碰球未进球时换手。白球落袋或先碰错球时，对手获得自由球。</p>
+</main>
+<script>
+(() => {
+  "use strict";
+  const 取 = (名称) => document.getElementById(名称);
+  const 画布 = 取("球台"), 笔 = 画布.getContext("2d");
+  const 模式 = 取("模式"), 难度 = 取("难度"), 提示 = 取("提示");
+  const 封面 = 取("封面"), 大厅 = 取("大厅"), 在线列表 = 取("在线列表"), 邀请列表区域 = 取("邀请列表");
+  const 大厅连接状态 = 取("大厅连接状态");
+  const 结果 = 取("结果");
+  const 横屏提示 = 取("横屏提示"), 横屏状态 = 取("横屏状态");
+  const 瞄准角度 = 取("瞄准角度"), 角度轨 = 取("角度轨"), 确定角度 = 取("确定角度"), 击杆示意 = 取("击杆示意");
+  const 音效开关 = 取("音效开关"), 音效音量 = 取("音效音量");
+  const 计分格 = [取("先手分"), 取("后手分")], 当值格 = [取("先手"), 取("后手")];
+  const 宽 = 1000, 高 = 560, 半径 = 14, 袋半径 = 31;
+  const 台 = {左: 48, 右: 952, 上: 48, 下: 512};
+  const 袋口 = [台.上, 台.下].flatMap((纵) => [台.左, 500, 台.右].map((横) => ({横, 纵})));
+  const 颜色 = ["#f8f2de", "#eab544", "#3574c7", "#cf4138", "#8050a6", "#e17d37", "#2c9872", "#963f49", "#262837"];
+  const 摆球顺序 = [1, 9, 2, 3, 8, 10, 11, 4, 12, 5, 6, 13, 7, 14, 15];
+  const 杆色 = [["#bf874c", "#63452e"], ["#549799", "#203938"]];
+  const 台景 = document.createElement("canvas");
+  台景.width = 宽 * 2;
+  台景.height = 高 * 2;
+  const 台景笔 = 台景.getContext("2d");
+  const 正面 = [0, 0, 1];
+  const 平滑 = (比例) => 比例 * 比例 * (3 - 2 * 比例);
+  const 电脑参数 = {
+    简单: {误差: .32, 规划: false, 力度: [.48, .82]}, 普通: {误差: .18, 规划: true, 力度: [.58, .9]}, 困难: {误差: .09, 规划: true, 力度: [.72, .98]},
+  };
+  const 步长 = 1 / 240, 摩擦 = 170, 最大速度 = 1100;
+  let 球组, 白球, 分数, 当前, 称呼, 阶段, 入袋编号们, 瞄准, 上帧, 累计, 步数;
+  let 球组别 = [null, null], 自由球 = false, 自由球位置 = null;
+  let 杆角 = 0, 基准杆角 = 0, 杆程 = null, 最后位置, 首碰球 = null, 本杆目标编号们 = new Set();
+  let 本杆白球入袋 = false, 角度已固定 = false, 蓄力距离 = 0;
+  let 球杆拖动 = null, 微调指针 = null;
+  let 音频上下文 = null, 音频总线 = null, 音效已启用 = true, 上次碰撞音时刻 = 0;
+
+  const 是手机 = () => matchMedia("(max-width: 760px)").matches;
+
+  function 初始化音频() {
+    if (!音效已启用) return null;
+    const 音频类 = window.AudioContext || window.webkitAudioContext;
+    if (!音频类) return null;
+    try {
+      音频上下文 ||= new 音频类();
+      音频总线 ||= 音频上下文.createGain();
+      音频总线.connect(音频上下文.destination);
+      音频总线.gain.setTargetAtTime(音效已启用 ? Number(音效音量.value) / 100 : 0, 音频上下文.currentTime, .015);
+      if (音频上下文.state === "suspended") 音频上下文.resume();
+      return 音频上下文;
+    } catch (异常) {
+      return null;
+    }
+  }
+
+  function 播放音效(类型, 力度 = 1) {
+    const 上下文 = 初始化音频();
+    if (!上下文) return;
+    const 起始 = 上下文.currentTime;
+    const 主音量 = Number(音效音量.value) / 100 * Math.max(0, Math.min(1, 力度));
+    if (!主音量) return;
+    const 播放振荡器 = (频率, 结束频率, 时长, 波形, 音量) => {
+      const 振荡器 = 上下文.createOscillator();
+      const 音量节点 = 上下文.createGain();
+      振荡器.type = 波形;
+      振荡器.frequency.setValueAtTime(频率, 起始);
+      振荡器.frequency.exponentialRampToValueAtTime(Math.max(20, 结束频率), 起始 + 时长);
+      音量节点.gain.setValueAtTime(.0001, 起始);
+      音量节点.gain.exponentialRampToValueAtTime(Math.max(.0002, 主音量 * 音量), 起始 + .004);
+      音量节点.gain.exponentialRampToValueAtTime(.0001, 起始 + 时长);
+      振荡器.connect(音量节点).connect(音频总线);
+      振荡器.start(起始);
+      振荡器.stop(起始 + 时长 + .01);
+    };
+    if (类型 === "出杆") {
+      播放振荡器(150, 68, .11, "triangle", .46);
+      播放振荡器(880, 240, .035, "sine", .28);
+    } else if (类型 === "碰撞") {
+      播放振荡器(520, 180, .045, "sine", .16);
+    } else if (类型 === "入袋") {
+      播放振荡器(390, 120, .19, "sine", .32);
+      播放振荡器(105, 55, .16, "triangle", .2);
+    } else if (类型 === "犯规") {
+      播放振荡器(310, 155, .24, "triangle", .3);
+      setTimeout(() => 播放音效("提示音", 力度), 100);
+    } else if (类型 === "提示音") {
+      播放振荡器(210, 105, .22, "sine", .24);
+    } else if (类型 === "胜利") {
+      for (const [频率, 延迟] of [[523, 0], [659, .11], [784, .22]]) {
+        setTimeout(() => 播放振荡器(频率, 频率 * 1.25, .24, "sine", .3), 延迟 * 1000);
+      }
+    } else if (类型 === "失败") {
+      播放振荡器(240, 90, .36, "triangle", .32);
+    } else if (类型 === "回合") {
+      播放振荡器(620, 420, .055, "sine", .13);
+    }
+  }
+
+  function 恢复音效状态() {
+    if (音效已启用) 初始化音频();
+  }
+
+  for (const 事件名 of ["pointerdown", "keydown"]) {
+    document.addEventListener(事件名, 恢复音效状态, {once: true, capture: true});
+  }
+  音效开关.addEventListener("click", () => {
+    音效已启用 = !音效已启用;
+    音效开关.textContent = 音效已启用 ? "音效开" : "音效关";
+    音效开关.setAttribute("aria-pressed", String(音效已启用));
+    音效开关.setAttribute("aria-label", 音效已启用 ? "关闭音效" : "开启音效");
+    if (音频上下文 && 音频总线) 音频总线.gain.setTargetAtTime(音效已启用 ? Number(音效音量.value) / 100 : 0, 音频上下文.currentTime, .015);
+    if (音效已启用) 播放音效("提示音", .5);
+  });
+  音效音量.addEventListener("input", () => {
+    if (音频上下文 && 音频总线 && 音效已启用) 音频总线.gain.setTargetAtTime(Number(音效音量.value) / 100, 音频上下文.currentTime, .015);
+    try { localStorage.setItem("桌球音量", 音效音量.value); } catch (异常) {}
+  });
+  try {
+    const 保存音量 = localStorage.getItem("桌球音量");
+    if (保存音量 !== null) 音效音量.value = String(Math.max(0, Math.min(100, Number(保存音量) || 0)));
+  } catch (异常) {}
+
+  async function 请求横屏() {
+    if (!是手机()) return;
+    横屏状态.textContent = "正在尝试进入横屏…";
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+      if (screen.orientation?.lock) await screen.orientation.lock("landscape");
+      横屏提示.hidden = true;
+      横屏状态.textContent = "";
+    } catch (异常) {
+      横屏状态.textContent = "浏览器未授权自动旋转，请手动把手机横过来。";
+    }
+  }
+  function 关闭横屏提示() {
+    横屏提示.hidden = true;
+    try { sessionStorage.setItem("桌球横屏提示已看", "1"); } catch (异常) {}
+  }
+  取("进入横屏").addEventListener("click", 请求横屏);
+  取("暂不横屏").addEventListener("click", 关闭横屏提示);
+  if (是手机()) {
+    try {
+      if (sessionStorage.getItem("桌球横屏提示已看") === "1") 横屏提示.hidden = true;
+    } catch (异常) {}
+  }
+
+  function 新球(横, 纵, 编号) {
+    return {横, 纵, 横速: 0, 纵速: 0, 编号, 入袋: false, 沉袋: null, 标记: [...正面], 字向: [0, 1, 0], 色带: [0, .87, .5]};
+  }
+
+  let 联网配置 = null;
+  try { 联网配置 = JSON.parse(document.getElementById("桌球联网地址")?.textContent || "null"); } catch (异常) {}
+  const 联网地址 = typeof 联网配置 === "string" ? 联网配置 : 联网配置?.地址;
+  let 联网令牌 = 联网配置?.令牌 || "", 联网房间 = null, 联网版本 = -1;
+  let 联网席位 = 0, 联网请求中 = false, 轮询器 = null;
+  let 联网结算 = null, 待发出杆 = null, 联网会话 = 0, 当前模式 = 模式.value, 正在联网 = false;
+  let 大厅轮询器 = null, 观战状态 = null, 观战序号 = 0, 观战同步器 = null, 观战待发 = null;
+
+  async function 发送大厅动作(动作, 资料) {
+    try {
+      大厅连接状态.textContent = "同步中";
+      const 数据 = await 请求联网({动作, ...资料});
+      if (数据.错误) throw new Error(数据.错误);
+      大厅连接状态.textContent = "已连接";
+      if (动作 === "接受邀请") return 数据;
+      const 最新 = await 请求联网();
+      显示在线玩家(最新);
+      return 数据;
+    } catch (异常) {
+      大厅连接状态.textContent = "连接失败";
+      throw 异常;
+    }
+  }
+
+  function 显示邀请(数据) {
+    const 收到 = 数据.收到邀请 || [];
+    邀请列表区域.innerHTML = "";
+    邀请列表区域.hidden = !收到.length;
+    for (const 邀请 of 收到) {
+      const 条目 = document.createElement("div");
+      条目.className = "邀请条目";
+      const 文本 = document.createElement("span");
+      文本.textContent = `${邀请.昵称} 邀请你对局（${邀请.剩余秒}秒）`;
+      const 接受 = document.createElement("button");
+      接受.className = "邀请条目按钮";
+      接受.textContent = "接受";
+      接受.addEventListener("click", async () => {
+        接受.disabled = true;
+        try {
+          const 结果数据 = await 发送大厅动作("接受邀请", {邀请: 邀请.编号});
+          大厅.hidden = true;
+          封面.hidden = true;
+          正在联网 = true;
+          接收联网状态(结果数据);
+          排定轮询();
+        } catch (异常) {
+          接受.disabled = false;
+          提示.textContent = 异常.message || "接受邀请失败";
+        }
+      });
+      const 拒绝 = document.createElement("button");
+      拒绝.className = "邀请条目按钮 次按钮";
+      拒绝.textContent = "拒绝";
+      拒绝.addEventListener("click", async () => {
+        try { await 发送大厅动作("拒绝邀请", {邀请: 邀请.编号}); } catch (异常) { 提示.textContent = 异常.message || "拒绝邀请失败"; }
+      });
+      const 操作 = document.createElement("span");
+      操作.append(接受, 拒绝);
+      条目.append(文本, 操作);
+      邀请列表区域.append(条目);
+    }
+  }
+
+  function 显示在线玩家(数据) {
+    显示邀请(数据);
+    if (数据.登录地址) {
+      取("在线数").textContent = "登录后查看在线球友";
+      在线列表.innerHTML = "";
+      const 行 = document.createElement("div");
+      行.className = "大厅空态";
+      行.textContent = "登录账号后即可查看球友并加入匹配。";
+      在线列表.append(行);
+      取("登录联网").href = 数据.登录地址;
+      取("登录联网").hidden = false;
+      取("登录联网").textContent = "登录并开始匹配 ↗";
+      return;
+    }
+    取("在线数").textContent = `${数据.在线玩家?.length || 0} 位在线`;
+    在线列表.innerHTML = "";
+    if (!数据.在线玩家?.length) {
+      const 行 = document.createElement("div");
+      行.className = "大厅空态";
+      行.textContent = "暂时没有在线球友，你可以先加入匹配。";
+      在线列表.append(行);
+      return;
+    }
+    for (const 玩家 of 数据.在线玩家) {
+      const 行 = document.createElement("div");
+      行.className = "在线玩家";
+      const 昵称 = document.createElement("span");
+      const 圆点 = document.createElement("i");
+      圆点.className = "在线圆点";
+      圆点.setAttribute("aria-hidden", "true");
+      昵称.append(圆点, document.createTextNode(玩家.昵称));
+      const 状态 = document.createElement("small");
+      状态.textContent = 玩家.状态;
+      行.append(昵称, 状态);
+      if (玩家.状态 === "在线" && !玩家.自己) {
+        const 邀请 = document.createElement("button");
+        邀请.className = "在线玩家按钮";
+        邀请.textContent = "邀请";
+        邀请.addEventListener("click", async () => {
+          邀请.disabled = true;
+          try {
+            await 发送大厅动作("邀请", {对象: 玩家.昵称});
+            大厅连接状态.textContent = `已向 ${玩家.昵称} 发送邀请`;
+          } catch (异常) {
+            邀请.disabled = false;
+            大厅连接状态.textContent = 异常.message || "邀请失败";
+          }
+        });
+        行.append(邀请);
+      }
+      在线列表.append(行);
+    }
+  }
+
+  async function 刷新在线玩家() {
+    if (!联网地址 || 封面.hidden || 大厅.hidden) return;
+    try {
+      大厅连接状态.textContent = "同步中";
+      const 数据 = await 请求联网();
+      大厅连接状态.textContent = "已连接";
+      if (数据.房间 && 数据.状态 === "对局") {
+        大厅.hidden = true;
+        封面.hidden = true;
+        接收联网状态(数据);
+        排定轮询();
+        return;
+      }
+      显示在线玩家(数据);
+    } catch (异常) {
+      大厅连接状态.textContent = "连接失败";
+      取("在线数").textContent = "暂时无法获取在线状态";
+    } finally {
+      clearTimeout(大厅轮询器);
+      if (!封面.hidden && !大厅.hidden) 大厅轮询器 = setTimeout(刷新在线玩家, 5000);
+    }
+  }
+
+  function 打开在线大厅() {
+    大厅.hidden = false;
+    取("玩法列表").hidden = true;
+    取("在线数").textContent = "正在刷新…";
+    刷新在线玩家();
+  }
+
+  function 关闭在线大厅() {
+    clearTimeout(大厅轮询器);
+    大厅.hidden = true;
+    取("玩法列表").hidden = false;
+    取("登录联网").hidden = true;
+  }
+
+  function 摆台() {
+    白球 = 新球(260, 280, 0);
+    球组 = [白球];
+    let 序号 = 0;
+    for (let 列 = 0; 列 < 5; 列++) {
+      for (let 行 = 0; 行 <= 列; 行++) {
+        球组.push(新球(666 + 列 * 25.2, 280 + (行 - 列 / 2) * 29.1, 摆球顺序[序号++]));
+      }
+    }
+  }
+
+  function 新局() {
+    清除瞄准();
+    杆程 = null;
+    联网结算 = null;
+    结果.hidden = true;
+    取("重玩").textContent = "再来一局";
+    取("难度组").hidden = 模式.value !== "人机";
+    称呼 = 模式.value === "人机" ? ["你", "电脑"] : ["玩家 1", "玩家 2"];
+    取("先手名").textContent = 称呼[0];
+    取("后手名").textContent = 称呼[1];
+    摆台();
+    分数 = [0, 0];
+    球组别 = [null, null];
+    自由球 = false;
+    自由球位置 = null;
+    当前 = 0;
+    累计 = 0;
+    设定基准方向(0);
+    最后位置 = null;
+    自由球位置 = null;
+    更新目标球标签();
+    取("新局").textContent = "新开一局";
+    取("新局").disabled = false;
+    if (模式.value === "联网") {
+      阶段 = "联网等待";
+      当前 = -1;
+      更新比分();
+      提示.textContent = "登录网站账号后即可匹配对手";
+      取("退出联网").hidden = true;
+      取("新局").textContent = "开始匹配";
+      取("新局").disabled = !联网地址;
+      if (!联网地址) 提示.textContent = "离线文件仅支持人机和同屏双人，请从网站空间打开以联网";
+    } else {
+      取("新局").textContent = "新开一局";
+      取("新局").disabled = false;
+      取("退出联网").hidden = true;
+      取("登录联网").hidden = true;
+      开始回合();
+    }
+  }
+
+  function 更新比分() {
+    计分格.forEach((格, 序号) => { 格.textContent = 分数[序号]; });
+    当值格.forEach((格, 序号) => 格.classList.toggle("当值", 当前 === 序号 && 阶段 !== "结束"));
+    取("余球").textContent = 球组.filter((球) => 球.编号 && !球.入袋).length;
+    瞄准角度.disabled = 阶段 !== "瞄准" || 角度已固定;
+    确定角度.disabled = 阶段 !== "瞄准";
+    确定角度.textContent = 角度已固定 ? "重新调整角度" : "确定角度";
+    if (瞄准角度.disabled && !角度已固定) 清除微调();
+  }
+
+  function 球的组别(编号) {
+    return 编号 === 0 || 编号 === 8 ? null : 编号 < 8 ? "全色" : "花色";
+  }
+
+  function 合法目标球() {
+    const 组别 = 当前 >= 0 ? 球组别[当前] : null;
+    if (!组别) return 球组.filter((球) => !球.入袋 && 球.编号 !== 0 && 球.编号 !== 8);
+    const 本方球 = 球组.filter((球) => !球.入袋 && 球的组别(球.编号) === 组别);
+    return 本方球.length ? 本方球 : 球组.filter((球) => !球.入袋 && 球.编号 === 8);
+  }
+
+  function 更新目标球标签() {
+    for (let 序号 = 0; 序号 < 2; 序号++) {
+      const 标签 = 取(序号 === 0 ? "先手目标" : "后手目标");
+      const 组别 = 球组别[序号];
+      const 剩余球 = 组别 ? 球组.filter((球) => !球.入袋 && 球的组别(球.编号) === 组别).length : null;
+      标签.textContent = 组别 ? (剩余球 ? `${组别} · ${剩余球} 球` : "瞄准黑八") : "待分组";
+      标签.classList.toggle("全色", 组别 === "全色");
+      标签.classList.toggle("花色", 组别 === "花色");
+    }
+  }
+
+  function 目标球编号们() {
+    const 合法球 = 合法目标球();
+    if (!合法球.length || !白球 || 阶段 !== "瞄准") return [];
+    const 横向 = Math.cos(杆角), 纵向 = Math.sin(杆角);
+    const 候选 = 合法球.map((球) => {
+      const 横差 = 球.横 - 白球.横, 纵差 = 球.纵 - 白球.纵;
+      return {球, 投影: 横差 * 横向 + 纵差 * 纵向, 垂距: Math.abs(横差 * 纵向 - 纵差 * 横向)};
+    }).filter((项目) => 项目.投影 > 0 && 项目.垂距 <= 半径 * 2)
+      .sort((甲, 乙) => 甲.投影 - 乙.投影);
+    if (候选.length) return [候选[0].球.编号];
+    return [];
+  }
+
+  function 可放白球(横, 纵) {
+    if (横 < 台.左 + 半径 || 横 > 台.右 - 半径 || 纵 < 台.上 + 半径 || 纵 > 台.下 - 半径) return false;
+    if (袋口.some((袋) => Math.hypot(袋.横 - 横, 袋.纵 - 纵) < 袋半径 + 半径 + 3)) return false;
+    return !球组.some((球) => 球 !== 白球 && !球.入袋 && Math.hypot(球.横 - 横, 球.纵 - 纵) < 半径 * 2 + 2);
+  }
+
+  function 寻找自由球位置() {
+    const 候选 = [];
+    for (let 纵 = 台.上 + 半径 + 10; 纵 <= 台.下 - 半径 - 10; 纵 += 18) {
+      for (let 横 = 台.左 + 半径 + 10; 横 <= 台.右 - 半径 - 10; 横 += 18) {
+        if (可放白球(横, 纵)) 候选.push({横, 纵});
+      }
+    }
+    return 候选[Math.floor(Math.random() * 候选.length)] || {横: 260, 纵: 280};
+  }
+
+  function 设定基准方向(角度) {
+    基准杆角 = Math.atan2(Math.sin(角度), Math.cos(角度));
+    清除微调();
+    应用微调(0);
+  }
+
+  function 开始回合(前缀 = "") {
+    const 电脑 = 模式.value === "人机" && 当前 === 1;
+    if (自由球) {
+      if (电脑) {
+        const 位置 = 寻找自由球位置();
+        Object.assign(白球, 新球(位置.横, 位置.纵, 0), {沉袋: null});
+        自由球 = false;
+        自由球位置 = null;
+        提示.textContent = `${前缀}电脑已摆好白球，正在瞄准…`;
+        阶段 = "电脑";
+        更新比分();
+        电脑击球();
+      } else {
+        阶段 = "自由球";
+        自由球位置 = 寻找自由球位置();
+        提示.textContent = `${前缀}${称呼[当前]}获得自由球，请点击台面空位放置白球`;
+        更新比分();
+      }
+      return;
+    }
+    阶段 = 电脑 ? "电脑" : "瞄准";
+    角度已固定 = 电脑;
+    蓄力距离 = 0;
+    提示.textContent = 前缀 + (电脑 ? "电脑瞄准中…" : `轮到${称呼[当前]}：先微调角度并点击确定，再用右侧球杆或桌面拉杆`);
+    更新比分();
+    if (电脑) 电脑击球();
+  }
+
+  function 架杆(角度, 速度, 等待 = 0, 回放 = null) {
+    const 偏角 = Math.atan2(Math.sin(杆角 - 角度), Math.cos(杆角 - 角度));
+    杆程 = {角度, 速度, 等待, 回放, 起角: 角度 + 偏角, 开始: performance.now()};
+    阶段 = "出杆";
+    更新比分();
+  }
+
+  function 击球(角度, 速度) {
+    播放音效("出杆", 速度 / 最大速度);
+    白球.横速 = Math.cos(角度) * 速度;
+    白球.纵速 = Math.sin(角度) * 速度;
+    步数 = 0;
+    累计 = 0;
+    入袋编号们 = [];
+    首碰球 = null;
+    本杆白球入袋 = false;
+    角度已固定 = false;
+    蓄力距离 = 0;
+    本杆目标编号们 = new Set(合法目标球().map((球) => 球.编号));
+    阶段 = "滚动";
+    提示.textContent = `${称呼[当前]}击球中…`;
+  }
+
+  function 落袋(球, 袋) {
+    球.入袋 = true;
+    球.沉袋 = {横: 袋.横, 纵: 袋.纵, 开始: performance.now()};
+    球.横速 = 球.纵速 = 0;
+    if (球 === 白球) {
+      本杆白球入袋 = true;
+      播放音效("犯规");
+    } else {
+      入袋编号们.push(球.编号);
+      播放音效("入袋", .9);
+    }
+    更新比分();
+  }
+
+  function 结束击球() {
+    if (联网结算) {
+      const 结果数据 = 联网结算;
+      联网结算 = null;
+      杆程 = null;
+      载入联网结算(结果数据);
+      return;
+    }
+    const 当前组别 = 球组别[当前];
+    const 黑八入袋 = 入袋编号们.includes(8);
+    const 错误原因 = 本杆白球入袋 ? "白球落袋" :
+      首碰球 !== null && !本杆目标编号们.has(首碰球) ? "先碰错球" : "";
+    const 合法碰球 = 首碰球 !== null && !错误原因;
+    if (合法碰球 && !当前组别 && !黑八入袋) {
+      const 首颗目标 = 入袋编号们.find((编号) => 球的组别(编号));
+      if (首颗目标) {
+        球组别[当前] = 球的组别(首颗目标);
+        球组别[1 - 当前] = 球组别[当前] === "全色" ? "花色" : "全色";
+      }
+    }
+    const 得分组别 = 球组别[当前];
+    const 进球数 = 合法碰球 && 得分组别 ? 入袋编号们.filter((编号) => 球的组别(编号) === 得分组别).length : 0;
+    分数[当前] += 进球数;
+    更新目标球标签();
+    if (黑八入袋) {
+      阶段 = "结束";
+      const 黑八犯规 = !合法碰球 || !本杆目标编号们.has(8);
+      const 胜者 = 黑八犯规 ? 1 - 当前 : 当前;
+      取("结局").textContent = `${称呼[胜者]}获胜`;
+      播放音效(黑八犯规 ? "失败" : "胜利");
+      提示.textContent = 黑八犯规 ? "黑八犯规 · 对手获胜" : `本局结束 · ${分数.join(" 比 ")}`;
+      结果.hidden = false;
+      更新比分();
+      return;
+    }
+    if (!进球数) 当前 = 1 - 当前;
+    if (错误原因 && !本杆白球入袋) 播放音效("犯规");
+    else if (!进球数 && 首碰球 !== null) 播放音效("回合");
+    自由球 = 本杆白球入袋;
+    if (本杆白球入袋) 白球.入袋 = true;
+    开始回合(本杆白球入袋 ? "白球落袋 · " : 错误原因 ? `${错误原因} · ` : 首碰球 === null ? "未碰球 · " : 进球数 ? `进球 +${进球数} · ` : "");
+  }
+
+  function 碰撞(甲, 乙) {
+    const 横差 = 乙.横 - 甲.横, 纵差 = 乙.纵 - 甲.纵;
+    const 距离 = Math.hypot(横差, 纵差);
+    if (距离 >= 半径 * 2) return;
+    const 横向 = 距离 ? 横差 / 距离 : 1, 纵向 = 距离 ? 纵差 / 距离 : 0;
+    const 推开 = (半径 * 2 - 距离) / 2;
+    甲.横 -= 横向 * 推开;
+    甲.纵 -= 纵向 * 推开;
+    乙.横 += 横向 * 推开;
+    乙.纵 += 纵向 * 推开;
+    const 冲量 = ((甲.横速 - 乙.横速) * 横向 + (甲.纵速 - 乙.纵速) * 纵向) * .98;
+    if (冲量 <= 0) return;
+    const 当前时刻 = performance.now();
+    if (当前时刻 - 上次碰撞音时刻 > 65) {
+      播放音效("碰撞", Math.min(1, 冲量 / 最大速度 * 2.8));
+      上次碰撞音时刻 = 当前时刻;
+    }
+    if (首碰球 === null && (甲 === 白球 || 乙 === 白球)) 首碰球 = 甲 === 白球 ? 乙.编号 : 甲.编号;
+    甲.横速 -= 冲量 * 横向;
+    甲.纵速 -= 冲量 * 纵向;
+    乙.横速 += 冲量 * 横向;
+    乙.纵速 += 冲量 * 纵向;
+  }
+
+  function 更新物理() {
+    const 台上球 = 球组.filter((球) => !球.入袋);
+    for (const 球 of 台上球) {
+      const 速度 = Math.hypot(球.横速, 球.纵速);
+      const 减速比例 = 速度 ? Math.max(0, 1 - 摩擦 * 步长 / 速度) : 0;
+      const 横移 = 球.横速 * 步长, 纵移 = 球.纵速 * 步长;
+      球.横 += 横移;
+      球.纵 += 纵移;
+      if (速度) 旋转球面(球, 横移, 纵移);
+      球.横速 *= 减速比例;
+      球.纵速 *= 减速比例;
+    }
+    for (const 球 of 台上球) {
+      const 命中袋 = 袋口.find((袋) => Math.hypot(球.横 - 袋.横, 球.纵 - 袋.纵) <= 袋半径);
+      if (命中袋) {
+        落袋(球, 命中袋);
+        continue;
+      }
+      if (球.横 < 台.左 + 半径 || 球.横 > 台.右 - 半径) {
+        球.横速 = Math.abs(球.横速) * (球.横 < 台.左 + 半径 ? .82 : -.82);
+        球.横 = Math.max(台.左 + 半径, Math.min(台.右 - 半径, 球.横));
+      }
+      if (球.纵 < 台.上 + 半径 || 球.纵 > 台.下 - 半径) {
+        球.纵速 = Math.abs(球.纵速) * (球.纵 < 台.上 + 半径 ? .82 : -.82);
+        球.纵 = Math.max(台.上 + 半径, Math.min(台.下 - 半径, 球.纵));
+      }
+    }
+    const 留台球 = 台上球.filter((球) => !球.入袋);
+    for (let 球序 = 0; 球序 < 留台球.length; 球序++) {
+      for (let 对球序 = 球序 + 1; 对球序 < 留台球.length; 对球序++) 碰撞(留台球[球序], 留台球[对球序]);
+    }
+    for (const 球 of 留台球) {
+      球.横 = Math.max(台.左 + 半径, Math.min(台.右 - 半径, 球.横));
+      球.纵 = Math.max(台.上 + 半径, Math.min(台.下 - 半径, 球.纵));
+      if (Math.hypot(球.横速, 球.纵速) < 6) 球.横速 = 球.纵速 = 0;
+    }
+    步数++;
+    if (步数 >= (杆程?.回放?.步数 || 1800) || 留台球.every((球) => !球.横速 && !球.纵速)) 结束击球();
+  }
+
+  function 旋转球面(球, 横移, 纵移) {
+    const 距离 = Math.hypot(横移, 纵移);
+    if (!距离) return;
+    const 轴横 = -纵移 / 距离, 轴纵 = 横移 / 距离;
+    const 正弦 = Math.sin(距离 / 半径), 余弦 = Math.cos(距离 / 半径);
+    // 位移除以球半径就是滚转角；绕地面内与行进方向垂直的轴旋转球面标记。
+    const 转动 = ([横, 纵, 深]) => {
+      const 投影 = (轴横 * 横 + 轴纵 * 纵) * (1 - 余弦);
+      return [横 * 余弦 + 轴纵 * 深 * 正弦 + 轴横 * 投影,
+        纵 * 余弦 - 轴横 * 深 * 正弦 + 轴纵 * 投影, 深 * 余弦 + (轴横 * 纵 - 轴纵 * 横) * 正弦];
+    };
+    球.标记 = 转动(球.标记);
+    球.字向 = 转动(球.字向);
+    球.色带 = 转动(球.色带);
+  }
+
+  function 路径通畅(起点, 终点, 目标) {
+    const 横差 = 终点.横 - 起点.横, 纵差 = 终点.纵 - 起点.纵;
+    const 平方长 = 横差 ** 2 + 纵差 ** 2;
+    if (!平方长) return false;
+    return 球组.every((球) => {
+      if (球.入袋 || 球 === 白球 || 球 === 目标) return true;
+      const 比例 = Math.max(0, Math.min(1, ((球.横 - 起点.横) * 横差 + (球.纵 - 起点.纵) * 纵差) / 平方长));
+      return Math.hypot(球.横 - 起点.横 - 比例 * 横差, 球.纵 - 起点.纵 - 比例 * 纵差) >= 半径 * 2;
+    });
+  }
+
+  function 电脑击球() {
+    if (阶段 !== "电脑") return;
+    const 参数 = 电脑参数[难度.value];
+    const 彩球 = 合法目标球();
+    let 方案;
+    if (参数.规划) {
+      // 瞄向目标球背后的接触点，让目标球沿袋口方向滚动。
+      for (const 球 of 彩球) {
+        for (const 袋 of 袋口) {
+          const 横差 = 袋.横 - 球.横, 纵差 = 袋.纵 - 球.纵;
+          const 到袋 = Math.hypot(横差, 纵差);
+          const 接触点 = {横: 球.横 - 横差 / 到袋 * 半径 * 2, 纵: 球.纵 - 纵差 / 到袋 * 半径 * 2};
+          const 到球横 = 接触点.横 - 白球.横, 到球纵 = 接触点.纵 - 白球.纵;
+          const 到球 = Math.hypot(到球横, 到球纵);
+          const 切角 = (横差 * 到球横 + 纵差 * 到球纵) / (到袋 * 到球);
+          if (切角 < .42 || 接触点.横 < 台.左 + 半径 || 接触点.横 > 台.右 - 半径 ||
+              接触点.纵 < 台.上 + 半径 || 接触点.纵 > 台.下 - 半径 ||
+              !路径通畅(白球, 接触点, 球) || !路径通畅(球, 袋, 球)) continue;
+          const 代价 = 到球 + (到袋 + 35) / (切角 * .95) ** 2;
+          if (!方案 || 代价 < 方案.代价) 方案 = {角度: Math.atan2(到球纵, 到球横), 代价};
+        }
+      }
+    }
+    if (!方案) {
+      const 可打 = 彩球.filter((球) => 路径通畅(白球, 球, 球));
+      const 目标 = (可打.length ? 可打 : 彩球).reduce((最近, 球) =>
+        Math.hypot(球.横 - 白球.横, 球.纵 - 白球.纵) < Math.hypot(最近.横 - 白球.横, 最近.纵 - 白球.纵) ? 球 : 最近);
+      方案 = {角度: Math.atan2(目标.纵 - 白球.纵, 目标.横 - 白球.横), 代价: 1150};
+    }
+    const 偏差角 = (Math.random() * 2 - 1) * 参数.误差;
+    const 力度比例 = 参数.力度[0] + Math.random() * (参数.力度[1] - 参数.力度[0]);
+    提示.textContent = "电脑正在观察球位并调整球杆…";
+    架杆(方案.角度 + 偏差角, Math.min(最大速度, Math.sqrt(2 * 摩擦 * 方案.代价) * 力度比例), 1450 + Math.random() * 650);
+  }
+
+  const 最大后拉距离 = 420;
+  const 力度换算 = (距离) => Math.min(1, Math.max(.05, 距离 / 最大后拉距离));
+
+
+  function 坐标(事件) {
+    const 边界 = 画布.getBoundingClientRect();
+    return {横: (事件.clientX - 边界.left) / 边界.width * 宽, 纵: (事件.clientY - 边界.top) / 边界.height * 高};
+  }
+
+  function 生成瞄准线(角度) {
+    if (!白球) return [];
+    const 距离 = 瞄准落点(角度);
+    return [{横: 白球.横 + Math.cos(角度) * (半径 + 5), 纵: 白球.纵 + Math.sin(角度) * (半径 + 5)},
+      {横: 白球.横 + Math.cos(角度) * 距离, 纵: 白球.纵 + Math.sin(角度) * 距离}];
+  }
+
+  function 标记观战状态(结束 = false) {
+    if (模式.value !== "联网" || !联网房间 || 当前 !== 联网席位 - 1) return;
+    const 数据 = 结束 ? {动作: "瞄准结束", 房间: 联网房间, 版本: 联网版本} : {
+      动作: "瞄准同步", 房间: 联网房间, 版本: 联网版本, 角度: 杆角,
+      角度已固定, 蓄力距离, 球杆拖动: Boolean(球杆拖动 || 瞄准),
+      瞄准起点: 瞄准?.起点 || null, 瞄准线: 生成瞄准线(杆角), 序号: ++观战序号,
+    };
+    观战待发 = 数据;
+    if (观战同步器) return;
+    观战同步器 = setTimeout(async () => {
+      const 待发 = 观战待发; 观战待发 = null; 观战同步器 = null;
+      try { await 请求联网(待发); } catch (异常) {}
+      if (观战待发) 标记观战状态();
+    }, 120);
+  }
+
+  function 接收对手观战(数据) {
+    if (!数据) { 观战状态 = null; return; }
+    if (!观战状态 || 数据.序号 >= (观战状态.序号 || 0)) 观战状态 = 数据;
+  }
+
+  function 清除瞄准() {
+    const 指针 = 瞄准?.指针;
+    瞄准 = null;
+    if (指针 !== undefined && 画布.hasPointerCapture(指针)) 画布.releasePointerCapture(指针);
+  }
+
+  function 瞄向(位置) {
+    const 横差 = 位置.横 - 白球.横, 纵差 = 位置.纵 - 白球.纵;
+    if (Math.hypot(横差, 纵差) >= 18) {
+      最后位置 = 位置;
+      设定基准方向(Math.atan2(纵差, 横差));
+      标记观战状态();
+    }
+  }
+
+  function 更新桌面拖动(位置) {
+    if (!瞄准) return;
+    if (!角度已固定) {
+      const 横差 = 位置.横 - 白球.横, 纵差 = 位置.纵 - 白球.纵;
+      if (Math.hypot(横差, 纵差) >= 18) {
+        const 当前微调 = Number(瞄准角度.value) * Math.PI / 180;
+        杆角 = Math.atan2(纵差, 横差);
+        基准杆角 = 杆角 - 当前微调;
+        标记观战状态();
+      }
+      瞄准.力距 = 0;
+      return;
+    }
+    const 横差 = 位置.横 - 瞄准.起点.横, 纵差 = 位置.纵 - 瞄准.起点.纵;
+    const 前向投影 = 横差 * Math.cos(杆角) + 纵差 * Math.sin(杆角);
+    蓄力距离 = Math.max(0, Math.min(420, -前向投影));
+    瞄准.力距 = 蓄力距离;
+    标记观战状态();
+  }
+
+  function 玩家出杆(角度, 力度) {
+    if (阶段 !== "瞄准" || 瞄准 || !角度已固定) return;
+    if (模式.value === "联网") 提交联网出杆(角度, 力度);
+    else 架杆(角度, 力度 * 最大速度);
+  }
+
+  async function 放置自由球(位置) {
+    if (!自由球 || 当前 < 0 || (模式.value === "联网" && 当前 !== 联网席位 - 1)) return;
+    const 横 = Math.max(台.左 + 半径, Math.min(台.右 - 半径, 位置.横));
+    const 纵 = Math.max(台.上 + 半径, Math.min(台.下 - 半径, 位置.纵));
+    if (!可放白球(横, 纵)) {
+      提示.textContent = "这里放不下白球，请选择台面空位";
+      return;
+    }
+    if (模式.value === "联网") {
+      try {
+        const 数据 = await 请求联网({动作: "摆白球", 房间: 联网房间, 版本: 联网版本, 横, 纵});
+        if (数据.错误) {
+          提示.textContent = 数据.错误;
+          return;
+        }
+        自由球位置 = null;
+        接收联网状态(数据);
+      } catch (异常) {
+        提示.textContent = "白球放置未同步，请重试";
+      }
+      return;
+    }
+    Object.assign(白球, 新球(横, 纵, 0), {沉袋: null});
+    角度已固定 = false;
+    蓄力距离 = 0;
+    自由球 = false;
+    自由球位置 = null;
+    开始回合("白球已放好 · ");
+  }
+
+  画布.addEventListener("pointerdown", (事件) => {
+    if (阶段 === "自由球" && 事件.button === 0) {
+      事件.preventDefault();
+      const 位置 = 坐标(事件);
+      if (可放白球(位置.横, 位置.纵)) 放置自由球(位置);
+      else 提示.textContent = "这里不能摆放白球，请避开球和袋口";
+      return;
+    }
+    if (阶段 !== "瞄准" || 瞄准 || 事件.button !== 0) return;
+    const 位置 = 坐标(事件);
+    瞄准 = {指针: 事件.pointerId, 起点: 位置, 力距: 0};
+    事件.preventDefault();
+    画布.setPointerCapture(事件.pointerId);
+  });
+  画布.addEventListener("pointermove", (事件) => {
+    if (阶段 !== "瞄准" || 瞄准?.指针 !== 事件.pointerId) return;
+    更新桌面拖动(坐标(事件));
+  });
+  画布.addEventListener("pointerup", (事件) => {
+    if (瞄准?.指针 !== 事件.pointerId) return;
+    更新桌面拖动(坐标(事件));
+    const 距离 = 瞄准.力距;
+    const 起点 = 瞄准.起点;
+    清除瞄准();
+    if (!角度已固定) {
+      提示.textContent = "方向已预览，请继续微调或点击‘确定角度’";
+    } else if (距离 >= 8) {
+      玩家出杆(杆角, 力度换算(距离));
+    }
+  });
+  确定角度.addEventListener("click", () => {
+    if (阶段 !== "瞄准") return;
+    if (角度已固定) {
+      角度已固定 = false;
+      蓄力距离 = 0;
+      标记观战状态();
+      提示.textContent = "可以重新调整角度";
+    } else {
+      角度已固定 = true;
+      蓄力距离 = 0;
+      标记观战状态();
+      提示.textContent = "角度已确定，现在可以使用右侧球杆或桌面拉杆";
+    }
+    更新比分();
+  });
+
+  function 应用微调(角度) {
+    const 微调 = Math.max(-10, Math.min(10, Math.round(角度 * 2) / 2));
+    瞄准角度.value = String(微调);
+    杆角 = 基准杆角 + 微调 * Math.PI / 180;
+    标记观战状态();
+    角度轨.style.setProperty("--角度纵位", `${50 - 微调 * 4}%`);
+    角度轨.style.setProperty("--角度横位", `${50 + 微调 * 4}%`);
+  }
+
+  function 清除微调() {
+    const 指针 = 微调指针;
+    微调指针 = null;
+    if (指针 !== null && 角度轨.hasPointerCapture(指针)) 角度轨.releasePointerCapture(指针);
+  }
+
+  function 按触点微调(事件) {
+    const 边界 = 角度轨.getBoundingClientRect();
+    if (!边界.width || !边界.height) return;
+    const 横排 = matchMedia("(orientation: portrait) and (max-width: 760px)").matches;
+    const 比例 = 横排 ? (事件.clientX - 边界.left) / 边界.width : (边界.bottom - 事件.clientY) / 边界.height;
+    应用微调((比例 - .5) * 25);
+  }
+
+  角度轨.addEventListener("pointerdown", (事件) => {
+    if (阶段 !== "瞄准" || 角度已固定 || 微调指针 !== null || 事件.button !== 0 || 瞄准 || 球杆拖动) return;
+    事件.preventDefault();
+    微调指针 = 事件.pointerId;
+    角度轨.setPointerCapture(微调指针);
+    按触点微调(事件);
+  });
+  角度轨.addEventListener("pointermove", (事件) => {
+    if (阶段 === "瞄准" && 微调指针 === 事件.pointerId) 按触点微调(事件);
+  });
+  角度轨.addEventListener("pointerup", (事件) => {
+    if (微调指针 !== 事件.pointerId) return;
+    if (阶段 === "瞄准") 按触点微调(事件);
+    清除微调();
+  });
+  for (const 事件名 of ["pointercancel", "lostpointercapture"]) {
+    角度轨.addEventListener(事件名, (事件) => {
+      if (微调指针 === 事件.pointerId) 清除微调();
+    });
+  }
+  瞄准角度.addEventListener("input", () => {
+    if (阶段 === "瞄准" && !角度已固定) 应用微调(Number(瞄准角度.value));
+  });
+  角度轨.addEventListener("wheel", (事件) => {
+    if (阶段 !== "瞄准" || 角度已固定 || !事件.deltaY) return;
+    事件.preventDefault();
+    应用微调(Number(瞄准角度.value) - Math.sign(事件.deltaY) * .5);
+  }, {passive: false});
+  击杆示意.addEventListener("pointerdown", (事件) => {
+    if (阶段 !== "瞄准" || 事件.button !== 0 || 球杆拖动 || 瞄准) return;
+    球杆拖动 = {指针: 事件.pointerId, 起点: 事件.clientY, 距离: 0};
+    击杆示意.setPointerCapture(事件.pointerId);
+    事件.preventDefault();
+  });
+  击杆示意.addEventListener("pointermove", (事件) => {
+    if (球杆拖动?.指针 !== 事件.pointerId) return;
+    const 边界 = 击杆示意.getBoundingClientRect();
+    if (!角度已固定) {
+      球杆拖动 = null;
+      击杆示意.style.setProperty("--球杆后拉", "0px");
+      提示.textContent = "请先点击‘确定角度’，再拖动球杆";
+      return;
+    }
+    球杆拖动.距离 = Math.max(0, Math.min(最大后拉距离, 事件.clientY - 球杆拖动.起点));
+    蓄力距离 = 球杆拖动.距离;
+    击杆示意.style.setProperty("--球杆后拉", `${Math.min(事件.clientY - 球杆拖动.起点, 边界.height * .78)}px`);
+  });
+  击杆示意.addEventListener("pointerup", (事件) => {
+    if (球杆拖动?.指针 !== 事件.pointerId) return;
+    const 力度 = 力度换算(球杆拖动.距离);
+    球杆拖动 = null;
+    击杆示意.style.setProperty("--球杆后拉", "0px");
+    蓄力距离 = 0;
+    if (力度 > .05) { 标记观战状态(true); 玩家出杆(杆角, 力度); }
+  });
+  for (const 事件名 of ["pointercancel", "lostpointercapture"]) {
+    画布.addEventListener(事件名, (事件) => {
+      if (瞄准?.指针 === 事件.pointerId) {
+        清除瞄准();
+        蓄力距离 = 0;
+      }
+    });
+    击杆示意.addEventListener(事件名, (事件) => {
+      if (球杆拖动?.指针 !== 事件.pointerId) return;
+      球杆拖动 = null;
+      击杆示意.style.setProperty("--球杆后拉", "0px");
+    });
+  }
+
+  function 圆(画笔, 横, 纵, 大小, 色) {
+    画笔.beginPath();
+    画笔.arc(横, 纵, 大小, 0, Math.PI * 2);
+    画笔.fillStyle = 色;
+    画笔.fill();
+  }
+
+  function 制作台景() {
+    const 景 = 台景笔;
+    景.scale(2, 2);
+    const 木 = 景.createLinearGradient(0, 0, 0, 高);
+    for (const [点, 色] of [[0, "#915c3c"], [.12, "#4b2b21"], [.9, "#3d241b"], [1, "#805234"]]) 木.addColorStop(点, 色);
+    景.fillStyle = 木;
+    景.fillRect(0, 0, 宽, 高);
+    for (let 纹 = 0; 纹 < 145; 纹++) {
+      const 纵 = (纹 * 43.7) % 高;
+      景.strokeStyle = 纹 % 2 ? "#fbc48016" : "#180c0a30";
+      景.beginPath();
+      景.moveTo(0, 纵);
+      景.bezierCurveTo(280, 纵 - 3, 700, 纵 + 4, 宽, 纵 - 2);
+      景.stroke();
+    }
+    景.strokeStyle = "#e6b7809e";
+    景.lineWidth = 2;
+    景.strokeRect(8, 8, 984, 544);
+    景.fillStyle = "#1b1811";
+    景.fillRect(35, 35, 930, 490);
+    const 台呢 = 景.createRadialGradient(450, 210, 20, 500, 280, 550);
+    台呢.addColorStop(0, "#39795d");
+    台呢.addColorStop(.68, "#285a44");
+    台呢.addColorStop(1, "#1c4031");
+    景.fillStyle = 台呢;
+    景.fillRect(48, 48, 904, 464);
+    let 种 = 88223;
+    const 随机 = () => (种 = (1664525 * 种 + 1013904223) >>> 0) / 4294967296;
+    for (let 纹 = 0; 纹 < 9500; 纹++) {
+      景.fillStyle = 纹 % 2 ? "#e8f6c623" : "#132a1d28";
+      景.fillRect(48 + 随机() * 902, 48 + 随机() * 463, 1 + 随机(), .65);
+    }
+    function 库边(坐标组, 渐变) {
+      景.beginPath();
+      坐标组.forEach(([横, 纵], 序号) => 序号 ? 景.lineTo(横, 纵) : 景.moveTo(横, 纵));
+      景.closePath();
+      景.fillStyle = 渐变;
+      景.fill();
+      景.strokeStyle = "#88b1996e";
+      景.lineWidth = 1;
+      景.stroke();
+    }
+    for (const 纵 of [48, 512]) {
+      const 外 = 纵 < 280 ? 纵 - 12 : 纵 + 12;
+      const 渐变 = 景.createLinearGradient(0, 纵, 0, 外);
+      渐变.addColorStop(0, "#264c38");
+      渐变.addColorStop(.65, "#527e61");
+      渐变.addColorStop(1, "#345341");
+      for (const [左, 右] of [[77, 470], [530, 923]]) 库边([[左, 纵], [右, 纵], [右 + 7, 外], [左 - 7, 外]], 渐变);
+    }
+    for (const 横 of [48, 952]) {
+      const 外 = 横 < 500 ? 横 - 12 : 横 + 12;
+      const 渐变 = 景.createLinearGradient(横, 0, 外, 0);
+      渐变.addColorStop(0, "#264c38");
+      渐变.addColorStop(.65, "#527e61");
+      渐变.addColorStop(1, "#345341");
+      库边([[横, 77], [横, 483], [外, 490], [外, 70]], 渐变);
+    }
+    for (const 袋 of 袋口) {
+      const 黄铜 = 景.createLinearGradient(袋.横, 袋.纵 - 35, 袋.横, 袋.纵 + 35);
+      黄铜.addColorStop(0, "#e2b786");
+      黄铜.addColorStop(.53, "#8c623f");
+      黄铜.addColorStop(1, "#422b23");
+      圆(景, 袋.横, 袋.纵, 35, 黄铜);
+      const 袋底 = 景.createRadialGradient(袋.横, 袋.纵 + 6, 5, 袋.横, 袋.纵, 31);
+      袋底.addColorStop(0, "#070706");
+      袋底.addColorStop(.76, "#110e0c");
+      袋底.addColorStop(1, "#382921");
+      圆(景, 袋.横, 袋.纵, 30, 袋底);
+    }
+    for (const 横 of [160, 273, 387, 613, 727, 840]) {
+      for (const 纵 of [23, 537]) {
+        景.save();
+        景.translate(横, 纵);
+        景.rotate(Math.PI / 4);
+        景.fillStyle = "#e9c899";
+        景.fillRect(-3, -3, 6, 6);
+        景.restore();
+      }
+    }
+    for (const 横 of [260, 666]) 圆(景, 横, 280, 3, "#e8ecc387");
+  }
+
+  function 画球(球, 时间) {
+    const 沉进 = 球.沉袋 ? Math.max(0, Math.min(1, (时间 - 球.沉袋.开始) / 205)) : 0;
+    if (球.入袋 && (!球.沉袋 || 沉进 >= 1)) return;
+    const 横 = 球.横 + (球.沉袋 ? (球.沉袋.横 - 球.横) * 沉进 : 0);
+    const 纵 = 球.纵 + (球.沉袋 ? (球.沉袋.纵 - 球.纵) * 沉进 : 0);
+    const 花球 = 球.编号 > 8, 球色 = 颜色[花球 ? 球.编号 - 8 : 球.编号];
+    笔.save();
+    if (阶段 === "瞄准" && 目标球编号们().includes(球.编号)) {
+      笔.shadowColor = "#ffe69a";
+      笔.shadowBlur = 12;
+    }
+    笔.globalAlpha = 1 - 沉进;
+    笔.translate(横, 纵);
+    笔.scale(1 - 沉进 * .6, 1 - 沉进 * .6);
+    圆(笔, 2, 4, 半径 + 1, "#0d1c1399");
+    圆(笔, 0, 0, 半径, 花球 ? 颜色[0] : 球色);
+    笔.save();
+    笔.clip();
+    if (花球) {
+      // 把球面色带投影到圆盘；球滚动时色带会转过边缘。
+      const [轴横, 轴纵, 轴深] = 球.色带;
+      笔.fillStyle = 球色;
+      for (let 行 = -半径; 行 < 半径; 行++) {
+        let 段头 = null;
+        for (let 列 = -半径; 列 <= 半径; 列++) {
+          const 深平方 = 半径 ** 2 - (列 + .5) ** 2 - (行 + .5) ** 2;
+          const 有色 = 深平方 >= 0 && Math.abs((列 + .5) * 轴横 + (行 + .5) * 轴纵 + Math.sqrt(深平方) * 轴深) < 半径 * .47;
+          if (有色 && 段头 === null) 段头 = 列;
+          if (!有色 && 段头 !== null) {
+            笔.fillRect(段头, 行, 列 - 段头 + .04, 1.04);
+            段头 = null;
+          }
+        }
+      }
+    }
+    let [标横, 标纵, 标深] = 球.标记;
+    if (标深 < 0) [标横, 标纵, 标深] = [-标横, -标纵, -标深];
+    if (标深 > .07) {
+      笔.save();
+      笔.globalAlpha *= Math.min(1, 标深 * 4);
+      笔.translate(标横 * 半径 * .94, 标纵 * 半径 * .94);
+      if (球.编号) {
+        笔.rotate(Math.atan2(-球.字向[0], 球.字向[1]));
+        笔.scale(.62 + 标深 * .38, .45 + 标深 * .55);
+        圆(笔, 0, 0, 7.1, "#fff7e5");
+        笔.fillStyle = "#231c17";
+        笔.font = "bold 9px system-ui";
+        笔.textAlign = "center";
+        笔.textBaseline = "middle";
+        笔.fillText(球.编号, 0, .3);
+      } else 圆(笔, 0, 0, 2.3, "#a3443b");
+      笔.restore();
+    }
+    const 光 = 笔.createRadialGradient(-5, -6, 0, 0, 0, 半径);
+    for (const [点, 色] of [[0, "#fffef4bd"], [.38, "#fff8df2b"], [.64, "#00000000"], [1, "#10131761"]]) 光.addColorStop(点, 色);
+    圆(笔, 0, 0, 半径, 光);
+    笔.restore();
+    笔.restore();
+  }
+
+  function 瞄准落点(角度) {
+    const 横向 = Math.cos(角度), 纵向 = Math.sin(角度);
+    let 距离 = Math.min(
+      横向 > 0 ? (台.右 - 半径 - 白球.横) / 横向 : 横向 < 0 ? (台.左 + 半径 - 白球.横) / 横向 : Infinity,
+      纵向 > 0 ? (台.下 - 半径 - 白球.纵) / 纵向 : 纵向 < 0 ? (台.上 + 半径 - 白球.纵) / 纵向 : Infinity);
+    for (const 球 of 球组) {
+      if (球 === 白球 || 球.入袋) continue;
+      const 横差 = 球.横 - 白球.横, 纵差 = 球.纵 - 白球.纵;
+      const 投影 = 横差 * 横向 + 纵差 * 纵向;
+      const 垂距 = Math.abs(横差 * 纵向 - 纵差 * 横向);
+      if (投影 > 0 && 垂距 < 半径 * 2) 距离 = Math.min(距离, 投影 - Math.sqrt((半径 * 2) ** 2 - 垂距 ** 2));
+    }
+    return Math.max(0, 距离);
+  }
+
+  function 画球杆(角度, 拉距, 辅助) {
+    if (白球.入袋 || 当前 < 0) return;
+    笔.save();
+    笔.translate(白球.横, 白球.纵);
+    笔.rotate(角度);
+    if (辅助) {
+      const 距离 = 瞄准落点(角度);
+      笔.strokeStyle = "#fff1cd99";
+      笔.lineWidth = 1.65;
+      if (距离 > 半径 + 7) {
+        笔.setLineDash([6, 7]);
+        笔.beginPath();
+        笔.moveTo(半径 + 5, 0);
+        笔.lineTo(距离, 0);
+        笔.stroke();
+        笔.setLineDash([]);
+        const 箭头 = Math.min(距离 * .64, 100);
+        if (箭头 > 29) {
+          笔.beginPath();
+          笔.moveTo(箭头 - 6, -4);
+          笔.lineTo(箭头, 0);
+          笔.lineTo(箭头 - 6, 4);
+          笔.stroke();
+        }
+        笔.beginPath();
+        笔.arc(距离, 0, 半径, 0, Math.PI * 2);
+        笔.stroke();
+      }
+    }
+    笔.translate(-半径 - 拉距, 0);
+    const [握皮, 杆尾] = 杆色[当前];
+    const 木杆 = 笔.createLinearGradient(0, -7, 0, 7);
+    for (const [点, 色] of [[0, "#76502f"], [.37, "#ffe2a9"], [.65, "#c99d62"], [1, "#624226"]]) 木杆.addColorStop(点, 色);
+    笔.shadowColor = "#050c07b9";
+    笔.shadowBlur = 6;
+    笔.shadowOffsetY = 4;
+    笔.beginPath();
+    笔.moveTo(0, -2.8);
+    笔.lineTo(-236, -6.4);
+    笔.quadraticCurveTo(-244, -6.4, -244, 0);
+    笔.quadraticCurveTo(-244, 6.4, -236, 6.4);
+    笔.lineTo(0, 2.8);
+    笔.closePath();
+    笔.fillStyle = 木杆;
+    笔.fill();
+    笔.shadowBlur = 笔.shadowOffsetY = 0;
+    笔.clip();
+    笔.fillStyle = 杆尾;
+    笔.fillRect(-244, -8, 95, 16);
+    笔.fillStyle = 握皮;
+    笔.fillRect(-226, -4.6, 71, 8.2);
+    笔.fillStyle = "#fff0bc56";
+    for (let 纹 = -225; 纹 < -155; 纹 += 4) 笔.fillRect(纹, -3.7, 1, 6.8);
+    笔.fillStyle = "#dab879";
+    for (const 横 of [-233, -152, -143, -105]) 笔.fillRect(横, -7, 2, 14);
+    笔.fillStyle = "#f3e8cb";
+    笔.fillRect(-15, -4, 12, 8);
+    笔.fillStyle = "#528786";
+    笔.fillRect(-4, -4, 4, 8);
+    笔.restore();
+  }
+
+  function 画(时间) {
+    笔.setTransform(画布.width / 宽, 0, 0, 画布.height / 高, 0, 0);
+    笔.drawImage(台景, 0, 0, 宽, 高);
+    if (阶段 === "瞄准") {
+      const 力度 = 蓄力距离 ? 力度换算(蓄力距离) : 0;
+      画球杆(杆角, 10 + 90 * 力度, true);
+      if (观战状态 && 联网席位 !== 观战状态.席位) {
+        画球杆(观战状态.角度, 10 + 90 * 力度换算(观战状态.蓄力距离 || 0), true);
+      }
+    } else if (阶段 === "对手" && 观战状态 && 联网席位 !== 观战状态.席位) {
+      画球杆(观战状态.角度, 10 + 90 * 力度换算(观战状态.蓄力距离 || 0), true);
+    } else if (阶段 === "出杆" && 杆程) {
+      const 已过 = Math.max(0, 时间 - 杆程.开始);
+      const 转向比例 = 杆程.等待 ? 平滑(Math.min(1, 已过 / (杆程.等待 * .7))) : 1;
+      const 冲击比例 = Math.max(0, Math.min(1, (已过 - 杆程.等待) / 108));
+      const 角度 = 杆程.起角 + (杆程.角度 - 杆程.起角) * 转向比例;
+      const 力度 = 杆程.速度 / 最大速度;
+      画球杆(角度, (10 + 57 * 力度 * 转向比例) * (1 - 冲击比例 ** 2), 已过 < 杆程.等待);
+    }
+    for (const 球 of 球组) 画球(球, 时间);
+    if (自由球 && 自由球位置 && 阶段 === "自由球") {
+      笔.save();
+      笔.globalAlpha = 1;
+      圆(笔, 自由球位置.横, 自由球位置.纵, 半径, "#fff7df");
+      笔.strokeStyle = "#fff7df";
+      笔.lineWidth = 2;
+      笔.setLineDash([4, 4]);
+      笔.beginPath();
+      笔.arc(自由球位置.横, 自由球位置.纵, 半径 + 3, 0, Math.PI * 2);
+      笔.stroke();
+      笔.restore();
+    }
+  }
+
+  async function 请求联网(数据) {
+    const 选项 = {cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(8000)};
+    if (数据) Object.assign(选项, {
+      method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": 联网令牌}, body: JSON.stringify(数据),
+    });
+    const 响应 = await fetch(联网地址, 选项);
+    const 内容 = await 响应.json();
+    if (内容.令牌) 联网令牌 = 内容.令牌;
+    return 内容;
+  }
+
+  function 应用球位(球位) {
+    const 原来 = new Map(球组.map((球) => [球.编号, 球]));
+    球组 = 球位.map((数据) => {
+      const 原球 = 原来.get(数据.编号);
+      if (原球 && Math.hypot(原球.横 - 数据.横, 原球.纵 - 数据.纵) < 2 && 原球.入袋 === 数据.入袋) {
+        return Object.assign(原球, 数据, {横速: 0, 纵速: 0, 沉袋: 数据.入袋 ? 原球.沉袋 : null});
+      }
+      return Object.assign(新球(数据.横, 数据.纵, 数据.编号), 数据, {沉袋: 数据.入袋 ? null : null});
+    });
+    白球 = 球组[0];
+  }
+
+  function 载入联网结算(数据) {
+    应用球位(数据.球);
+    分数 = 数据.分数;
+    球组别 = 数据.球组别 || [null, null];
+    自由球 = Boolean(数据.自由球);
+    自由球位置 = 自由球 && 当前 === 联网席位 - 1 ? 寻找自由球位置() : null;
+    本杆白球入袋 = Boolean(白球?.入袋);
+    当前 = 数据.轮次 === null ? -1 : 数据.轮次 - 1;
+    清除瞄准();
+    if (数据.状态 === "结束") {
+      阶段 = "结束";
+      正在联网 = false;
+      clearTimeout(轮询器);
+      取("新局").disabled = false;
+      取("退出联网").hidden = true;
+      取("重玩").textContent = "再匹配一局";
+      取("结局").textContent = 数据.胜方 ? (数据.胜方 === 联网席位 ? "你获胜" : "对手获胜") :
+        (数据.结束原因 === "黑八犯规" || 数据.结束原因 === "提前打进黑八" ? "对手获胜" : "对局结束");
+      结果.hidden = false;
+      const 原因 = {退出: "对手已退出", 断线: "连接超时", 对局超时: "长时间未出杆",
+        提前打进黑八: "未清完本方球就打进黑八，对手获胜", 黑八犯规: "击黑八时白球落袋，对手获胜"}[数据.结束原因];
+      提示.textContent = `${原因 || "本局结束"} · ${分数.join(" 比 ")}`;
+    } else {
+      阶段 = 数据.轮次 === 联网席位 ? "瞄准" : "对手";
+      const 上杆 = 数据.最近一杆;
+      const 前缀 = 上杆?.犯规 ? "白球落袋 · " : 上杆?.彩球入袋数 ? `进球 +${上杆.彩球入袋数} · ` : "";
+      提示.textContent = 自由球 ? (当前 === 联网席位 - 1 ? "白球落袋，你获得自由球，请点击台面放置白球" : "等待对手放置自由球…") :
+        前缀 + (阶段 === "瞄准" ? "轮到你击球" : "等待对手击球…");
+      if (自由球) 阶段 = 当前 === 联网席位 - 1 ? "自由球" : "对手";
+      if (阶段 === "瞄准" && 最后位置) 杆角 = Math.atan2(最后位置.纵 - 白球.纵, 最后位置.横 - 白球.横);
+    }
+    更新比分();
+    if (自由球 && 当前 === 联网席位 - 1) 提示.textContent = "白球落袋，你获得自由球，请点击台面空位放置白球";
+  }
+
+  function 接收联网状态(数据) {
+    if (数据.在线玩家) 显示在线玩家(数据);
+    接收对手观战(数据.对手观战);
+    if (数据.对手昵称) {
+      称呼 = 联网席位 === 1 ? [数据.自己昵称 || "你", 数据.对手昵称] : [数据.对手昵称, 数据.自己昵称 || "你"];
+      取("先手名").textContent = 称呼[0];
+      取("后手名").textContent = 称呼[1];
+    }
+    if (数据.登录地址) {
+      封面.hidden = false;
+      大厅.hidden = false;
+      取("玩法列表").hidden = true;
+      正在联网 = false;
+      阶段 = "联网等待";
+      取("新局").disabled = false;
+      取("退出联网").hidden = true;
+      取("登录联网").href = 数据.登录地址;
+      取("登录联网").hidden = false;
+      提示.textContent = "登录网站账号后即可匹配对手";
+      return;
+    }
+    if (数据.状态 === "空闲" || 数据.状态 === "等待") {
+      大厅连接状态.textContent = 数据.状态 === "等待" ? "匹配中" : "已连接";
+      const 等待 = 数据.状态 === "等待";
+      正在联网 = 等待;
+      联网房间 = null;
+      联网版本 = -1;
+      当前 = -1;
+      阶段 = "联网等待";
+      取("退出联网").hidden = !等待;
+      取("新局").disabled = 等待;
+      提示.textContent = 等待 ? "正在等待另一位玩家…" : (数据.错误 || "匹配已结束，可重新开始");
+      更新比分();
+      return;
+    }
+    if (!数据.房间) throw new Error(数据.错误 || "联网响应无效");
+    正在联网 = true;
+    const 同一局 = 数据.房间 === 联网房间;
+    if (同一局 && 数据.版本 <= 联网版本) {
+      if (数据.错误 && 阶段 === "提交") {
+        阶段 = 数据.轮次 === 联网席位 ? "瞄准" : "对手";
+        更新比分();
+        提示.textContent = 数据.错误;
+      }
+      return;
+    }
+    const 连续 = 同一局 && 数据.版本 === 联网版本 + 1;
+    联网房间 = 数据.房间;
+    联网版本 = 数据.版本;
+    联网席位 = 数据.席位;
+    正在联网 = true;
+    取("退出联网").hidden = false;
+    取("退出联网").textContent = "离开对局";
+    称呼 = 联网席位 === 1 ? [数据.自己昵称 || "你", 数据.对手昵称 || "对手"] : [数据.对手昵称 || "对手", 数据.自己昵称 || "你"];
+    取("先手名").textContent = 称呼[0];
+    取("后手名").textContent = 称呼[1];
+    更新目标球标签();
+    const 上杆 = 数据.最近一杆;
+    if (连续 && 上杆?.版本 === 数据.版本) {
+      当前 = 上杆.席位 - 1;
+      联网结算 = 数据;
+      应用球位(上杆.起始球);
+      提示.textContent = 上杆.席位 === 联网席位 ? "出杆…" : "对手瞄准中…";
+      架杆(上杆.角度, 上杆.力度 * 最大速度, 上杆.席位 === 联网席位 ? 0 : 460, 上杆);
+      更新比分();
+    } else {
+      联网结算 = null;
+      杆程 = null;
+      载入联网结算(数据);
+    }
+  }
+
+  async function 同步联网(数据) {
+    if (联网请求中 || !正在联网) return;
+    const 会话 = 联网会话;
+    联网请求中 = true;
+    try {
+      const 内容 = await 请求联网(数据);
+      if (会话 !== 联网会话) return;
+      const 是出杆 = 数据?.动作 === "出杆";
+      接收联网状态(内容);
+      if (是出杆 && 阶段 === "提交") {
+        阶段 = "瞄准";
+        更新比分();
+        提示.textContent = 内容.错误 || "轮到你击球";
+      }
+    } catch (异常) {
+      if (会话 !== 联网会话) return;
+      if (阶段 === "提交") {
+        阶段 = "瞄准";
+        更新比分();
+      }
+      提示.textContent = "连接中断，正在重新同步…";
+    } finally {
+      if (会话 === 联网会话) {
+        联网请求中 = false;
+        const 排队出杆 = 待发出杆;
+        待发出杆 = null;
+        if (排队出杆 && 阶段 === "提交" && 正在联网 && 排队出杆.版本 === 联网版本) 同步联网(排队出杆);
+        else 排定轮询();
+      }
+    }
+  }
+
+  function 排定轮询() {
+    clearTimeout(轮询器);
+    if (正在联网) 轮询器 = setTimeout(() => 同步联网(), 900);
+  }
+
+  async function 加入联网() {
+    if (!联网地址 || 正在联网 || 联网请求中) return;
+    const 会话 = ++联网会话;
+    联网房间 = null;
+    联网版本 = -1;
+    结果.hidden = true;
+    取("登录联网").hidden = true;
+    取("退出联网").textContent = "取消匹配";
+    取("新局").disabled = true;
+    模式.disabled = true;
+    联网请求中 = true;
+    提示.textContent = "正在连接匹配服务…";
+    try {
+      const 身份 = await 请求联网();
+      if (身份.登录地址) {
+        接收联网状态(身份);
+        return;
+      }
+      正在联网 = true;
+      接收联网状态(await 请求联网({动作: "加入"}));
+    } catch (异常) {
+      正在联网 = false;
+      取("新局").disabled = false;
+      提示.textContent = "暂时无法连接匹配服务，请重试";
+    } finally {
+      if (会话 === 联网会话) {
+        联网请求中 = false;
+        模式.disabled = false;
+        排定轮询();
+      }
+    }
+  }
+
+  function 提交联网出杆(角度, 力度) {
+    if (!正在联网 || !联网房间) return;
+    clearTimeout(轮询器);
+    阶段 = "提交";
+    更新比分();
+    提示.textContent = "正在提交出杆…";
+    const 数据 = {动作: "出杆", 房间: 联网房间, 版本: 联网版本, 角度, 力度};
+    if (联网请求中) 待发出杆 = 数据;
+    else 同步联网(数据);
+  }
+
+  async function 退出联网() {
+    const 房间 = 联网房间;
+    const 需要退出 = 正在联网;
+    ++联网会话;
+    正在联网 = false;
+    联网请求中 = false;
+    联网房间 = null;
+    联网版本 = -1;
+    clearTimeout(轮询器);
+    if (!需要退出) return;
+    try {
+      await 请求联网({动作: "退出", ...(房间 ? {房间} : {})});
+    } catch (异常) {
+      // 网络断开时，服务器会在在线宽限期后清理此席位。
+    }
+  }
+
+  async function 切换模式() {
+    if (当前模式 === "联网") {
+      模式.disabled = true;
+      清除瞄准();
+      阶段 = "联网等待";
+      取("新局").disabled = true;
+      await 退出联网();
+      模式.disabled = false;
+    }
+    当前模式 = 模式.value;
+    新局();
+  }
+
+  async function 取消匹配() {
+    模式.disabled = true;
+    阶段 = "联网等待";
+    清除瞄准();
+    取("退出联网").hidden = true;
+    await 退出联网();
+    模式.disabled = false;
+    新局();
+    提示.textContent = "已离开，可重新匹配";
+  }
+
+  function 再开一局() {
+    if (模式.value === "联网") 加入联网();
+    else 新局();
+  }
+
+  取("玩法列表").addEventListener("click", (事件) => {
+    const 按钮 = 事件.target.closest("[data-玩法]");
+    if (!按钮) return;
+    模式.value = 按钮.dataset.玩法;
+    当前模式 = 模式.value;
+    if (模式.value === "联网") {
+      if (!联网地址) {
+        大厅.hidden = false;
+        取("玩法列表").hidden = true;
+        取("在线数").textContent = "在线匹配不可用";
+        在线列表.innerHTML = "";
+        const 行 = document.createElement("div");
+        行.className = "大厅空态";
+        行.textContent = "请从网站空间打开以使用在线对战。";
+        在线列表.append(行);
+        return;
+      }
+      新局();
+      打开在线大厅();
+      return;
+    }
+    关闭在线大厅();
+    封面.hidden = true;
+    新局();
+  });
+  取("返回封面").addEventListener("click", () => {
+    关闭在线大厅();
+    封面.hidden = false;
+  });
+  取("开始匹配").addEventListener("click", () => {
+    封面.hidden = true;
+    加入联网();
+  });
+
+  function 逐帧(时间) {
+    if (阶段 === "滚动" && 上帧 !== undefined) {
+      累计 += Math.min(.05, (时间 - 上帧) / 1000);
+      while (阶段 === "滚动" && 累计 >= 步长) {
+        更新物理();
+        累计 -= 步长;
+      }
+    } else 累计 = 0;
+    上帧 = 时间;
+    画(时间);
+    if (阶段 === "出杆" && 杆程 && 时间 - 杆程.开始 >= 杆程.等待 + 108) {
+      杆角 = 杆程.角度;
+      击球(杆角, 杆程.速度);
+    }
+    requestAnimationFrame(逐帧);
+  }
+
+  模式.addEventListener("change", 切换模式);
+  取("新局").addEventListener("click", 再开一局);
+  取("重玩").addEventListener("click", 再开一局);
+  取("退出联网").addEventListener("click", 取消匹配);
+  制作台景();
+  new ResizeObserver(() => {
+    const 边界 = 画布.getBoundingClientRect();
+    const 像素比 = Math.min(2, window.devicePixelRatio || 1);
+    画布.width = Math.max(1, Math.round(边界.width * 像素比));
+    画布.height = Math.max(1, Math.round(边界.height * 像素比));
+  }).observe(画布);
+  if (联网地址 && new URLSearchParams(location.search).get("模式") === "联网") {
+    模式.value = 当前模式 = "联网";
+    封面.hidden = true;
+  }
+  新局();
+  if (模式.value === "联网") 加入联网();
+  requestAnimationFrame(逐帧);
+})();
+</script>
+</body>
+</html>

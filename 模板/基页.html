@@ -32,12 +32,24 @@
 <link rel="stylesheet" href="{% 版本 '样式/鼠标.css' %}">
 {% comment %}全站播放条：样式小、每页都用得上，直接挂在基页。脚本在 body 末尾只加载一次。{% endcomment %}
 <link rel="stylesheet" href="{% 版本 '样式/播放条.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/横屏.css' %}">
 {% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
-<script src="{% static '脚本/书.js' %}?v=3"></script>
+<script src="{% static '脚本/书.js' %}?v=4"></script>
 {% if 代码配色 %}<style>{{ 代码配色|safe }}</style>{% endif %}
 {% block 头部 %}{% endblock %}
 </head>
 <body class="{% block 页面类型 %}{% endblock %}">
+
+<div class="全站横屏提示" id="全站横屏提示" role="dialog" aria-modal="true" aria-labelledby="全站横屏标题">
+  <div class="全站横屏提示内">
+    <div class="全站横屏图标" aria-hidden="true">📱</div>
+    <h2 class="全站横屏标题" id="全站横屏标题">建议横屏浏览</h2>
+    <p class="全站横屏说明">本站在手机横屏下使用更舒适。点击按钮后，将尝试进入全屏并锁定横屏；如果浏览器不支持，请手动旋转手机。</p>
+    <button class="全站横屏按钮" id="全站进入横屏" type="button">进入横屏模式</button>
+    <button class="全站横屏稍后" id="全站暂不横屏" type="button">暂不，我要继续</button>
+    <p class="全站横屏状态" id="全站横屏状态" aria-live="polite"></p>
+  </div>
+</div>
 
 <div class="整页">
     {% comment %}手机竖屏才露出来的一条顶栏：左边按钮拉出侧栏抽屉，中间站名 + 当前栏目；横屏 / 电脑上 display:none{% endcomment %}
@@ -138,5 +150,6 @@
 <script src="{% static '脚本/升级提示.js' %}?v=1"></script>
 <script src="{% static '脚本/转屏.js' %}?v=3"></script>
 <script src="{% static '脚本/鼠标.js' %}?v=4"></script>
+<script src="{% static '脚本/全站横屏.js' %}?v=1"></script>
 </body>
 </html>

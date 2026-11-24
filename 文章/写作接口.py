@@ -4,7 +4,7 @@
 为什么单开一套而不用 /写/ 里的那几条路由：
     /写/ 的每条路都是给浏览器表单用的，靠登录态 + CSRF + session，
     外部程序（我、Codex、WorkBuddy 之类）拿着它没法用。这里换成
-    一个静态令牌（配置.py 的 写作令牌），请求头带 X-Write-Token 就行，
+    一个限时令牌（后台「写作接口」页领取），请求头带 X-Write-Token 就行，
     不需要 cookie，也不需要 CSRF。
 
 安全边界（重要）：
@@ -29,53 +29,80 @@ import os
 import 配置 as 本机配置
 from django.conf import settings
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .models import 分类, 推荐视频, 歌曲, 留言, 文章, 标签
 from .models import 歌单, 心情分组, 片单分组, 安利分类, 友链
+from .models import 片外分类, 片外收藏
 
 
 # ================================================================ 鉴权
-def _令牌():
-    return (getattr(本机配置, "写作令牌", "") or "").strip()
-
-
 # 令牌用哪个请求头带。
 # 为什么不是中文头名：HTTP 头名只能是 ASCII（RFC 7230），
 # 中文头名连 requests / urllib 都发不出去（会 UnicodeEncodeError）。
 # 这是协议限制，不是命名偏好 —— 所以这一个名字必须用英文。
 令牌头 = "X-Write-Token"
 
+# 令牌从哪来：后台「写作接口」页点一下领，1 小时 / 5 小时两种。
+# 库里只存哈希（见 models.写作令牌），明文只在领取那一刻显示一次。
+# 到点自动作废，没有续命 —— 想继续用就重新领。
 
-def _管用吗(请求):
-    """请求头里的令牌对不对。返回 (行不行, 说明)。"""
-    应给 = _令牌()
-    if not 应给:
-        return False, "写作接口没开：配置.py 里的 写作令牌 是空的。"
+
+def _当前令牌(请求):
+    """从请求头认令牌。返回 (记录 或 None, 说明)。
+
+    区分「没开 / 没带 / 不对 / 过期」四种情况，是因为对方（AI）要靠这句话
+    决定下一步：没带就是去问站长要，过期就是去请站长重新领。
+    笼统回一句「401 不行」，对方只会反复重试同一个废令牌。
+    """
+    from .models import 写作令牌
+
     给 = (请求.headers.get(令牌头) or "").strip()
     if not 给:
-        return False, "缺少请求头 %s。" % 令牌头
-    # 用 hmac 比较，别用 == —— 免得被时序攻击一位位试出来。
-    # 必须按字节比：compare_digest 不接受含非 ASCII 的 str（中文令牌会直接报错）
-    import hmac
+        return None, "缺少请求头 %s。令牌请向站长索取（后台「写作接口」页领取）。" % 令牌头
 
-    if not hmac.compare_digest(给.encode("utf-8"), 应给.encode("utf-8")):
-        return False, "令牌不对。"
-    return True, ""
+    记录 = 写作令牌.按明文找(给)
+    if 记录:
+        return 记录, ""
+
+    # 找不到有效记录。分两种情况给话术：
+    #   · 曾经发过令牌（库里有记录）→ 多半是过期/被新令牌顶掉了
+    #   · 一条记录都没有 → 站长还没启用这套机制，或令牌是瞎猜的
+    if 写作令牌.objects.exists():
+        return None, (
+            "令牌无效、已过期或已被新的令牌顶替。"
+            "限时令牌从领取起算到点就作废、不能续期 —— "
+            "请站长登录后台「写作接口」页重新领取一张。"
+        )
+    return None, "本站还没发过任何令牌。请站长登录后台「写作接口」页领取一张。"
+
+
+def _管用吗(请求):
+    """请求头里的令牌行不行。返回 (行不行, 说明, 状态码)。"""
+    记录, 说明 = _当前令牌(请求)
+    if 记录:
+        return True, "", 200
+    # 库里有过期记录 = 曾经有效，现在超时了 → 用 401（身份不清），
+    # 而不是 403。客户端对 401 的处理通常是「去要新凭据」，正合意图。
+    return False, 说明, 401
 
 
 def _要令牌(视图):
-    """包一层鉴权。不通过就返回 401/503，不进业务代码。"""
+    """包一层鉴权。不通过就返回 401，不进业务代码。"""
 
     def 包装(请求, *参数, **关键字):
-        行, 说明 = _管用吗(请求)
+        行, 说明, 码 = _管用吗(请求)
         if not 行:
             return JsonResponse(
-                {"ok": False, "错误": 说明},
-                status=503 if "没开" in 说明 else 401,
+                {
+                    "ok": False,
+                    "错误": 说明,
+                    "怎么拿令牌": "后台「写作接口」页点「领取」，1 小时或 5 小时可选，到点作废",
+                },
+                status=码,
             )
         return 视图(请求, *参数, **关键字)
 
@@ -152,7 +179,17 @@ def _找或建分组(模型, 写法):
 
 
 def _文件在(子目录, 文件名):
-    return os.path.exists(os.path.join(settings.MEDIA_ROOT, 子目录, 文件名))
+    """确认上传文件名只在指定媒体目录内，拒绝路径穿越。"""
+    文件名 = str(文件名 or "").replace("\\", "/").strip()
+    if not 文件名 or 文件名.startswith("/") or "/" in 文件名 or ".." in 文件名.split("/"):
+        return False
+    目录 = os.path.abspath(os.path.join(settings.MEDIA_ROOT, 子目录))
+    目标 = os.path.abspath(os.path.join(目录, 文件名))
+    try:
+        在目录内 = os.path.commonpath([目录, 目标]) == 目录
+    except ValueError:
+        在目录内 = False
+    return 在目录内 and os.path.isfile(目标)
 
 
 def _校验存(对象):
@@ -219,7 +256,13 @@ def _找或建分类(写法):
 @require_http_methods(["GET"])
 def 说明(请求):
     """接口清单。不带令牌也能看，方便对方先知道怎么用。"""
-    开 = bool(_令牌())
+    from .models import 写作令牌
+
+    # 「开着」= 现在手上有没有一张还能用的令牌。
+    # 这跟以前「配置里写了令牌就算开着」不同：限时令牌会自己到点，随时可能变成没有。
+    有几张 = 写作令牌.objects.filter(
+        作废时间__isnull=True, 到期时间__gt=timezone.now()).count()
+    开 = 有几张 > 0
     前缀 = settings.FORCE_SCRIPT_NAME or ""
 
     def 条(方法, 路径, 作用, **额外):
@@ -229,7 +272,11 @@ def 说明(请求):
         {
             "ok": True,
             "开着": 开,
-            "令牌怎么带": "请求头 %s: <配置.py 里的 写作令牌>" % 令牌头,
+            "有效令牌数": 有几张,
+            "令牌怎么带": "请求头 %s: <令牌>" % 令牌头,
+            "令牌从哪来": "站长登录后台「写作接口」页点领取，可选 1 小时或 5 小时，"
+                        "从领取那一刻起算，时间一到作废、不能续期，想继续用就重新领。",
+            "说明书": 前缀 + "/api/文档/",
             "说明": "内容类接口：读 + 写 + 改（POST 带 id = 编辑，只改传了的字段）。"
                     "不能删文章、不能改设置、不能授权用户；删除只开留言。",
             "编辑协议": "POST 同一地址，体里带 id（或 别名/原名）= 改那条；不带 = 新建。",
@@ -270,7 +317,12 @@ def 说明(请求):
                         "片长、作者、原页、推荐指数(1~5)、一句话、推荐语、已上架、排序；编辑带 id"),
                 条("GET", "/api/片单分组/", "列片单分组（带片数）"),
                 条("POST", "/api/片单分组/", "建片单；带 id 或 原名 改名（挂着的片自动同步）",
-                   字段="名字、说明、排序"),
+                    字段="名字、说明、排序"),
+                条("GET", "/api/片外收藏/", "列片外收藏", 参数="limit(默认20最多100)、找(标题/简介)、分类(id/名字)、只看上架=1"),
+                条("POST", "/api/片外收藏/", "新建或编辑片外收藏；点击卡片后去原页面观看",
+                    字段="标题(必填)、原页面地址(必填)、简介、分类(名字或id，找或建)、封面(文件名)、封面外链、已上架、排序；编辑带 id"),
+                条("GET", "/api/片外分类/", "列片外分类（带收藏数）"),
+                条("POST", "/api/片外分类/", "建片外分类；带 id 或 原名 改名", 字段="名字、说明、排序"),
                 # ---- 拉信息
                 条("POST", "/api/拉信息/", "取官方元数据（不写库）：网易云歌名歌手封面歌词翻译时长 / B站标题UP主封面片长简介",
                    字段="种(歌/片)、值(网易云ID或BV号，整条链接也认)、下载封面(默认false只给外链)",
@@ -291,7 +343,7 @@ def 说明(请求):
                 条("DELETE", "/api/留言/", "删一条垃圾留言", 参数="id(必填)"),
                 # ---- 上传
                 条("POST", "/api/图片/", "上传一张图，返回文件名",
-                   说明="multipart/form-data，字段名 文件；目录=封面/音乐封面/视频封面/文内图/安利"),
+                   说明="multipart/form-data，字段名 文件；目录=封面/音乐封面/视频封面/文内图/安利/片外收藏/片外收藏"),
                 条("POST", "/api/上传/", "上传音频/视频/附件，返回文件名",
                    说明="multipart/form-data，字段名 文件；目录=音乐/视频/附件；上限 50MB"),
                 # ---- 空间应用（网站空间的商店货架）
@@ -734,6 +786,106 @@ def 视频接口(请求):
                片单=对象.片单, 封面=对象.封面地址(), 前台="/视频/?部=%d" % 对象.pk)
 
 
+# ================================================================ 片外收藏 / 片外分类
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+@_要令牌
+def 片外收藏接口(请求):
+    if 请求.method == "GET":
+        查 = 片外收藏.objects.select_related("分类")
+        找 = (请求.GET.get("找") or "").strip()
+        if 找:
+            查 = 查.filter(Q(标题__icontains=找) | Q(简介__icontains=找))
+        分类值 = (请求.GET.get("分类") or "").strip()
+        if 分类值:
+            if 分类值.isdigit():
+                查 = 查.filter(分类_id=int(分类值))
+            else:
+                查 = 查.filter(分类__名字=分类值)
+        if _真值(请求.GET.get("只看上架")):
+            查 = 查.filter(已上架=True)
+        共 = 查.count()
+        取几条 = _取几条(请求)
+        结果 = []
+        for 项 in 查[:取几条]:
+            结果.append({
+                "id": 项.pk, "标题": 项.标题, "简介": 项.简介,
+                "原页面地址": 项.原页面地址,
+                "分类": {"id": 项.分类_id, "名字": 项.分类.名字} if 项.分类_id else None,
+                "封面": 项.封面.url if 项.封面 else "",
+                "封面外链": 项.封面外链,
+                "封面地址": 项.封面地址(), "已上架": 项.已上架,
+                "排序": 项.排序, "添加时间": 项.添加时间.isoformat(),
+                "修改时间": 项.修改时间.isoformat(),
+            })
+        return _好(共=共, 片外收藏=结果)
+
+    数据 = _读体(请求)
+    if 数据 is None:
+        return _错("请求体不是合法 JSON。")
+    标识 = str(数据.get("id") or "").strip()
+    if 标识:
+        对象 = _按号找(片外收藏, 标识)
+        if not 对象:
+            return _错("没找到要改的片外收藏（id）。", 404)
+    else:
+        标题 = (数据.get("标题") or "").strip()
+        原页 = (数据.get("原页面地址") or "").strip()
+        if not 标题 or not 原页:
+            return _错("标题和原页面地址不能为空。")
+        对象 = 片外收藏(标题=标题, 原页面地址=原页)
+    if "标题" in 数据:
+        对象.标题 = (数据.get("标题") or "").strip()
+    if "简介" in 数据:
+        对象.简介 = 数据.get("简介") or ""
+    if "原页面地址" in 数据:
+        对象.原页面地址 = (数据.get("原页面地址") or "").strip()
+    if not 对象.标题 or not 对象.原页面地址:
+        return _错("标题和原页面地址不能为空。")
+    from django.core.exceptions import ValidationError
+    if "分类" in 数据:
+        值 = 数据.get("分类")
+        if 值 in (None, "", 0, "0"):
+            对象.分类 = None
+        else:
+            if isinstance(值, int) or str(值).isdigit():
+                组 = 片外分类.objects.filter(pk=int(值)).first()
+                if not 组:
+                    return _错("片外分类不存在。", 404)
+            else:
+                组, 新建 = 片外分类.objects.get_or_create(名字=str(值).strip(), defaults={"排序": 0})
+            对象.分类 = 组
+    if "封面" in 数据:
+        封面 = (数据.get("封面") or "").strip()
+        if 封面:
+            if not _文件在("片外收藏", 封面):
+                return _错("封面文件不存在，先用 /api/图片/（目录=片外收藏）上传。", 400)
+            对象.封面 = "片外收藏/" + 封面
+        else:
+            对象.封面 = None
+    if "封面外链" in 数据:
+        对象.封面外链 = (数据.get("封面外链") or "").strip()
+    if "已上架" in 数据:
+        对象.已上架 = _真值(数据.get("已上架"))
+    if "排序" in 数据:
+        对象.排序 = _整数(数据.get("排序"))
+    try:
+        对象.full_clean()
+        对象.save()
+    except ValidationError as 错误:
+        return _错(str(错误))
+    return _好(id=对象.pk, 标题=对象.标题, 原页面地址=对象.原页面地址,
+               分类=对象.分类.名字 if 对象.分类_id else "", 封面=对象.封面地址(),
+               编辑=bool(标识), 已上架=对象.已上架)
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+@_要令牌
+def 片外分类接口(请求):
+    return _小分组接口(请求, 片外分类, "片外分类", "收藏们")
+
+
 # ================================================================ 标签 / 留言
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
@@ -831,14 +983,14 @@ def 留言接口(请求):
 def 图片接口(请求):
     """上传一张图，存进 上传/<目录>/，返回文件名。
 
-    目录只能是这几个：封面 / 音乐封面 / 视频封面 / 文内图 / 安利。
+    目录只能是这几个：封面 / 音乐封面 / 视频封面 / 文内图 / 安利 / 片外收藏。
     复用后台视图里那套落盘逻辑（会查文件头、防穿越、重名加序号）。
     """
     from .后台视图 import _落盘, 图片上限
 
     目录 = (请求.POST.get("目录") or "封面").strip()
-    if 目录 not in {"封面", "音乐封面", "视频封面", "文内图", "安利"}:
-        return _错("目录只能是：封面 / 音乐封面 / 视频封面 / 文内图 / 安利。")
+    if 目录 not in {"封面", "音乐封面", "视频封面", "文内图", "安利", "片外收藏"}:
+        return _错("目录只能是：封面 / 音乐封面 / 视频封面 / 文内图 / 安利 / 片外收藏。")
 
     相对, 错误 = _落盘(请求.FILES.get("文件"), 目录, 图片上限)
     if 错误:
@@ -847,7 +999,7 @@ def 图片接口(请求):
         文件名=os.path.basename(相对),
         相对路径=相对,
         地址=settings.MEDIA_URL + 相对,
-        用法="把「文件名」填进文章 / 歌曲 / 视频 / 安利的 封面 字段",
+        用法="把「文件名」填进文章 / 歌曲 / 视频 / 安利 / 片外收藏的封面字段",
     )
 
 
@@ -1300,3 +1452,238 @@ def 空间应用包接口(请求):
     对象.save(update_fields=["来源", "入口文件", "包版本"])
     return _好(id=对象.pk, 键=对象.键, 入口文件=入口, 包版本=对象.包版本,
                包里页面=候选[:50], 前台地址=对象.前台地址())
+
+
+# ================================================================ 给 AI 看的说明书
+# 这一页**要令牌**（站长要求：文档也不公开）。
+#
+# 于是「先看文档再要令牌」那个顺序就不成立了 —— 拿不到令牌，连文档都看不到。
+# 所以流程改成由站长主导：
+#     站长在后台「写作接口」页点「领取」→ 拿到令牌 → 把令牌和网址一起给 AI
+#     → AI 带令牌打开 /api/文档/ 读全文 → 照着调接口
+# 后台那一页上写清了这三步，站长照着做就行。
+#
+# 没令牌的请求会收到一段 401 提示（JSON 或 HTML，看 Accept 头），
+# 里面只说明「先去要令牌」，不泄露任何接口结构。
+#
+# 另外还认一条：站长本人登录着的话（后台那个会话），不带令牌也能看。
+# 这样在后台点「预览」按钮就能直接打开，不用先领令牌、也不消耗令牌。
+_文档缓存 = {"改动时间": None, "原文": "", "正文": ""}
+
+
+def _文档文件():
+    """文档 md 在哪。跟 配置.py 同一个根目录下的 接口文档/。"""
+    return os.path.join(本机配置.根目录, "接口文档", "写作API文档.md")
+
+
+def _读文档():
+    """读文档原文并转成 HTML，按文件修改时间缓存。
+
+    返回 (原文, HTML)。文件不在时两者都是 None —— 上层好判断要不要给兜底页。
+    """
+    路径 = _文档文件()
+    try:
+        改动时间 = os.path.getmtime(路径)
+    except OSError:
+        return None, None
+
+    if _文档缓存["改动时间"] == 改动时间:
+        return _文档缓存["原文"], _文档缓存["正文"]
+
+    try:
+        with open(路径, "r", encoding="utf-8") as 文件:
+            原文 = 文件.read()
+    except OSError:
+        return None, None
+
+    try:
+        # 复用 接口文档/生成文档页.py 那套转换，保证「网页版」和「发出去的文件版」
+        # 长得一模一样，不会出现两套渲染各说各话。
+        from 接口文档.生成文档页 import 转块
+
+        正文 = 转块(原文.splitlines())
+    except Exception:
+        # 转换失败也不能让页面挂掉：退化成纯文本，内容还是完整的
+        正文 = "<pre>%s</pre>" % html_escape(原文)
+
+    _文档缓存.update({"改动时间": 改动时间, "原文": 原文, "正文": 正文})
+    return 原文, 正文
+
+
+def html_escape(文):
+    from html import escape
+
+    return escape(文, quote=False)
+
+
+# 这一页自己的样式。底子用 生成文档页.py 那套「手帐纸」，
+# 只在前面加一块握手区（告诉对方现在该干什么）。
+_握手样式 = """
+.握手{background:var(--卡);border-radius:12px;padding:24px 26px 20px;margin:0 0 38px;
+  border-left:6px solid var(--红);box-shadow:0 12px 28px -18px rgba(70,50,20,.6);}
+.握手 h2{margin:0 0 14px;padding:0;border:none;font-size:19px;}
+.握手 dl{display:grid;grid-template-columns:118px 1fr;gap:9px 14px;margin:0 0 16px;font-size:14px;}
+.握手 dt{color:var(--墨浅);}
+.握手 dd{margin:0;font-family:ui-monospace,Consolas,monospace;font-size:13px;
+  word-break:break-all;color:#1f1b16;}
+.要令牌{background:#fff8e6;border:1px dashed #e8b64c;border-radius:9px;padding:14px 17px;
+  margin:0;line-height:1.95;font-size:14.5px;}
+.要令牌 b{color:#a8701a;}
+.状态开{color:#2f8f52;font-weight:700;}
+.状态关{color:#c0392b;font-weight:700;}
+"""
+
+
+def _文档页的头部(请求):
+    """握手区：告诉刚打开这一页的 AI 它现在在哪、下一步注意什么。
+
+    能走到这里说明它已经带着有效令牌了（或者站长本人登录着），
+    所以这里不再说「去要令牌」，改说「你手上这张什么时候会失效」。
+    """
+    from .models import 写作令牌
+
+    前缀 = settings.FORCE_SCRIPT_NAME or ""
+    根 = 请求.build_absolute_uri("/").rstrip("/") + 前缀 + "/"
+
+    记录, _说明 = _当前令牌(请求)
+
+    if 记录:
+        状态 = '<span class="状态开">有效，%s</span>' % 记录.剩余说明()
+        下一步 = (
+            "你手上的令牌<b>会过期</b>：站长领的是 1 小时或 5 小时的，"
+            "从领取那一刻开始算，到点作废、不能续期。<br>"
+            "过期后你的请求会收到 <code>401</code> + 「令牌已过期」—— "
+            "那时<b>不要反复重试同一个令牌</b>，请站长在后台「写作接口」页重新领一张给你。<br>"
+            "另外：站长默认勾选「顶掉旧的」，所以<b>新令牌一生效，旧的就立刻作废了</b>，"
+            "你手上这张可能因为别人重领而提前失效，遇到 401 同样按上面处理。"
+        )
+    else:
+        # 走到这个分支 = 站长本人登录着在预览，库里没有他的令牌
+        状态 = '<span class="状态关">你是以站长身份预览，没走令牌</span>'
+        下一步 = (
+            "你现在能看这一页，是因为<b>浏览器里登录着站长账号</b>，不是因为有令牌。<br>"
+            "要让另一台电脑上的 AI 看到同样的内容，请在后台领取一张令牌"
+            "（1 小时或 5 小时），连同这个网址（它得带上请求头 "
+            "<code>%s: 令牌</code>）一起交给它。"
+            % 令牌头
+        )
+
+    return (
+        '<div class="握手">'
+        "<h2>你正在看的是写作接口说明书</h2>"
+        "<dl>"
+        "<dt>接口根</dt><dd>%sapi/</dd>"
+        "<dt>鉴权请求头</dt><dd>%s: &lt;令牌&gt;</dd>"
+        "<dt>你的令牌</dt><dd>%s</dd>"
+        "<dt>纯文本版</dt><dd>%sapi/文档/?格式=md</dd>"
+        "</dl>"
+        '<p class="要令牌">%s</p>'
+        "</div>"
+    ) % (根, 令牌头, 状态, 根, 下一步)
+
+
+def _要看的说明(请求):
+    """这一页能不能看。返回 (行不行, 说明)。
+
+    放行两种人：
+      · 带着有效令牌来的（AI / 外部程序，正常路径）
+      · 站长本人登录着（后台点「预览」直接打开，不用先领令牌）
+    """
+    # 站长（后台会话）直接放行。要 is_staff，不是「随便一个登录用户」——
+    # 放开访客注册以后，普通注册用户不该看到接口结构。
+    if 请求.user.is_authenticated and 请求.user.is_staff:
+        return True, ""
+
+    行, 说明, _码 = _管用吗(请求)
+    return 行, 说明
+
+
+def _没令牌的回应(请求, 说明):
+    """没令牌时给什么。浏览器看到一段人话，程序看到一段 JSON。
+
+    为什么不直接回一张冷冰冰的 401 空白页：
+        拿到这个地址的人多半是被站长叫来读文档的 AI，
+        得让它知道「下一步是去问人要令牌」，而不是以为地址写错了。
+    """
+    指引 = "这一页要令牌才能看。请向站长索取：他在后台「写作接口」页点「领取」，" \
+           "选 1 小时或 5 小时，然后把令牌给你。"
+
+    # AI / 脚本一般带 Accept: application/json，或者干脆 */*。
+    # 这里用「明确要 html」来判断是人，其余都按程序处理。
+    偏好 = (请求.headers.get("Accept") or "").lower()
+    if "text/html" in 偏好 and "application/json" not in 偏好:
+        from django.http import HttpResponse
+
+        页 = (
+            "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<meta name='robots' content='noindex,nofollow'>"
+            "<title>要令牌才能看</title>"
+            "<style>%s</style></head><body><div class='纸'>"
+            "<h1>这一页要令牌才能看</h1>"
+            "<blockquote>%s</blockquote>"
+            "<p>详细原因：%s</p>"
+            "<p>{%s}: &lt;令牌&gt;</p>"
+            "</div></body></html>"
+        ) % (_文档样式(), 指引, html_escape(说明 or "没带令牌。"), 令牌头)
+        return HttpResponse(页, status=401, content_type="text/html; charset=utf-8")
+
+    return JsonResponse(
+        {
+            "ok": False,
+            "错误": 说明 or "没带令牌。",
+            "说明": 指引,
+            "令牌怎么带": "请求头 %s: <令牌>" % 令牌头,
+            "令牌从哪来": "后台「写作接口」页点「领取」，1 小时或 5 小时可选，到点作废",
+        },
+        status=401,
+    )
+
+
+def _文档样式():
+    """文档页用的两段样式：生成器那套手帐纸 + 本页的握手区。"""
+    from 接口文档.生成文档页 import 样式 as 文档样式
+
+    return 文档样式 + _握手样式
+
+
+@require_http_methods(["GET"])
+def 文档页(请求):
+    """给 AI / 外部程序看的完整说明书。**要令牌**（见上方长注释）。"""
+    行, 说明 = _要看的说明(请求)
+    if not 行:
+        return _没令牌的回应(请求, 说明)
+
+    原文, 正文 = _读文档()
+
+    if 原文 is None:
+        from django.http import HttpResponseNotFound
+
+        return HttpResponseNotFound(
+            "文档文件不在：接口文档/写作API文档.md。"
+            "站长可能是刚换了机器，把 接口文档/ 整个目录一起带过去就好。",
+            content_type="text/plain; charset=utf-8",
+        )
+
+    # ?格式=md：原样给 Markdown。有的 AI 读纯文本比读 HTML 干净，
+    # 也方便它把全文一次性扒走。
+    if (请求.GET.get("格式") or "").lower() in ("md", "markdown", "text"):
+        回应 = HttpResponse(原文, content_type="text/markdown; charset=utf-8")
+        回应["Cache-Control"] = "private, max-age=60"
+        return 回应
+
+    页 = (
+        "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<meta name='robots' content='noindex,nofollow'>"
+        "<title>子书梦夏博客 · 写作接口说明书（给 AI 看）</title>"
+        "<style>%s</style></head><body><div class='纸'>%s%s</div></body></html>"
+    ) % (_文档样式(), _文档页的头部(请求), 正文)
+
+    回应 = HttpResponse(页, content_type="text/html; charset=utf-8")
+    # 内容现在跟令牌绑在一起了，不能给「public」让它被中间层缓存下来
+    # 当成谁都能拿的公共资源 —— 必须 private。
+    回应["Cache-Control"] = "private, max-age=60"
+    return 回应
+
+

@@ -8,6 +8,7 @@ from django.contrib import admin
 from django.utils.html import format_html
 
 from .models import 分类, 友链, 点赞, 推荐视频, 歌曲, 留言, 文章, 标签, 安利分类, 用户等级
+from .models import 片外分类, 片外收藏
 
 
 class 标签内联(admin.TabularInline):
@@ -165,6 +166,31 @@ class 推荐视频后台(admin.ModelAdmin):
         return 对象.来源()
 
     来源显示.short_description = "来源"
+
+
+@admin.register(片外分类)
+class 片外分类后台(admin.ModelAdmin):
+    list_display = ("名字", "排序", "分类收藏数")
+    list_editable = ("排序",)
+    search_fields = ("名字", "说明")
+
+    def 分类收藏数(self, 对象):
+        return 对象.收藏数()
+
+    分类收藏数.short_description = "已上架片外收藏"
+
+
+@admin.register(片外收藏)
+class 片外收藏后台(admin.ModelAdmin):
+    list_display = ("标题", "分类", "已上架", "排序", "修改时间")
+    list_filter = ("已上架", "分类")
+    list_editable = ("已上架", "排序")
+    search_fields = ("标题", "简介", "原页面地址")
+    readonly_fields = ("添加时间", "修改时间")
+    fieldsets = (
+        ("收藏内容", {"fields": ("标题", "简介", "分类", "原页面地址", "封面", "封面外链")}),
+        ("上架", {"fields": ("已上架", "排序", "添加时间", "修改时间")}),
+    )
 
 
 admin.site.site_header = "子书梦夏 · 写作后台"

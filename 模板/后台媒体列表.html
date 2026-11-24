@@ -190,8 +190,8 @@
           <tr>
             <th class="勾列"><input type="checkbox" id="全勾" aria-label="全选"></th>
             <th style="width:1%">{% if 种 == '安' %}图标{% else %}封面{% endif %}</th>
-            <th>{% if 种 == '歌' %}歌名 / 歌手{% elif 种 == '安' %}站点 / 网址{% else %}标题 / 片长{% endif %}</th>
-            <th class="窄藏 行信息">{% if 种 == '歌' %}心情 / 来源 / 歌单{% elif 种 == '安' %}分类 / 可见 / 安利{% else %}片单 / 星级 / 来源{% endif %}</th>
+            <th>{% if 种 == '歌' %}歌名 / 歌手{% elif 种 == '安' %}站点 / 网址{% elif 种 == '片外' %}标题 / 原页面{% else %}标题 / 片长{% endif %}</th>
+            <th class="窄藏 行信息">{% if 种 == '歌' %}心情 / 来源 / 歌单{% elif 种 == '安' %}分类 / 可见 / 安利{% elif 种 == '片外' %}片外分类 / 原页{% else %}片单 / 星级 / 来源{% endif %}</th>
             <th>上架</th>
             <th class="窄藏">排序</th>
             <th></th>
@@ -215,6 +215,9 @@
               {% elif 种 == '安' %}
               <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.名字 }}</a></b>
               <span><a href="{{ 条.地址 }}" target="_blank" rel="noopener">{{ 条.域名 }} ↗</a></span>
+              {% elif 种 == '片外' %}
+              <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.标题 }}</a></b>
+              <span><a href="{{ 条.原页面地址 }}" target="_blank" rel="noopener noreferrer">打开原页面 ↗</a></span>
               {% else %}
               <b><a href="{% url 说明书.编辑路由 条.pk %}">{{ 条.标题 }}</a></b>
               <span>{{ 条.片长|default:条.出处说明 }}</span>
@@ -231,10 +234,12 @@
             <td class="窄藏 行信息">
               {% if 种 == '歌' %}{% if 条.心情 %}<span class="药丸 粉">{{ 条.心情 }}</span>{% endif %}
               {% elif 种 == '安' %}{% if 条.分组 %}<span class="药丸 绿">{{ 条.分组 }}</span>{% endif %}
+              {% elif 种 == '片外' %}{% if 条.分类 %}<span class="药丸 绿">{{ 条.分类.名字 }}</span>{% endif %}
               {% else %}{% if 条.片单 %}<span class="药丸 绿">{{ 条.片单 }}</span>{% endif %}{% endif %}
               {% if 种 == '片' %}<span class="星串">{{ 条.get_推荐指数_display }}</span>{% endif %}
               {% if 种 == '安' %}
               <span class="药丸{% if 条.隐藏 %} 粉{% endif %}">{% if 条.隐藏 %}🔒 私藏{% else %}公开{% endif %}</span>
+              {% elif 种 == '片外' %}<span class="药丸">去原页面</span>
               {% else %}
               <span class="药丸{% if 条.来源 == '本地' %} 黄{% endif %}">{{ 条.来源 }}</span>
               {% endif %}
@@ -284,8 +289,8 @@
 
     {% else %}
     <div class="媒体空">
-      <b>{% if 种 == '歌' %}🎧{% elif 种 == '安' %}{% if 当前栏 == '友链' %}🤝{% else %}🔖{% endif %}{% else %}🍿{% endif %}</b>
-      <p>{% if 关键词 %}没找到「{{ 关键词 }}」{% elif 在筛选 %}这一组筛选下什么都没有{% elif 种 == '安' %}{% if 当前栏 == '友链' %}还没有小伙伴的友链，加第一个吧{% else %}还没收藏网站，把常用的好站放进来吧{% endif %}{% else %}这里还空着，放第一{{ 说明书.量词 }}{{ 说明书.叫法 }}进来吧{% endif %}</p>
+      <b>{% if 种 == '歌' %}🎧{% elif 种 == '安' %}{% if 当前栏 == '友链' %}🤝{% else %}🔖{% endif %}{% elif 种 == '片外' %}↗{% else %}🍿{% endif %}</b>
+      <p>{% if 关键词 %}没找到「{{ 关键词 }}」{% elif 在筛选 %}这一组筛选下什么都没有{% elif 种 == '安' %}{% if 当前栏 == '友链' %}还没有小伙伴的友链，加第一个吧{% else %}还没收藏网站，把常用的好站放进来吧{% endif %}{% elif 种 == '片外' %}这里还没有片外收藏，添加后会按分类整理{% else %}这里还空着，放第一{{ 说明书.量词 }}{{ 说明书.叫法 }}进来吧{% endif %}</p>
       <a class="按钮 主" href="{% url 说明书.新增路由 %}{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% endif %}">＋ 加一{{ 说明书.量词 }}{% if 种 == '安' %}{% if 当前栏 == '友链' %}友链{% else %}收藏{% endif %}{% else %}{{ 说明书.叫法 }}{% endif %}</a>
     </div>
     {% endif %}

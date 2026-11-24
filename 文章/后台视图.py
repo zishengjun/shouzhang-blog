@@ -28,6 +28,7 @@ import 配置 as 本机配置
 from .models import 分类, 友链, 推荐视频, 歌曲, 歌单, 留言, 文章, 标签
 from .models import 心情分组, 片单分组, 心情选项, 片单选项
 from .models import 安利分类, 用户等级, 取用户等级
+from .models import 片外分类, 片外收藏
 
 
 def 要登录(视图):
@@ -816,6 +817,38 @@ _内网主机 = re.compile(
 图标上限 = 1024 * 1024  # 抓回来的图标最多 1MB，再大就不是图标了
 
 
+def _抓原页面封面(地址):
+    """读取原页面的 og:image/twitter:image，返回可直接使用的封面外链。"""
+    from urllib.parse import urljoin, urlparse
+    import urllib.request
+
+    地址 = (地址 or "").strip()
+    if not 地址:
+        return None, "先填原页面地址。"
+    if not 地址.startswith(("http://", "https://")):
+        地址 = "https://" + 地址
+    解析 = urlparse(地址)
+    if 解析.scheme not in ("http", "https") or not 解析.netloc:
+        return None, "这个原页面地址无效。"
+    if _内网主机.match(解析.hostname or ""):
+        return None, "内网地址不给抓。"
+    请求头 = {"User-Agent": "Mozilla/5.0 (compatible; blog-cover-fetcher/1.0)"}
+    try:
+        响应 = urllib.request.urlopen(urllib.request.Request(地址, headers=请求头), timeout=8)
+        文本 = 响应.read(800_000).decode(响应.headers.get_content_charset() or "utf-8", errors="ignore")
+    except Exception:
+        return None, "原页面暂时打不开。"
+    候选 = []
+    for 属性 in ("og:image", "twitter:image", "twitter:image:src"):
+        命中 = re.search(r'<meta[^>]+(?:property|name)=["\']%s["\'][^>]+content=["\']([^"\']+)' % re.escape(属性), 文本, re.I)
+        if 命中:
+            候选.append(urljoin(地址, 命中.group(1).strip()))
+    for 图址 in 候选:
+        if urlparse(图址).scheme in ("http", "https"):
+            return 图址, "原页面封面抓到了。"
+    return None, "原页面没有提供可用的封面。"
+
+
 def _抓网站图标(地址):
     """去目标网站抓它的图标，存进 上传/安利/。返回 (相对路径 or None, 一句话)。
 
@@ -1125,6 +1158,18 @@ class 视频表单(forms.ModelForm):
         labels = {"片单夹": "片单"}
 
 
+class 片外收藏表单(forms.ModelForm):
+    class Meta:
+        model = 片外收藏
+        fields = ["标题", "简介", "分类", "原页面地址", "封面", "封面外链", "已上架", "排序"]
+        widgets = {
+            "简介": forms.Textarea(attrs={"rows": 4}),
+            "分类": forms.Select(attrs={"class": "下拉"}),
+            "原页面地址": forms.URLInput(attrs={"placeholder": "https://"}),
+            "封面外链": forms.URLInput(attrs={"placeholder": "https://"}),
+        }
+
+
 class 安利表单(forms.ModelForm):
     class Meta:
         model = 友链
@@ -1207,6 +1252,33 @@ class 安利表单(forms.ModelForm):
             ("从哪儿放", "二选一：B站 BV 号，或者上传一个本地视频", ["B站号", "视频文件"]),
             ("出处", "B 站的片子要写清是谁做的、原页在哪，前台会显示成可点的出处", ["作者", "原页"]),
             ("推荐", "", ["推荐指数", "一句话", "推荐语"]),
+            ("上架", "", ["已上架", "排序"]),
+        ],
+    },
+    "片外": {
+        "模型": 片外收藏,
+        "表单": 片外收藏表单,
+        "栏目": "片外收藏",
+        "列表路由": "后台片外收藏",
+        "编辑路由": "后台片外收藏改",
+        "新增路由": "后台片外收藏新",
+        "叫法": "片外收藏",
+        "量词": "条",
+        "标题字段": "标题",
+        "页名": "片外收藏管理",
+        "说明": "这里收录只推荐、点击后去原页面观看的内容；不会进入本站视频播放器。",
+        "前台路由": "视频",
+        "分类字段": "分类",
+        "分类选项": [],
+        "分类动态": True,
+        "分类关系": "外键",
+        "分类名": "片外分类",
+        "不设分类文本字段": True,
+        "分组模型": 片外分类,
+        "搜索字段": ["标题", "简介"],
+        "默认序": "排",
+        "分组": [
+            ("收藏内容", "点击后会直接打开原页面，不在本站播放", ["标题", "简介", "分类", "原页面地址", "封面", "封面外链"]),
             ("上架", "", ["已上架", "排序"]),
         ],
     },
@@ -1466,7 +1538,9 @@ def _媒体列表(请求, 种):
                         # 注意不能用 update(心情夹=...) 之后不管 心情 文本 ——
                         # update() 绕过 save()，同步不会发生，所以这里手动带上文本
                         组 = 说明书["分组模型"].objects.filter(pk=int(新值)).first() if 新值 else None
-                        改 = {字段: 组, 说明书["分类文本字段"]: 组.名字 if 组 else ""}
+                        改 = {字段: 组}
+                        if 说明书.get("分类文本字段") and not 说明书.get("不设分类文本字段"):
+                            改[说明书["分类文本字段"]] = 组.名字 if 组 else ""
                     else:
                         改 = {字段: 新值}
                     对象们.update(**改)
@@ -1777,9 +1851,21 @@ def _媒体编辑(请求, 种, 编号=None):
                     if 相对路径:
                         对象.封面 = 相对路径
                         对象.save(update_fields=["封面"])
+            if 种 == "片外" and not 已传图:
+                手动抓封面 = 请求.POST.get("抓原页封面") == "1"
+                if 手动抓封面 or not 对象.封面外链:
+                    封面地址, 封面说明 = _抓原页面封面(对象.原页面地址)
+                else:
+                    封面地址, 封面说明 = None, ""
+                if 封面地址:
+                    对象.封面外链 = 封面地址
+                    对象.save(update_fields=["封面外链"])
+                    抓说明 = 封面说明
+                elif 手动抓封面:
+                    抓说明 = 封面说明
             messages.success(请求, "「%s」已保存" % getattr(对象, 说明书["标题字段"]))
             if 抓说明:
-                (messages.success if 对象.封面 else messages.warning)(请求, 抓说明)
+                (messages.success if (对象.封面 or (种 == "片外" and 对象.封面外链)) else messages.warning)(请求, 抓说明)
 
             # 拉信息拉回来的封面：浏览器不给 JS 直接设置 file 输入框，所以
             # 拉信息时后端已经把图存成本地文件，这里认那个隐藏字段把它写进封面。
@@ -1983,7 +2069,7 @@ def 分组管理(请求, 种="心情"):
             "说明书": 说,
             "组们": 组们,
             "后台栏目": 说["栏目"],
-            "总量": 歌曲.objects.count() if 种 == "心情" else 推荐视频.objects.count(),
+            "总量": getattr(说.get("记录模型"), "objects").count() if 说.get("记录模型") else (歌曲.objects.count() if 种 == "心情" else 推荐视频.objects.count()),
         },
     )
 
@@ -1997,15 +2083,16 @@ def _同步改名(种, 组):
     """
     if 种 == "心情":
         歌曲.objects.filter(心情夹=组).update(心情=组.名字)
-    else:
+    elif 种 == "片单":
         推荐视频.objects.filter(片单夹=组).update(片单=组.名字)
+    # 片外收藏分类只存外键，无需维护重复的分类文本列。
 
 
 def _清空文本(种, 旧名):
     """分组删掉后，把还写着这个旧名字的文本列清空（外键已被 SET_NULL 置空）。"""
     if 种 == "心情":
         歌曲.objects.filter(心情=旧名, 心情夹__isnull=True).update(心情="")
-    else:
+    elif 种 == "片单":
         推荐视频.objects.filter(片单=旧名, 片单夹__isnull=True).update(片单="")
 
 
@@ -2017,6 +2104,79 @@ def 视频管理(请求):
 @要登录
 def 编辑视频(请求, 编号=None):
     return _媒体编辑(请求, "片", 编号)
+
+
+@要登录
+def 片外收藏管理(请求):
+    return _媒体列表(请求, "片外")
+
+
+@要登录
+def 编辑片外收藏(请求, 编号=None):
+    return _媒体编辑(请求, "片外", 编号)
+
+
+@要登录
+def 片外分类管理(请求):
+    回哪 = reverse("后台片外分类")
+    if 请求.method == "POST":
+        动作 = 请求.POST.get("动作")
+        if 动作 == "新增":
+            名 = (请求.POST.get("名字") or "").strip()
+            说明 = (请求.POST.get("说明") or "").strip()
+            if not 名:
+                messages.error(请求, "分类得有个名字")
+            elif 片外分类.objects.filter(名字=名).exists():
+                messages.warning(请求, "已经有一个叫「%s」的分类了" % 名)
+            else:
+                尾 = 片外分类.objects.order_by("-排序").values_list("排序", flat=True).first() or 0
+                片外分类.objects.create(名字=名, 说明=说明, 排序=尾 + 1)
+                messages.success(请求, "「%s」分类已建立" % 名)
+        elif 动作 == "改名":
+            对象 = 片外分类.objects.filter(pk=请求.POST.get("编号")).first()
+            if 对象:
+                新名 = (请求.POST.get("名字") or "").strip()
+                if not 新名:
+                    messages.error(请求, "名字不能空着")
+                elif 片外分类.objects.filter(名字=新名).exclude(pk=对象.pk).exists():
+                    messages.warning(请求, "已经有一个叫「%s」的了" % 新名)
+                else:
+                    对象.名字 = 新名
+                    对象.说明 = (请求.POST.get("说明") or "").strip()
+                    对象.save(update_fields=["名字", "说明"])
+                    messages.success(请求, "分类已改名为「%s」" % 新名)
+        elif 动作 == "删除":
+            对象 = 片外分类.objects.filter(pk=请求.POST.get("编号")).first()
+            if 对象:
+                名 = 对象.名字
+                数 = 对象.收藏们.count()
+                对象.delete()
+                messages.success(请求, "「%s」分类已删除，%d 条收藏仍保留为未分类" % (名, 数))
+        elif 动作 == "排序":
+            try:
+                对象 = 片外分类.objects.filter(pk=请求.POST.get("编号")).first()
+                if 对象:
+                    对象.排序 = int(请求.POST.get("排序") or 0)
+                    对象.save(update_fields=["排序"])
+                    messages.success(请求, "「%s」排序已更新" % 对象.名字)
+            except ValueError:
+                messages.error(请求, "排序只能填整数")
+        return redirect(回哪)
+
+    组们 = list(片外分类.objects.all())
+    for 组 in 组们:
+        组.条数 = 组.收藏数()
+    return render(请求, "后台分组.html", {
+        "种": "片外",
+        "说明书": {
+            "栏目": "片外分类", "叫法": "片外分类", "量词": "条",
+            "说明": "只用于整理点击后前往原页面观看的片外收藏，不与站内视频片单混用。",
+            "列表路由": "后台片外收藏", "前台路由": "视频", "反向名": "收藏们", "记录模型": 片外收藏,
+        },
+        "组们": 组们,
+        "后台栏目": "片外分类",
+        "总量": 片外收藏.objects.count(),
+    })
 
 
 @要登录一级
@@ -2533,3 +2693,99 @@ def 空间应用服务状态(请求, 编号):
         return JsonResponse({"ok": True, "状态": {"进程": False, "隧道": False}, "日志": {}})
     return JsonResponse({"ok": True, "状态": 服务状态(对象),
                          "日志": 读服务日志(对象, 行数=30)})
+
+
+# ================================================================ 写作接口
+# 给 AI / 外部程序用的限时令牌：在这儿领、在这儿看还剩多久、在这儿作废。
+#
+# 为什么令牌要在这儿领，而不是继续写在 配置.py 里：
+#   配置里那个是永不过期的，泄漏了就一直能写。限时令牌把风险压到 1~5 小时，
+#   而且明文只显示这一次 —— 关了页面就只剩哈希，谁也翻不出来。
+@要登录
+def 写作接口管理(请求):
+    from .models import 写作令牌
+
+    # 明文只在领取的那一次放进 messages，不落库、不进 URL、刷新就没了。
+    # 所以这里用 session 临时存一下，让模板能显示一个「可复制」的框。
+    if 请求.method == "POST":
+        动作 = (请求.POST.get("动作") or "").strip()
+
+        if 动作 == "领取":
+            时长 = 请求.POST.get("时长") or "1"
+            时长小时 = 5 if 时长 == "5" else 1
+
+            # 顺手把已经没法用的旧记录标成作废，列表里不堆一堆灰色行。
+            # 注意：只标「已过期」的，没到期的不动 —— 除非站长勾了「顶掉旧的」。
+            写作令牌.清理过期()
+
+            if 请求.POST.get("顶掉旧的"):
+                # 站长明确要求「新的生效，旧的立刻失效」：把还在有效期内的全作废。
+                写作令牌.objects.filter(
+                    作废时间__isnull=True, 到期时间__gt=timezone.now()
+                ).update(作废时间=timezone.now())
+
+            记录, 明文 = 写作令牌.造一个(
+                领取人=请求.user, 时长小时=时长小时,
+                备注=(请求.POST.get("备注") or "").strip()[:200],
+            )
+            请求.session["新令牌"] = {
+                "明文": 明文,
+                "时长小时": 时长小时,
+                "到期": 记录.到期时间.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            messages.success(
+                请求,
+                "领好了，%d 小时内有效（到 %s 作废）。下面那个框里就是令牌，"
+                "复制给对方，关掉本页后就再也看不到了。"
+                % (时长小时, 记录.到期时间.strftime("%m-%d %H:%M")),
+            )
+            return redirect("写作接口管理")
+
+        if 动作 == "作废":
+            编号 = 请求.POST.get("编号")
+            对象 = 写作令牌.objects.filter(pk=编号).first()
+            if 对象 and not 对象.作废时间:
+                对象.作废时间 = timezone.now()
+                对象.save(update_fields=["作废时间"])
+                messages.success(请求, "已作废，这个令牌立刻就不好使了。")
+            else:
+                messages.warning(请求, "没找到那个令牌，或者它早就作废了。")
+            return redirect("写作接口管理")
+
+        if 动作 == "全部作废":
+            数 = 写作令牌.objects.filter(作废时间__isnull=True).update(作废时间=timezone.now())
+            messages.success(请求, "已作废 %d 张令牌。" % 数)
+            return redirect("写作接口管理")
+
+        if 动作 == "收起":
+            # 明文看过了就手动收掉：不留在 session 里过夜
+            请求.session.pop("新令牌", None)
+            return redirect("写作接口管理")
+
+    # 刚领的那张（如果有）—— 模板上只显示这一次
+    新令牌 = 请求.session.get("新令牌")
+
+    # 列表：有效期内的排前面，然后是按时间倒序的历史
+    现在 = timezone.now()
+    有效 = list(写作令牌.objects.filter(
+        作废时间__isnull=True, 到期时间__gt=现在).order_by("到期时间"))
+    历史 = list(写作令牌.objects.exclude(
+        pk__in=[对象.pk for 对象 in 有效]).order_by("-领取时间")[:20])
+
+    前缀 = settings.FORCE_SCRIPT_NAME or ""
+    站点根 = "%s://%s%s" % (请求.scheme, 请求.get_host(), 前缀)
+
+    return render(
+        请求,
+        "后台写作接口.html",
+        {
+            "新令牌": 新令牌,
+            "有效的": 有效,
+            "历史的": 历史,
+            "接口根": 站点根 + "/api/",
+            "文档地址": 站点根 + "/api/文档/",
+            "文档纯文本": 站点根 + "/api/文档/?format=md",
+            "清单地址": 站点根 + "/api/",
+            "后台栏目": "写作接口",
+        },
+    )

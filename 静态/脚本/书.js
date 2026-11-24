@@ -65,6 +65,13 @@
     if (链.target && 链.target !== "_self") return;
     if (!document.body || !document.body.classList.contains("夜空侧栏")) return;
 
+    /* 带 data-不换页 的链接是「本页自己处理」的（放映室点票换片、音乐台点歌放歌）。
+       这个监听在 <head> 里注册，比页面脚本的冒泡监听先跑，
+       所以不能指望 事.defaultPrevented —— 那时页面还没来得及 preventDefault。
+       不在这里让开的话，点票会走 location.href 整页重载：
+       地址被冲成只剩 ?部=，?页= 和放映状态全丢（踩过）。 */
+    if (链.closest("[data-不换页]")) return;
+
     var 去 = new URL(链.href, location.href);
     if (去.origin !== location.origin) return;
     // 只换锚点（#留言）不是换页

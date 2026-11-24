@@ -892,10 +892,22 @@
       return new Promise(function (好, 坏) {
         var 出过错 = false;
         var 能播了 = false;
+        var 最后一次错 = null;    // 诊断用：最后一条错是什么
 
         function 报错(错) {
           if (出过错 || !还活着()) return;   // 旧那一场的残留报错，直接丢掉
           出过错 = true;
+          /* ===== 必须留痕，否则这种错会被静默吞掉 =====
+             这里的 Promise 早就被 canplay 的 好() 兑现了，
+             所以 坏(错) 是空操作，播高清 里那个 .catch 永远不会跑 ——
+             也就是说：追加一旦失败，流水线当场死掉，
+             但**控制台一个字都没有**，用户只看到「卡在某一秒」。
+
+             实测踩过：画面追加到第 144 片时失败，
+             缓冲停在 710 秒，之后再也不补片，日志空白，
+             排查时完全无从下手。所以这里一定要打出来。 */
+          if (window.console) console.warn("MSE 出错了：", 错 && 错.message, 错);
+          最后一次错 = 错 && 错.message;
           坏(错);
         }
 
@@ -910,6 +922,15 @@
           if (!任务.length) return 报错(new Error("没有轨道"));
 
           var 全部完 = 0;
+
+          /* 换场时把上一场的轨道登记清掉，否则诊断出口里会混着旧轨。
+             注意：只能在 sourceopen 里清，不能放在 拼MSE 开头 ——
+             那时新轨还没建出来，清了就空了。 */
+          window.__放映室各轨 = [];
+
+          /* 跳转时要清缓冲，得先能拿到每条轨的 SourceBuffer。
+             在任务循环外面建一个登记表，循环里往这里放。 */
+          var 缓冲表 = {};
 
           任务.forEach(function (务) {
             /* 画面用什么 codec，取决于后端/扩展选的是哪条轨（编码字段）。
@@ -946,9 +967,71 @@
             } catch (错) {
               return 报错(new Error(务.名 + " 加不进 MSE：" + 错.message));
             }
+            缓冲表[务.名] = 缓冲;   // 登记：跳转清缓冲时要用
+
+            /* ===== 配额满了怎么办（这是「卡在某一秒」的真凶）=====
+               实测报错：
+                 QuotaExceededError: The SourceBuffer is full,
+                 and cannot free space to append additional buffers.
+
+               原因是原来的流水线**没有上限**：从第 0 片一路往后抓，
+               把整集 174 片（1080P 约 710 秒、约 140MB）全塞进 SourceBuffer。
+               Chromium 给单个 SourceBuffer 的配额大概就是 150MB 量级，
+               塞到第 144 片时爆掉 → 出过错 置 true → 整条流水线永久停摆
+               → 播到缓冲尾巴就卡住，而且日志一片空白（错被 Promise 吞了）。
+
+               对策有两层：
+                 ① 窗口（见 补满 里的 窗口秒数）：只往前预取一小段，
+                    不再贪心地抓完整集。
+                 ② 回收（下面的 清旧货）：把播过去的删掉，把配额让出来。
+               两层都做完，缓冲长度就稳定在一个滑动的窗口里，
+               既够播，又永远不会碰到配额上限。 */
+
+            /* 把播放点之前的数据删掉，给后面的分片腾配额。
+               只删「已经播过去 30 秒以上」的部分，
+               留一点余量，免得用户往回拖一点点就没数据了。 */
+            function 清旧货() {
+              if (!还活着()) return;
+              var 到 = 视频.currentTime - 30;
+              if (到 <= 1) return;
+              try {
+                if (缓冲.updating) return;
+                if (!缓冲.buffered.length) return;
+                if (缓冲.buffered.start(0) >= 到 - 1) return;   // 已经清过了
+                缓冲.remove(0, 到);
+              } catch (错) { /* 删不了就下一轮再说 */ }
+            }
+
+            /* 专门给 QuotaExceededError 用：尽力腾出空间，然后告诉调用方删没删到。
+               和 清旧货 的区别：这里删得更狠（播过 5 秒以上就删），
+               因为配额已经爆了，顾不上回头拖的体验了 —— 先让画面能继续。 */
+            function 腾地方() {
+              return new Promise(function (好) {
+                var 到 = 视频.currentTime - 5;
+                if (到 <= 1) { 好(false); return; }
+                try {
+                  if (!缓冲.buffered.length) { 好(false); return; }
+                  if (缓冲.buffered.start(0) >= 到 - 1) { 好(false); return; }
+                  if (缓冲.updating) { 好(false); return; }
+                } catch (错) { 好(false); return; }
+
+                function 完() {
+                  缓冲.removeEventListener("updateend", 完);
+                  好(true);
+                }
+                缓冲.addEventListener("updateend", 完);
+                try {
+                  缓冲.remove(0, 到);
+                } catch (错) {
+                  缓冲.removeEventListener("updateend", 完);
+                  好(false);
+                }
+              });
+            }
 
             /** 追加一段，等 updateend */
-            function 塞(数据) {
+            function 塞(数据, 第几次) {
+              var 次 = 第几次 || 0;
               return new Promise(function (塞好, 塞坏) {
                 function 成() {
                   缓冲.removeEventListener("updateend", 成);
@@ -962,7 +1045,29 @@
                 }
                 缓冲.addEventListener("updateend", 成);
                 缓冲.addEventListener("error", 败);
-                缓冲.appendBuffer(数据);
+                try {
+                  缓冲.appendBuffer(数据);
+                } catch (错) {
+                  缓冲.removeEventListener("updateend", 成);
+                  缓冲.removeEventListener("error", 败);
+                  /* 配额爆了：这**不是**致命错，绝不能整场判死。
+                     删旧数据腾地方，然后重试同一片。 */
+                  if (错 && 错.name === "QuotaExceededError" && 次 < 4) {
+                    if (window.console) {
+                      console.info(务.名 + " 配额满了，清旧数据后重试第 " + (次 + 1) + " 次");
+                    }
+                    腾地方().then(function (删到了) {
+                      // 没地方可删 → 说明是塞得太快，等一拍再试
+                      if (!删到了) {
+                        return new Promise(function (等) { 记定时(setTimeout(等, 600)); });
+                      }
+                    }).then(function () {
+                      return 塞(数据, 次 + 1);
+                    }).then(塞好, 塞坏);
+                  } else {
+                    塞坏(错);
+                  }
+                }
               });
             }
 
@@ -998,28 +1103,234 @@
                播起来以后再放开到 3 个。
                这不是玄学：MSE 只要攒够一小段就能 canplay，
                剩下的边播边补，观感比「攒一大坨再开」好得多。 */
-            var 序 = 0;
+            /* ===== 分片流水线 =====
+               三个「应该做但原来没做」的事，都在这一块：
+
+               ① 取完一片立刻补一片，并且在途数始终顶到目标并行度。
+                  原来只有 canplay 里补一次（还 once），
+                  递归链一断（abort / 一次异常）就再没人补，播到中间必卡。
+
+               ② 缓冲快见底的时候主动加并发、往前补。
+                  原来全文没有任何 waiting / buffered 监听，
+                  播放器卡住了脚本根本不知道 —— 只能等用户手动拖。
+
+               ③ 单个分片失败要重试，不能一次抖动就整场判死。
+                  原来 catch 里直接 报错()，出过错 一置 true，
+                  取一片() 开头就 return，整条流水线永久停摆。 */
+            var 序 = 0;               // 下一个要取的片号
             var 在飞 = 0;             // 在途请求数（注意别和外层的 在途 数组重名）
-            var 预取数 = 3;          // 播起来以后的并行数
+            var 预取数 = 3;           // 常态并行数
+            var 紧急数 = 5;           // 缓冲告急时的并行数
             var 首片数 = 是否高清 ? 1 : 2;   // 刚开局先抓几片
             var 已开播 = false;
             var 塞队 = Promise.resolve();   // 追加要串行
+            var 已收尾 = false;       // endOfStream 只调一次
 
-            视频.addEventListener("canplay", function () { 已开播 = true; }, { once: true });
+            /* 别一下打开太多连接：B 站 CDN 对同一 IP 的并发有限制，
+               开太猛反而每个都变慢。紧急档也只到 5。 */
+            var 当前并行 = function () { return 已开播 ? 预取数 : 首片数; };
 
-            function 取一片() {
-              if (出过错 || !还活着() || 序 >= 表.length) {
-                if (在飞 === 0 && 序 >= 表.length) {
-                  全部完 += 1;
-                  if (全部完 === 任务.length && !出过错) {
-                    // 全部下完才允许 endOfStream
-                    塞队.then(function () {
-                      try { if (源.readyState === "open") 源.endOfStream(); } catch (错) { /* 已结束 */ }
-                    });
+            视频.addEventListener("canplay", function () { 已开播 = true; 补满(); }, { once: true });
+
+            /* ===== 诊断出口 =====
+               分片流水线全在闭包里，出问题时从外面一点都看不见 ——
+               排查「卡在某一秒」时只能靠猜，浪费过大量时间。
+               所以把每一轨的实时状态挂到 window.__放映室诊断 上，
+               只读，不影响任何逻辑。线上出问题时在控制台敲
+               __放映室诊断() 就能看到谁停了、卡在哪一片。
+
+               曾经的真实故障就是靠它定位的：
+               声音轨 序 停在 100、在飞 停在 2、到手池 里塞着一片，
+               → 说明有一片的 Promise 既不成功也不失败，把并行名额占死了。 */
+            if (!window.__放映室诊断) {
+              window.__放映室诊断 = function () {
+                var 出 = [];
+                (window.__放映室各轨 || []).forEach(function (轨, 序) {
+                  var 段 = [];
+                  try {
+                    for (var i = 0; i < 轨.缓冲.buffered.length; i++) {
+                      段.push(+轨.缓冲.buffered.start(i).toFixed(1) + "-" +
+                              +轨.缓冲.buffered.end(i).toFixed(1));
+                    }
+                  } catch (错) { /* 已销毁 */ }
+                  出.push({
+                    轨: 轨.名,
+                    已取到: 轨.序,
+                    总片数: 轨.表长,
+                    在飞: 轨.在飞,
+                    下一个要塞: 轨.下一个塞,
+                    池里等着: Object.keys(轨.到手池).map(Number).sort(function (a, b) { return a - b; }),
+                    已追加: 轨.已追加,
+                    缓冲: 段,
+                    // 下面这组是「为什么不再补片」的关键判据
+                    出过错: 轨.取错了吗,
+                    还活着: 轨.这场还在吗,
+                    已开播: 轨.开播了吗,
+                    目标并行: 轨.目标并行,
+                    心跳还在: 轨.心跳还在吗,
+                    心跳次数: 轨.心跳次数,
+                    最后错误: 轨.最后错误,
+                  });
+                });
+                return 出;
+              };
+            }
+            window.__放映室各轨 = window.__放映室各轨 || [];
+
+            /* 已缓冲到播放点的秒数：用来判断「快没了」。
+               找不到覆盖 currentTime 的区间时返回 0，当作告急。
+
+               ===== 这个函数一度被误删过（v40 事故）=====
+               删掉定义但留着调用 → 每次 timeupdate 都抛
+               ReferenceError: 前方缓冲秒数 is not defined，
+               于是整个缓冲监测静默失效，表现是「还是卡」。
+               改这里的时候务必确认定义和调用成对存在。 */
+            function 前方缓冲秒数() {
+              try {
+                var 段们 = 视频.buffered;
+                for (var i = 0; i < 段们.length; i++) {
+                  if (段们.start(i) <= 视频.currentTime + 0.25 && 段们.end(i) > 视频.currentTime) {
+                    return 段们.end(i) - 视频.currentTime;
                   }
                 }
-                return;
+              } catch (错) { /* 还没 buffered，忽略 */ }
+              return 0;
+            }
+
+            // （清缓冲 / 跳转对齐 已移除 —— fMP4 少了 init 段会废掉整条轨，
+            //   跳转改由外层的 播高清 重建播放器来处理。）
+
+            /* ===== 滑动窗口：只预取播放点前方一小段 =====
+               为什么必须有它：原来 补满 是无上限的 —— 从第 0 片一路抓到末片，
+               整集塞进 SourceBuffer，结果触发 QuotaExceededError 把流水线炸死
+               （见上面 塞 里的长注释）。
+
+               现在改成：只保证「播放点前方 窗口秒数 以内」的分片到齐，
+               超出窗口的先不取。播放推进 → timeupdate → 窗口自然往后滑。
+               这样缓冲始终是稳定的一段，永远不会顶到配额。
+               中后段的缓冲秒数在 40 秒左右，对 1080P 是 8MB 上下，很安全。 */
+            var 窗口秒数 = 是否高清 ? 25 : 30;
+
+            /* 播放点已经缓冲到哪一秒了（缓冲区间的末尾）。
+               用来判断「窗口的下一个分片是不是已经在缓冲里了」。 */
+            function 已缓冲到() {
+              try {
+                if (!视频.buffered.length) return 0;
+                return 视频.buffered.end(视频.buffered.length - 1);
+              } catch (错) { return 0; }
+            }
+
+            /* 这一片还在窗口里吗？已经缓冲够了就不必再取。 */
+            function 该取吗() {
+              if (序 >= 表.length) return false;
+              // 还没开播时一定要取（否则永远没有第一个画面）
+              if (!已开播) return true;
+              return 已缓冲到() < 视频.currentTime + 窗口秒数;
+            }
+
+            /* 补齐在途请求，让「在飞」顶到目标并行度。
+               这是唯一的补片入口 —— 取完一片、开播、卡顿，都走这里，不会断链。 */
+            function 补满() {
+              if (出过错 || !还活着()) return;
+              维持并行(当前并行());
+            }
+
+            function 维持并行(目标) {
+              if (出过错 || !还活着()) return;
+              while (在飞 < 目标 && 该取吗()) 取一片();
+              收尾检查();
+            }
+
+            function 收尾检查() {
+              if (已收尾 || 出过错 || !还活着()) return;
+              if (在飞 === 0 && 序 >= 表.length) {
+                全部完 += 1;
+                已收尾 = true;
+                if (全部完 === 任务.length) {
+                  // 全部下完才允许 endOfStream
+                  塞队.then(function () {
+                    try { if (源.readyState === "open") 源.endOfStream(); } catch (错) { /* 已结束 */ }
+                  });
+                }
               }
+            }
+            /* ===== 为什么要有「到手池」 =====
+               踩过的大坑（用户反馈「永远卡在某一秒」）：
+                 原来的写法是「谁先下载完，谁就先进 塞队 排队」。
+                 三片并发下载时，如果第 2 片比第 1 片先回来，
+                 塞进缓冲的顺序就是 2、1、3 —— 于是 buffered 变成
+                 0-20、25-65、70-80… 一堆**带空洞的碎片**。
+                 有空洞的数据 MSE 不会自动补，播放到洞前面就停住，
+                 表现就是「缓冲涨到某个数就再也不动」。
+
+               对策：下载可以乱序完成，但**必须严格按分片序号追加**。
+                 每片下完先放进「到手池」，然后从头检查：
+                 下一个该塞的序号到了就塞，没到就等着。
+                 这样追加顺序永远和分片顺序一致，缓冲是连续的一整段。 */
+            var 到手池 = {};        // 序号 -> 已下载的数据（等前面的到齐）
+            var 已追加 = 0;         // 已经真的塞进 SourceBuffer 的片数（诊断用）
+            var 心跳停了 = false;   // 心跳定时器被清掉了没有（诊断用）
+            var 心跳次数 = 0;       // 心跳跑了几轮（诊断用）
+            /* ===== 这里踩过一个很贵的坑，务必看明白 =====
+               分片表 表[0] 就是 **init 段**（ftyp + moov，本例 0-3085 字节），
+               表[1] 起才是真正的媒体分片（moof + mdat）。
+               也就是说「按序号从 0 开始塞」才是对的。
+
+               曾经写成 下一个塞 = 1（心里以为 0 是占位、已经处理过了），
+               后果是 init 段被永远留在 到手池[0] 里没人塞，
+               而 moof+mdat 一片片直接进 SourceBuffer ——
+               MSE 少了 moov 不知道轨道参数，appendBuffer 立刻报错，
+               页面收到的就是「画面 追加失败（分片被切碎？）」
+               然后整个回落 B 站官方 iframe。
+
+               结论：init 段没有特殊待遇，它就是第 0 片，必须第一个塞。 */
+            var 下一个塞 = 0;       // 下一个该塞进缓冲的分片序号（0 = init 段）
+
+            function 试着塞() {
+              if (!还活着()) return;
+              while (到手池[下一个塞] !== undefined) {
+                var 块 = 到手池[下一个塞];
+                delete 到手池[下一个塞];
+                下一个塞 += 1;
+                (function (数据) {
+                  塞队 = 塞队.then(function () {
+                    if (!还活着()) return;
+                    return 塞(数据).then(function () { 已追加 += 1; });
+                  }).catch(报错);
+                })(块);
+              }
+            }
+
+            /* 把这一轨的状态登记进诊断出口（见上面的 window.__放映室诊断）。
+               内部的 序 / 在飞 / 到手池 是普通变量，外部读不到，
+               所以用 getter 包一层，每次调用都读最新值。 */
+            (function () {
+              var 轨 = { 名: 务.名, 缓冲: 缓冲, 表长: 表.length };
+              Object.defineProperty(轨, "序", { get: function () { return 序; } });
+              Object.defineProperty(轨, "在飞", { get: function () { return 在飞; } });
+              Object.defineProperty(轨, "下一个塞", { get: function () { return 下一个塞; } });
+              Object.defineProperty(轨, "到手池", { get: function () { return 到手池; } });
+              Object.defineProperty(轨, "已追加", { get: function () { return 已追加; } });
+              Object.defineProperty(轨, "取错了吗", { get: function () { return 出过错; } });
+              Object.defineProperty(轨, "这场还在吗", { get: function () { return 还活着(); } });
+              Object.defineProperty(轨, "开播了吗", { get: function () { return 已开播; } });
+              Object.defineProperty(轨, "目标并行", {
+                get: function () { return 当前并行(); },
+              });
+              Object.defineProperty(轨, "心跳还在吗", {
+                get: function () { return !心跳停了; },
+              });
+              Object.defineProperty(轨, "心跳次数", {
+                get: function () { return 心跳次数; },
+              });
+              Object.defineProperty(轨, "最后错误", {
+                get: function () { return 最后一次错; },
+              });
+              window.__放映室各轨.push(轨);
+            })();
+
+            function 取一片() {
+              if (出过错 || !还活着() || 序 >= 表.length) { 收尾检查(); return; }
               var 段 = 表[序];
               var 我 = 序;
               序 += 1;
@@ -1029,21 +1340,64 @@
                  线上前面有 nginx，Range 头会被吃掉，导致每个分片请求
                  都拖回整个文件（实测：19.8MB / 46 秒）。
                  用 ?起=&止= 把范围写进 URL，中间层没法忽略它。 */
-              取(段, 我).then(function (块) {
+              取带重试(段, 我).then(function (块) {
                 在飞 -= 1;
                 if (!还活着()) return;            // 换场了，别再往旧缓冲里写
-                // 排队追加，保证顺序
-                塞队 = 塞队.then(function () {
-                  if (!还活着()) return;          // 排队期间换场了也不行
-                  return 塞(块);
-                }).catch(报错);
-                取一片();   // 立刻补一片
+                /* 先放进池子，再按序号顺序塞 —— 不能「谁先到谁先塞」 */
+                到手池[我] = 块;
+                试着塞();
+                补满();   // 取完立刻补，链子不断
               }).catch(function (错) {
                 在飞 -= 1;
                 if (错 && 错.name === "AbortError") return;   // 主动取消
                 报错(错);
               });
             }
+
+            /* 缓冲告急就往回调：卡顿的唯一自救手段。
+               waiting / stalled / timeupdate 都可能是「要没货了」的信号，
+               统一在这里判一次 —— 比只靠 canplay 一次性补稳得多。 */
+            function 看看要不要加速() {
+              if (出过错 || !还活着() || !已开播) return;
+              var 余 = 前方缓冲秒数();
+              // 剩不到 6 秒，或者根本没覆盖播放点：拉到紧急并行度补
+              if (余 < 6) {
+                维持并行(紧急数);
+              } else if (余 > 20) {
+                // 缓冲很足，收回常态，别一直占着 5 个连接
+                维持并行(预取数);
+              }
+            }
+
+            /* ===== 心跳保底（踩过的坑：缓冲停在 275 秒再也不动）=====
+               现象：播放器 readyState=4 能播，但 currentTime 一直是 0，
+               buffered 涨到某个值就停住，整场再也不前进。
+               原因：补片全靠事件驱动（canplay / 取完一片 / waiting）。
+               只要其中任何一环静默失败（比如 CDN 偶发
+               ERR_CACHE_OPERATION_NOT_SUPPORTED 让请求既不成也不报），
+               事件链就断了，之后再没人来叫「补一片」。
+
+               对策：每 2 秒看一眼，只要还有没取的分片、且有并发空位，
+               就主动补。这是纯保险，正常情况下它什么都不做。 */
+            记定时(setInterval(function () {
+              心跳次数 += 1;
+              if (出过错 || !还活着()) return;
+              /* 每轮都收一次旧数据。
+                 这件事和补片一样重要：只补不收，配额迟早还是会被顶满，
+                 只是从「一开场就爆」变成「播十几分钟才爆」，更难查。
+                 清旧货 自己会判断该不该清，没到点它是空转。 */
+              清旧货();
+              if (序 >= 表.length) return;
+              /* 窗口滑动全靠这一句：播放往前走了，窗口就跟着往前走。
+                 没有它的话，序 到了窗口边界就再也不动了。 */
+              if (在飞 < 当前并行()) {
+                维持并行(当前并行());
+              }
+            }, 2000));
+
+            视频.addEventListener("waiting", 看看要不要加速);
+            视频.addEventListener("stalled", 看看要不要加速);
+            视频.addEventListener("timeupdate", 看看要不要加速);
 
             function 取(段, 序名) {
               var 控 = new AbortController();
@@ -1071,17 +1425,27 @@
               });
             }
 
+            /* 带重试的取片：单次抖动不判死。
+               为什么要重试：分片是从 B 站 CDN（或本站代理）拉的，
+               网络抖一下、CDN 偶发 5xx 都很常见。原来一次失败就整场判死，
+               表现就是「播到一半画面停住再也不动」。
+               现在最多试 3 次，间隔 0.4s / 1.2s 递增，仍失败才算真失败。 */
+            function 取带重试(段, 序名, 试次) {
+              var 第几次 = 试次 || 1;
+              return 取(段, 序名).catch(function (错) {
+                if (错 && 错.name === "AbortError") throw 错;     // 换场了，别再试
+                if (!还活着()) throw 错;
+                if (第几次 >= 3) throw 错;
+                var 等 = 第几次 === 1 ? 400 : 1200;
+                return new Promise(function (好) { 记定时(setTimeout(好, 等)); })
+                  .then(function () { return 取带重试(段, 序名, 第几次 + 1); });
+              });
+            }
+
             // 开局只抓「首片数」个（4K 抓 1 个，1080P 抓 2 个），
             // 等 canplay 之后再补到 预取数，让带宽先用在一个画面上。
             var 开局数 = Math.min(首片数, 表.length);
             for (var k = 0; k < 开局数; k++) 取一片();
-
-            // 开播以后把并行度放开到 预取数，让后面不卡
-            视频.addEventListener("canplay", function () {
-              var 已排 = 序;   // 已经排进队列的（含在飞）
-              var 该到 = Math.min(预取数, 表.length);
-              for (var j = 已排; j < 该到; j++) 取一片();
-            }, { once: true });
           });
         });
 
@@ -1240,8 +1604,17 @@
       带.classList.toggle("在映", 是这张);
     });
     院.dataset.当前 = String(片.编号);
+    /* 地址栏只换「部」，别把别的参数冲掉。
+       踩过的坑：原来直接写 "?部=编号"，第 2 页点片后 页= 被抹掉，
+       一刷新就跳回第 1 页，刚选的那部也不在列表里了。 */
     if (window.history && history.replaceState) {
-      history.replaceState(null, "", "?部=" + 片.编号);
+      try {
+        var 址 = new URL(window.location.href);
+        址.searchParams.set("部", 片.编号);
+        history.replaceState(null, "", 址.pathname + "?" + 址.searchParams.toString() + 址.hash);
+      } catch (错) {
+        history.replaceState(null, "", "?部=" + 片.编号);
+      }
     }
   }
 
@@ -1266,26 +1639,31 @@
     } catch (错) { return 0; }
   }
 
-  录像带们.forEach(function (带) {
-    带.addEventListener("click", function (事件) {
-      事件.preventDefault();
-      for (var 序 = 0; 序 < 清单.length; 序++) {
-        if (String(清单[序].编号) === 带.dataset.编号) {
-          if (序 === 当前序 && 院.dataset.状态 === "映") return;   // 正在放的就是它，不打断
-          // 先撕票，撕到看得见了再换银幕 —— 否则开映一上来就把动画盖掉了（用户反馈）
-          var 等 = 撕票(带);
-          记看过(带.dataset.编号);
-          当前序 = 序;
-          填票(清单[序]);
-          function 开() {
-            开映();
-            try { 画面.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (错) { /* 滚不动就算了 */ }
-          }
-          if (等) setTimeout(开, 等); else 开();
-          return;
+  /* 点一张票：换银幕并开映。
+     抽成函数，是因为翻页后新票根要重新绑 —— 新元素上没有旧监听器。 */
+  function 点票(事件) {
+    事件.preventDefault();
+    var 带 = 事件.currentTarget;
+    for (var 序 = 0; 序 < 清单.length; 序++) {
+      if (String(清单[序].编号) === 带.dataset.编号) {
+        if (序 === 当前序 && 院.dataset.状态 === "映") return;   // 正在放的就是它，不打断
+        // 先撕票，撕到看得见了再换银幕 —— 否则开映一上来就把动画盖掉了（用户反馈）
+        var 等 = 撕票(带);
+        记看过(带.dataset.编号);
+        当前序 = 序;
+        填票(清单[序]);
+        function 开() {
+          开映();
+          try { 画面.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (错) { /* 滚不动就算了 */ }
         }
+        if (等) setTimeout(开, 等); else 开();
+        return;
       }
-    });
+    }
+  }
+
+  录像带们.forEach(function (带) {
+    带.addEventListener("click", 点票);
   });
 
   // ---- 按片单筛海报：上面的索引贴和右边的目录是同一组开关，点哪个都一起亮
@@ -1295,12 +1673,93 @@
   片单签们.forEach(function (签) {
     签.addEventListener("click", function () {
       var 选的 = 签.dataset.片单;
-      片单签们.forEach(function (别的) { 别的.classList.toggle("当前", 别的.dataset.片单 === 选的); });
+      片单签们.forEach(function (别的) { 别的.classList.toggle("当前", 别的 === 签); });
       录像带们.forEach(function (带) {
         带.hidden = !!选的 && 带.dataset.片单 !== 选的;
       });
     });
   });
+
+  /* ==== 翻排片表：原地换一摞，不整页刷新 ====
+     为什么要有这段：
+       翻页链接上带 data-不换页，意思是「本页自己处理」。但原来没有任何脚本
+       接这个点击，书页.js 就放行了 → 浏览器只能老实整页跳转，
+       表现就是「点下一摞，整页刷一下、播放器全没了」（用户反馈）。
+
+     做法：取回新一页的 HTML，只把排片表那部分（表头 + 票夹页 + 场次们）
+     换掉，再把地址栏 replace 成新地址。银幕和播放器完全不动，片子继续放。 */
+  var 票夹 = document.querySelector(".票夹页");
+  var 排片 = document.querySelector(".排片");
+  排片 = 排片 || (票夹 && 票夹.closest(".排片"));
+
+  if (排片) {
+    排片.addEventListener("click", function (事件) {
+      var 链 = 事件.target.closest && 事件.target.closest("a[href]");
+      if (!链 || !排片.contains(链)) return;
+      事件.preventDefault();
+
+      var 新址;
+      try { 新址 = new URL(链.href, location.href); } catch (错) { location.href = 链.href; return; }
+
+      排片.classList.add("翻页中");
+      fetch(新址.href, { credentials: "same-origin" })
+        .then(function (回) {
+          if (!回.ok) throw new Error("HTTP " + 回.status);
+          return 回.text();
+        })
+        .then(function (网页) {
+          var 新doc = new DOMParser().parseFromString(网页, "text/html");
+          var 新排片 = 新doc.querySelector(".排片");
+          if (!新排片) throw new Error("新页没有排片表");
+
+          /* 只换「票夹页 + 场次们」这两块，.排片 这层容器留着不动。
+             为什么保留容器：点击监听绑在 .排片 上，整块换掉它监听就丢了；
+             而且表头（今日排片 / 几场）也要跟着页码一起更新。 */
+          更新块(".排片首");
+          更新块(".票夹页");
+          更新块(".场次们");
+          排片.classList.remove("翻页中");
+
+          // 地址栏换成新的一摞，但不产生整页加载
+          if (window.history && history.replaceState) {
+            history.replaceState(null, "", 新址.pathname + 新址.search);
+          }
+
+          /* 换完要让「点票开映」重新绑上 —— 新票根是刚创建的元素，
+             原来那批监听器绑在旧元素上，已经随替换一起没了。 */
+          重绑票根();
+
+          function 更新块(选择器) {
+            var 旧块 = 排片.querySelector(选择器);
+            var 新块 = 新排片.querySelector(选择器);
+            if (旧块 && 新块) {
+              旧块.innerHTML = 新块.innerHTML;
+            } else if (旧块 && !新块) {
+              旧块.remove();                       // 比如翻到只剩 1 页，票夹页该消失
+            } else if (!旧块 && 新块) {
+              排片.appendChild(新块.cloneNode(true));
+            }
+          }
+        })
+        .catch(function (错) {
+          排片.classList.remove("翻页中");
+          // 取不到就老实整页跳，别让人点了没反应
+          location.href = 新址.href;
+        });
+    });
+  }
+
+  /* 给新一批票根绑回点击 → 换片开映。
+     逻辑和页面初始化时那段一致，所以抽成函数两处共用。 */
+  function 重绑票根() {
+    var 新带们 = Array.prototype.slice.call(document.querySelectorAll(".场次"));
+    新带们.forEach(function (带) {
+      带.addEventListener("click", 点票);
+    });
+    录像带们.length = 0;
+    新带们.forEach(function (带) { 录像带们.push(带); });
+    画看过();
+  }
 
   // 进来先按浏览器里记的把「已映」章盖上
   画看过();
