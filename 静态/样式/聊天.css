@@ -271,12 +271,15 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
   background-size:190px 100%;background-repeat:repeat-x;opacity:.4;
   animation:刻度走 3.4s linear infinite}
 @keyframes 刻度走{to{background-position:190px 0}}
-#机身.打印中 #刻度带::before{animation-duration:.85s}
+/* 「打印中」是个状态类，只加在机身上；用它当前缀就够了，
+   不必再写 #机身.打印中 #刻度带 这种两个 ID 的写法（2026-11-30 第 3 层）。
+   特异性 (1 个 ID + 1 个类 + 伪元素) 仍然压得住基础那条 #刻度带::before。 */
+.打印中 #刻度带::before{animation-duration:.85s}
 #出纸口 .走纸光{position:absolute;inset:0;pointer-events:none;z-index:1;
   background:repeating-linear-gradient(0deg,rgba(255,255,255,.075) 0 2px,transparent 2px 9px);
   animation:走纸光 1.5s linear infinite}
 @keyframes 走纸光{to{background-position:0 18px}}
-#机身.打印中 #出纸口 .走纸光{animation-duration:.3s}
+.打印中 #出纸口 .走纸光{animation-duration:.3s}
 /* 吐纸口的橡胶滚轮：纸带从它下面被抽出来 */
 #出纸唇{position:absolute;left:88px;top:92px;width:753px;height:12px;z-index:7;border-radius:3px;
   background:linear-gradient(180deg,#17150f,#4a4437 18%,#6d654f 33%,#3c372c 57%,#15130e 82%,#2c281f 100%);
@@ -1089,8 +1092,12 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   #左栏 .栏题, #左栏 .栏题.带钮, #左栏 .分隔线,
   #说明题, .留话, #加好友按钮 { display: none; }
 
-  /* 两个列表变成浮层：默认收起，点击按钮才弹 */
-  #左栏 #会话表, #左栏 #未打印表 {
+  /* 两个列表变成浮层：默认收起，点击按钮才弹。
+     2026-11-30 第 3 层：原来这里全写成 `#左栏 #会话表` 两个 ID，是为了压住桌面的
+     `#会话表`（1 个 ID）。其实不用 —— 这几条写在同一段里、位置在桌面规则之后，
+     同样的特异性靠"后来者赢"就够了。改成一个 ID + 后代选择器，效果一样，
+     但以后再调浮层样式不用先猜有没有双 ID 拦着。 */
+  #会话表, #未打印表 {
     position: fixed; left: var(--边); right: var(--边); top: 92px;
     display: none; flex-direction: column; gap: 6px;
     max-height: 64vh; min-height: 0; width: auto;
@@ -1101,18 +1108,18 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
     overflow-y: auto; overflow-x: hidden; z-index: 70;
     -webkit-overflow-scrolling: touch;
   }
-  #左栏 #会话表.显示, #左栏 #未打印表.显示 { display: flex; }
+  #会话表.显示, #未打印表.显示 { display: flex; }
 
   /* 弹层里的条目：整行、大一点，手指好点 */
-  #左栏 #会话表 .好友条 {
+  #会话表 .好友条 {
     width: 100%; min-width: 0; height: 46px; padding: 0 10px;
   }
-  #左栏 #会话表 .好友预览 { display: block; font-size: 11px; }
-  #左栏 #未打印表 .提醒条 {
+  #会话表 .好友预览 { display: block; font-size: 11px; }
+  #未打印表 .提醒条 {
     width: 100%; flex: 1 1 auto; height: 34px; font-size: 12.5px;
   }
-  #左栏 #未打印表 .提醒谁 { max-width: 96px; }
-  #左栏 #未打印表 .提醒文 { max-width: none; }
+  #未打印表 .提醒谁 { max-width: 96px; }
+  #未打印表 .提醒文 { max-width: none; }
 
   #手机遮罩 {
     position: fixed; inset: 0; z-index: 66; display: none;
@@ -1126,21 +1133,29 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   #左栏 { display: none; }
 }
 
-/* ================================================================ 栏目标题间距修正（2026-11-29 18:20）
+/* ================================================================ 栏目标题间距（2026-11-30 第 3 层重写）
  *
- * 踩到的坑：`#左栏 .栏题 { margin: 0 0 8px }` 这种写法特异性是「1 个 ID + 1 个类」，
- * 比单独的 `#未打印题 { margin-top: 12px }`（只有 1 个 ID）更高 ——
- * 结果「未打印」「统计」「这条纸带」三处的上间距全被清成 0，
- * 标题死死贴着上面一块（实测块距 0px）。
+ * 原来这里是三处「双 ID」补丁（#左栏 #未打印题、#右栏 #统计题、#左栏 #说明题）：
+ * 起因是 `#左栏 .栏题 { margin: 0 0 8px }`（1 个 ID + 1 个类）压住了
+ * `#未打印题 { margin-top: 12px }`（只有 1 个 ID），上间距全被清成 0。
+ * 当时的解法是"用两个 ID，谁也盖不掉" —— 能修好，但留下了一整类
+ * 「谁也改不动」的规则：以后想调整标题间距，得先猜这几条双 ID 有没有拦着。
  *
- * 现在统一用双 ID 写（#左栏 #未打印题 = 2 个 ID），谁也盖不掉；
- * 上间距一律 --纵，标题到分隔线 8px，分隔线到内容 10px —— 左右两栏完全一致。
+ * 现在换成不靠 ID 数量说话的两步：
+ *   ① 基础规则只管「下 8px」；需要和上一块拉开距离的标题，模板里加 .隔开 类
+ *      （类叠类的特异性够压住基础规则，不用再加 ID）
+ *   ② 「这条纸带」要贴底（margin-top:auto），用一个类 .贴底
+ *
+ * ★ 中间试过 `:not(:first-child)`，结果 好友题 拿到 12px —— 说明它其实不是
+ *   左栏的第一个孩子（上面还有别的东西）。靠"是不是第一个孩子"来推断间距太脆弱，
+ *   所以改成显式打 .隔开 标记：哪个标题要留上间距，就写在那个标题上。
+ * 结果：三处标题的块距和改前逐像素一致（截图对比过），但再没有双 ID 规则。
  */
 #左栏 .栏题, #右栏 .栏题 { margin: 0 0 8px; }
+#左栏 .栏题.隔开, #右栏 .栏题.隔开 { margin-top: var(--纵); }
 #左栏 .分隔线, #右栏 .分隔线 { margin: 0 0 10px; }
-#左栏 #未打印题, #右栏 #统计题 { margin-top: var(--纵); }
 /* 「这条纸带」贴底：margin-top:auto 吃掉中间剩下的空白，但至少留 --纵 */
-#左栏 #说明题 { margin-top: auto; padding-top: var(--纵); }
+#左栏 .栏题.贴底 { margin-top: auto; padding-top: var(--纵); }
 /* 右栏「在线」标题和最上面那块之间不留额外空 */
 #右栏 .栏题:first-child { margin-top: 0; }
 
