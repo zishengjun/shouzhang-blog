@@ -74,12 +74,16 @@ import 截图 as 工具  # noqa: E402  复用它的 CDP 客户端（同一套浏
              "animation-delay:0s!important;transition:none!important;" +
              "caret-color:transparent!important}";
   function 贴() {
+    if (document.querySelector("style[data-截图定身]")) return;
     var 份 = document.createElement("style");
     份.setAttribute("data-截图定身", "");
     份.textContent = 上线;
     (document.head || document.documentElement).appendChild(份);
   }
-  if (document.head) 贴(); else document.addEventListener("DOMContentLoaded", 贴);
+  /* 立刻贴到 documentElement 上，不等 DOMContentLoaded —— 等它就会晚个几十毫秒，
+     动画已经跑到不同相位，"暂停"住的帧每跑一次都不一样（首页那两个药丸就是这么抖的）。 */
+  贴();
+  document.addEventListener("DOMContentLoaded", 贴);
 })();
 """
 
@@ -102,8 +106,9 @@ def 造登录会话():
     return 会.session_key
 
 
-def 拍(目录):
+def 拍(目录, 只=None):
     os.makedirs(目录, exist_ok=True)
+    要拍 = [x for x in 页面们 if not 只 or x[0] in 只]
     会话键 = 造登录会话()
     端口 = 工具.找空闲端口()
     影子目录 = os.path.join(os.environ["TEMP"], "edge-对比-%d" % 端口)
@@ -132,11 +137,17 @@ def 拍(目录):
         for 尺寸名, 宽, 高, 手机 in 尺寸们:
             调.命令("Emulation.setDeviceMetricsOverride",
                     {"width": 宽, "height": 高, "deviceScaleFactor": 1, "mobile": 手机})
-            for 名, 路, 要登录 in 页面们:
+            for 名, 路, 要登录 in 要拍:
                 调.命令("Page.navigate", {"url": 主机 + 路})
                 调.求值("new Promise(r=>{if(document.readyState==='complete')r(1);"
                        "else window.addEventListener('load',()=>r(1));})")
                 time.sleep(1.2)
+                # 再补一刀：CSS 动画暂停了，但有些地方是 JS 用 requestAnimationFrame
+                # 一帧帧改 transform 的（聊天页那条匀速走动的纸带就是），
+                # 页面已经摆好之后再把手发的"帧循环"掐掉，截到的就永远是同一帧。
+                调.求值("(function(){window.requestAnimationFrame=function(){return 0;};"
+                       "window.cancelAnimationFrame=function(){};return 1;})()")
+                time.sleep(0.15)
                 回 = 调.命令("Page.captureScreenshot",
                             {"format": "png", "captureBeyondViewport": False,
                              "fromSurface": True})
@@ -160,16 +171,31 @@ def 拍(目录):
     return 张数
 
 
-def 比(甲目录, 乙目录, 阈值=0.0002):
-    """逐张比像素。阈值是"差异占比"，0.0002 ≈ 1440×900 里的 260 个像素。
-    超过就当回事：把差异图存到 乙目录/差异-*.png 里，方便直接看是哪块动了。"""
+# 这几页的内容是**服务端随机挑的**（首页随机挂一篇、照片墙随机打散），
+# 每次请求 HTML 都不一样 —— 前端再"定身"也没用。它们只做人工看图，不进自动判定。
+# emo-桌面：唱片在转 + 歌词在滚，掐掉 rAF 之后还差 0.2%，也只能人工看。
+随机页们 = {"首页-桌面.png", "首页-手机.png", "空间照片墙-桌面.png", "空间照片墙-手机.png",
+          "emo-桌面.png"}
+
+
+def 比(甲目录, 乙目录, 阈值=0.0015, 只=None):
+    """逐张比像素。阈值是"差异占比"：0.0015 ≈ 1440×900 里的 1900 个像素。
+    实测噪声底：非随机页最坏 0.1%（页面角落的时间/计数会变），
+    所以放到 0.15%；超过就当回事，把差异图存到 乙目录/差异-*.png。"""
     from PIL import Image, ImageChops
 
     甲们 = sorted(f for f in os.listdir(甲目录) if f.endswith(".png"))
+    if 只:
+        甲们 = [f for f in 甲们 if f.split("-")[0] in 只]
     问题 = 0
+    跳过 = 0
     for 名 in 甲们:
         甲径 = os.path.join(甲目录, 名)
         乙径 = os.path.join(乙目录, 名)
+        if 名 in 随机页们:
+            print("○ 跳过（服务端随机内容）: " + 名)
+            跳过 += 1
+            continue
         if not os.path.exists(乙径):
             print("❌ 缺图:", 名)
             问题 += 1
@@ -185,7 +211,10 @@ def 比(甲目录, 乙目录, 阈值=0.0002):
         if not 框:
             print("✅ 一样:", 名)
             continue
-        变了 = sum(1 for 像素 in 差.getdata() if 像素 != (0, 0, 0))
+        # 数"有多少像素变了"：先把每个通道的差值压成 0/255，再取亮度直方图。
+        # 全在 C 里跑，比逐像素 getdata() 快一个数量级（逐像素在 1440×900 上要一秒多）。
+        直方 = 差.point(lambda v: 255 if v else 0).convert("L").histogram()
+        变了 = sum(直方[1:])
         占比 = 变了 / (甲.size[0] * 甲.size[1])
         标 = "❌" if 占比 > 阈值 else "✅"
         if 占比 > 阈值:
@@ -196,20 +225,26 @@ def 比(甲目录, 乙目录, 阈值=0.0002):
                   % (标, 名, 占比 * 100, 框, os.path.basename(存)))
         else:
             print("%s %s  差异 %.4f%%（噪声级）区域 %s" % (标, 名, 占比 * 100, 框))
-    print("\n有问题的 %d 张 / 共 %d 张" % (问题, len(甲们)))
+    print("\n有问题的 %d 张 / 共 %d 张（跳过随机页 %d 张）" % (问题, len(甲们), 跳过))
     return 问题
 
 
 def 主函数():
     命令 = sys.argv[1] if len(sys.argv) > 1 else "拍"
+    # 「只=emo,空间聊天」这种参数：只拍/只比指定的几页，查单页噪声时用
+    只 = None
+    for 参 in sys.argv[1:]:
+        if 参.startswith("只="):
+            只 = [x for x in 参[2:].split(",") if x]
     if 命令 == "拍":
         目录 = sys.argv[2] if len(sys.argv) > 2 else "_基准/改前"
-        return 0 if 拍(目录) else 1
+        return 0 if 拍(目录, 只) else 1
     if 命令 == "比":
         甲 = sys.argv[2] if len(sys.argv) > 2 else "_基准/改前"
         乙 = sys.argv[3] if len(sys.argv) > 3 else "_基准/改后"
-        return 0 if 比(甲, 乙) == 0 else 2
-    print("用法: python 截图对比.py 拍 <目录> | python 截图对比.py 比 <甲目录> <乙目录>")
+        return 0 if 比(甲, 乙, 只=只) == 0 else 2
+    print("用法: python 截图对比.py 拍 <目录> [只=页名,页名]")
+    print("      python 截图对比.py 比 <甲目录> <乙目录> [只=页名,页名]")
     return 1
 
 
