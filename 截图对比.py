@@ -1,0 +1,189 @@
+# -*- coding: utf-8 -*-
+"""改 CSS 之前的"安全网"：把主要页面整套拍下来，改完逐张做像素对比。
+
+为什么需要它：
+    CSS 重构最怕的是"看不出来的回归"——某个页面在某个宽度下偏了 4px，
+    或者某个浮层被别的规则压住了。光看一两个页面发现不了，
+    所以先拍一份基准，改完自动比，差异超过噪声底就报警。
+
+跑法（都在项目根目录）：
+    python 截图对比.py 拍 _基准/改前          # 拍基准
+    python 截图对比.py 拍 _基准/改后          # 改完再拍
+    python 截图对比.py 比 _基准/改前 _基准/改后   # 逐张对比
+
+为什么一处起浏览器、连拍所有页面：
+    每次新开 Edge 要 3~8 秒，十几页就是一两分钟；一个浏览器里连着 navigate，
+    一页 1~2 秒，整轮不到一分钟，跑得多了才愿意每次都跑。
+"""
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+根目录 = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, 根目录)
+
+import 截图 as 工具  # noqa: E402  复用它的 CDP 客户端（同一套浏览器、同一个端口探测）
+
+主机 = "http://127.0.0.1:8094"
+
+# 要拍的页面：名字（也是文件名）、路径、要不要登录
+# 挑的原则：凡是引了 CSS 的页面各来一张，桌面 / 手机各一套。
+页面们 = [
+    ("首页", "/", False),
+    ("文章列表", "/文章/", False),
+    ("动态", "/动态/", False),
+    ("安利", "/安利/", False),
+    ("视频", "/视频/", False),
+    ("emo", "/emo/", False),
+    ("空间", "/空间/", False),
+    ("空间留言板", "/空间/留言板/", False),
+    ("空间照片墙", "/空间/照片墙/", False),
+    ("空间聊天", "/空间/聊天/", True),
+    ("登录", "/登录/", False),
+    ("后台首页", "/写/", True),
+    ("后台文章", "/写/文章/", True),
+    ("后台视频", "/写/视频/", True),
+    ("后台安利", "/写/安利/", True),
+    ("后台空间应用", "/写/空间应用/", True),
+    ("后台照片墙", "/写/照片墙/", True),
+    ("后台留言审核", "/写/留言审核/", True),
+]
+
+尺寸们 = [("桌面", 1440, 900, False), ("手机", 390, 844, True)]
+
+
+def 造登录会话():
+    """给测试浏览器塞一枚站长的 sessionid，后台和聊天页才拍得到真内容。"""
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "站点.settings")
+    import django
+
+    django.setup()
+    from django.contrib.auth.models import User
+    from django.contrib.sessions.backends.db import SessionStore
+
+    用户 = User.objects.get(username="zisheng")
+    会 = SessionStore()
+    会["_auth_user_id"] = str(用户.pk)
+    会["_auth_user_backend"] = "django.contrib.auth.backends.ModelBackend"
+    会["_auth_user_hash"] = 用户.get_session_auth_hash()
+    会.create()
+    return 会.session_key
+
+
+def 拍(目录):
+    os.makedirs(目录, exist_ok=True)
+    会话键 = 造登录会话()
+    端口 = 工具.找空闲端口()
+    影子目录 = os.path.join(os.environ["TEMP"], "edge-对比-%d" % 端口)
+    shutil.rmtree(影子目录, ignore_errors=True)
+    进程 = subprocess.Popen(
+        [工具.浏览器, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+         "--user-data-dir=" + 影子目录, "--remote-debugging-port=%d" % 端口,
+         "--no-first-run", "--no-default-browser-check",
+         "--force-device-scale-factor=1", "--window-size=1440,900", "about:blank"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    张数 = 0
+    try:
+        if not 工具.等端口(端口):
+            print("浏览器没起来")
+            return 0
+        time.sleep(2)
+        with urllib.request.urlopen("http://127.0.0.1:%d/json" % 端口, timeout=10) as 回应:
+            页们 = json.loads(回应.read().decode("utf-8"))
+        候选 = [一 for 一 in 页们 if 一.get("type") == "page"]
+        调 = 工具.调试器(候选[0]["webSocketDebuggerUrl"])
+        调.命令("Network.enable", {})
+        调.命令("Network.setCookie", {
+            "name": "sessionid", "value": 会话键, "domain": "127.0.0.1", "path": "/"})
+        for 尺寸名, 宽, 高, 手机 in 尺寸们:
+            调.命令("Emulation.setDeviceMetricsOverride",
+                    {"width": 宽, "height": 高, "deviceScaleFactor": 1, "mobile": 手机})
+            for 名, 路, 要登录 in 页面们:
+                调.命令("Page.navigate", {"url": 主机 + 路})
+                调.求值("new Promise(r=>{if(document.readyState==='complete')r(1);"
+                       "else window.addEventListener('load',()=>r(1));})")
+                time.sleep(1.2)
+                回 = 调.命令("Page.captureScreenshot",
+                            {"format": "png", "captureBeyondViewport": False,
+                             "fromSurface": True})
+                数据 = (回 or {}).get("result", {}).get("data")
+                出 = os.path.join(目录, "%s-%s.png" % (名, 尺寸名))
+                if 数据:
+                    with open(出, "wb") as 文件:
+                        文件.write(base64.b64decode(数据))
+                    张数 += 1
+                else:
+                    print("  没截到:", 名, 尺寸名)
+        调.关()
+    finally:
+        try:
+            进程.kill()
+        except Exception:
+            pass
+        time.sleep(0.4)
+        shutil.rmtree(影子目录, ignore_errors=True)
+    print("拍了 %d 张 -> %s" % (张数, 目录))
+    return 张数
+
+
+def 比(甲目录, 乙目录, 阈值=0.0002):
+    """逐张比像素。阈值是"差异占比"，0.0002 ≈ 1440×900 里的 260 个像素。
+    超过就当回事：把差异图存到 乙目录/差异-*.png 里，方便直接看是哪块动了。"""
+    from PIL import Image, ImageChops
+
+    甲们 = sorted(f for f in os.listdir(甲目录) if f.endswith(".png"))
+    问题 = 0
+    for 名 in 甲们:
+        甲径 = os.path.join(甲目录, 名)
+        乙径 = os.path.join(乙目录, 名)
+        if not os.path.exists(乙径):
+            print("❌ 缺图:", 名)
+            问题 += 1
+            continue
+        甲 = Image.open(甲径).convert("RGB")
+        乙 = Image.open(乙径).convert("RGB")
+        if 甲.size != 乙.size:
+            print("❌ 尺寸变了:", 名, 甲.size, "->", 乙.size)
+            问题 += 1
+            continue
+        差 = ImageChops.difference(甲, 乙)
+        框 = 差.getbbox()
+        if not 框:
+            print("✅ 一样:", 名)
+            continue
+        变了 = sum(1 for 像素 in 差.getdata() if 像素 != (0, 0, 0))
+        占比 = 变了 / (甲.size[0] * 甲.size[1])
+        标 = "❌" if 占比 > 阈值 else "✅"
+        if 占比 > 阈值:
+            问题 += 1
+            存 = os.path.join(乙目录, "差异-" + 名)
+            差.point(lambda v: 255 if v else 0).convert("RGB").save(存)
+            print("%s %s  差异 %.4f%% 区域 %s  差异图 %s"
+                  % (标, 名, 占比 * 100, 框, os.path.basename(存)))
+        else:
+            print("%s %s  差异 %.4f%%（噪声级）区域 %s" % (标, 名, 占比 * 100, 框))
+    print("\n有问题的 %d 张 / 共 %d 张" % (问题, len(甲们)))
+    return 问题
+
+
+def 主函数():
+    命令 = sys.argv[1] if len(sys.argv) > 1 else "拍"
+    if 命令 == "拍":
+        目录 = sys.argv[2] if len(sys.argv) > 2 else "_基准/改前"
+        return 0 if 拍(目录) else 1
+    if 命令 == "比":
+        甲 = sys.argv[2] if len(sys.argv) > 2 else "_基准/改前"
+        乙 = sys.argv[3] if len(sys.argv) > 3 else "_基准/改后"
+        return 0 if 比(甲, 乙) == 0 else 2
+    print("用法: python 截图对比.py 拍 <目录> | python 截图对比.py 比 <甲目录> <乙目录>")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(主函数())
