@@ -270,7 +270,20 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='white' stroke-width='2.2'/%3E%3Cpath d='M8.5 9.5a3.5 3.5 0 1 1 5.4 3c-.9.6-1.4 1.1-1.4 2.1' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='18' r='1.4' fill='white'/%3E%3C/svg%3E");
 }
 
-.导航字 { white-space: nowrap; }
+/* 导航文字。
+   2026-11-24：名字现在能在后台改，长度不可控 —— 原来写死 nowrap，
+   一个长名字（比如「这个是我深夜听的电台歌单很长吧」）会把 300px 的侧栏撑破、
+   把左边的图标挤歪，整条导航都错位。
+   现在改成「优先不换行，真放不下就省略成 …」，鼠标悬停能看到全名。
+   min-width:0 是必须的：flex 子项默认 min-width:auto，不加这个
+   就算设了 overflow 也不会收缩，照样撑破。 */
+.导航字 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
 
 /* 安利：一颗小爱心 */
 .图标-安利::after {

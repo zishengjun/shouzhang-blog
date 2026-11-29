@@ -1,4 +1,4 @@
-{% extends "基页.html" %}
+﻿{% extends "基页.html" %}
 {% load 版本 %}
 {% load static %}
 
@@ -216,14 +216,14 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/代码复制.js' %}?v=1"></script>
+<script data-页面脚本 src="{% 版本 '脚本/代码复制.js' %}"></script>
 {% comment %}
 文章里的 B 站视频：装了「梦夏手账」扩展就换成自己的播放器（能到 4K），
 没装就什么都不做，继续用官方 iframe（不占服务器带宽）。
 所以这个脚本必须带 data-页面脚本 —— 书页.js 换页以后要重跑一遍，
 不然从别的页面切进来，正文里的视频框没人管。
 {% endcomment %}
-<script data-页面脚本 src="{% static '脚本/文章视频.js' %}?v=5"></script>
+<script data-页面脚本 src="{% 版本 '脚本/文章视频.js' %}"></script>
 {% if 目录 %}
 <script>
 // 本篇目录跟着读到的位置高亮。主区是内部滚动容器，所以 root 要指定成 .主区

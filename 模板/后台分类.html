@@ -1,4 +1,5 @@
 {% extends "后台基页.html" %}
+{% load 版本 %}
 {% block 标题 %}分类管理{% endblock %}
 
 {% block 主区 %}
@@ -50,9 +51,19 @@
 <!-- ============================ 这一层有什么 ============================ -->
 <div class="白卡 分类浏览卡">
   {% if 本层 %}
-  <div class="分类格子">
+  {% comment %}
+  拖拽排序（2026-11-25）：
+    这一页是格子（不是表格），所以拖动要支持横竖两个方向。
+    拖动脚本会自己判断「竖排还是格子」——格子按行+左右算「前/后」。
+    只排**同一层**的分类：拖到别的层里去没有意义，
+    要换层用每张卡上的「移动到」。
+  {% endcomment %}
+  <div class="分类格子" data-可拖="分类" data-排序址="{% url '批量排序' %}">
     {% for 一 in 本层 %}
-    <div class="分类块">
+    <div class="分类块" data-排序行 data-编号="{{ 一.pk }}">
+      <span class="拖把 卡拖把" tabindex="0" role="button"
+            aria-label="拖动「{{ 一.名字|escapejs }}」调整顺序（也可按方向键）"
+            title="按住拖动能换位置">⋮⋮</span>
       <a class="分类块身" href="{% url '后台分类' %}?在={{ 一.pk }}">
         <span class="文件夹图{% if 一.子数 %} 有子{% endif %}">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -241,4 +252,6 @@
   });
 })();
 </script>
+{# 拖拽排序（2026-11-25）：按住卡片左上角的 ⋮⋮ 拖动就能换位置 #}
+<script src="{% 版本 '脚本/后台拖排序.js' %}"></script>
 {% endblock %}

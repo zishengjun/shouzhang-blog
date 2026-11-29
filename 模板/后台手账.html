@@ -1,0 +1,326 @@
+{% extends "后台基页.html" %}
+{% load 版本 %}
+{% block 标题 %}手账排版{% endblock %}
+
+{% block 头部 %}
+{% comment %}
+编辑器样式单独一个文件：这一页的东西（拖拽框、缩放手柄、属性面板）
+前台和别的后台页都用不到，塞进后台.css 只会让那几页也变重。
+{% endcomment %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/后台手账.css' %}">
+{% comment %}框样式库和前台共用同一份：后台挑的框，前面显示的就是这个框{% endcomment %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/框样式.css' %}">
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+================================================================ 手账自由排版
+用户要求（2026-11-27）：
+  「把每个图片框写字框都变成可以自己添加自己移动。
+    我可以选择这个写字用什么框或者自己写下去，图片也是一样，
+    还有一些装饰物比如说胶布之类的，就像一个真正的手账一样，
+    可以自己在后台调整位置」
+
+所以这一页是一块画布：
+  · 左边是 1500x900 的跨页（和你前台看到的是同一张纸、同一道书脊）
+  · 跨页上的每个东西都是一条 手账元素 记录：图片 / 文字 / 胶带 / 便签 / 贴纸
+  · 拖就移动，拉右下角就改大小，右边面板改框样式、旋转、层级
+  · 点「保存」写回数据库；前台那一页就按这些位置渲染
+
+没有摆任何东西的时候，前台仍然显示老的固定排版 ——
+这样「刚做好还没编辑」的相册不会突然变成一张白纸。
+{% endcomment %}
+
+<div class="区块">
+  <span class="区块圆 青">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11"/>
+    </svg>
+  </span>
+  手账排版
+  <span class="区块数">{{ 当前册|default:"未分类" }} 第 <b>{{ 当前页 }}</b> 页</span>
+  <a class="区块去" href="{% url '照片墙' %}" target="_blank">前台照片长什么样 ↗</a>
+</div>
+
+{% comment %}
+原来这一段说明占了一整行（约 40px），而画布是按「窗口剩余高度」缩的 ——
+多占 40px，画布就小一圈，用户看到的就是「照片挤中间、两边空两块」。
+说明挪到「保存排版」按钮的 title 上了，这里不再重复。
+{% endcomment %}
+
+{# ------------------------------------------------ 顶部：切相册 / 翻页 / 新建相册 #}
+{% comment %}
+★ 这一行原来是一排「生活 / 旅行 / …」+ 写死的页码 1~9。
+  用户指出：「第几页这个怎么回事，要是我有 100 页呢这样的弄合格吗，
+            还有分类呢，我不能创建分类」。
+
+  所以改成：
+    · 相册用下拉（相册再多也放得下）
+    · 页码是输入框 + 「/ 共 N 页」+ 上一页/下一页，N 由真实页数算，能到 100
+    · 右边直接能新建相册（分类）
+  整个是一张 GET 表单：换相册或跳页都走 URL，刷新也不会丢状态。
+{% endcomment %}
+<form class="编排导航" method="get">
+  <label class="编排导块">
+    <span class="编排标">相册</span>
+    <select class="编下拉" name="册" id="编册选">
+      {% for 名 in 册们 %}
+      <option value="{{ 名 }}"{% if 名 == 当前册 %} selected{% endif %}>{{ 名 }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <span class="编排导块">
+    <span class="编排标">第</span>
+    <input class="编页框" type="number" name="页" value="{{ 当前页 }}"
+           min="1" max="{{ 总页 }}" aria-label="第几页">
+    <span class="编排标">/ 共 {{ 总页 }} 页</span>
+  </span>
+
+  {% if 当前页 > 1 %}
+  <a class="编钮 小" href="?册={{ 当前册|urlencode }}&页={{ 当前页|add:-1 }}">‹ 上一页</a>
+  {% else %}
+  <span class="编钮 小 虚">‹ 上一页</span>
+  {% endif %}
+  {% if 当前页 < 总页 %}
+  <a class="编钮 小" href="?册={{ 当前册|urlencode }}&页={{ 当前页|add:1 }}">下一页 ›</a>
+  {% else %}
+  <span class="编钮 小 虚">下一页 ›</span>
+  {% endif %}
+  <button class="编钮 小" type="submit">跳</button>
+
+  <span class="编排新建">
+    <input class="编页框 编名框" type="text" id="编新名" maxlength="20"
+           placeholder="新相册名，比如「旅行」">
+    <button class="编钮 小 主" type="button" id="编建册">＋ 新建相册</button>
+  </span>
+</form>
+
+<div class="编排条">
+  <div class="编排加">
+    <button class="编钮 主" type="button" data-加="图片">＋ 图片</button>
+    <button class="编钮" type="button" data-加="文字">＋ 文字</button>
+    <button class="编钮" type="button" data-加="便签">＋ 便签</button>
+    <button class="编钮" type="button" data-加="胶带">＋ 胶带</button>
+    <button class="编钮" type="button" data-加="贴纸">＋ 贴纸</button>
+    <button class="编钮" type="button" data-加="色块">＋ 色块</button>
+  </div>
+
+  <div class="编排右">
+    {% comment %}
+    撤销 / 重做：用户要求「没有撤回按钮撤销按钮」。
+    编辑器里拖一下偏了、删错了是常事，没有撤销会很可怕。
+    键盘 Ctrl+Z / Ctrl+Shift+Z 也接上了。
+    {% endcomment %}
+    <button class="编钮" type="button" id="编撤销" title="撤销（Ctrl+Z）" disabled>↶ 撤销</button>
+    <button class="编钮" type="button" id="编重做" title="重做（Ctrl+Shift+Z）" disabled>↷ 重做</button>
+
+    <span class="编排提示" id="编排提示">拖动移动，四角拉大小，上面的圆点转角度</span>
+    <button class="编钮 存" type="button" id="编排保存">保存排版</button>
+  </div>
+</div>
+
+{% comment %}
+★ 2026-11-28：工具栏原来是一行里塞了两组东西 ——
+  左边是「加什么」，右边一口气挤着撤销、重做、版式下拉、预览图、套用、存模板、
+  导入、提示、保存九样。宽屏下中间空一大块、右边挤成一团，
+  用户圈了一整片说「这里排版还有问题」。
+
+  现在拆成两行，各管各的：
+    第一行：加东西 + 撤销重做 + 保存（都是「这一下要做什么」）
+    第二行：框 + 版式 + 导入（都是「样式和整页」）
+{% endcomment %}
+
+{% comment %}
+框样式选成缩略图，不再是一个文字下拉。
+用户原话：「框不要写文字，不然都不知道长什么样子，
+              像图二视频剪辑一样可以直接看出来」。
+
+★ 2026-11-27 又改了一次：21 个格子平铺在顶部会顶到第二行、
+把画布挤到窗口外面去（截图里画布底部被切了一半）。
+现在收成一个按钮：「小样 + 当前框名 + ▾」，点开才是那 21 格浮层。
+这样顶部省下 80px，整张跨页一进页面就能看全。
+
+这套缩略图同时管两件事：
+  · 新传图片时套哪个框
+  · 选中某个元素后，给它换框
+{% endcomment %}
+<div class="编排样">
+  <span class="编排标">框</span>
+
+  <button class="编框现" type="button" id="编框开" title="点开挑框样式">
+    <span class="框样框 小框">
+      <span class="框样片 自块 框-拍立得" id="编框小样"><i class="框样图"></i></span>
+    </span>
+    <b class="编框名" id="编框名">拍立得（白边下宽）</b>
+    <span class="编框箭头">▾</span>
+  </button>
+
+  <span class="编框注">挑一个框：新传的图用它，正选着的那个元素也一起换</span>
+
+  <span class="编样分"></span>
+
+  {% comment %}
+  「自动摆放」升级成版式下拉。
+  用户说「也没有默认模板整理」，而原来那个自动摆放用的是从模板扒出来的槽位——
+  扒出来的那套本身就挤，照它摆一遍还是挤。
+  现在这几套都定义在后端 排版本式们 里，坐标算过、互不重叠。
+  第一档「老排版」就是最早从模板扒出来的那套（用户要求固化成模板），
+  放第一项 = 默认，新建的册按它摆，和以前前台的样子一致。
+  {% endcomment %}
+  <span class="编版式">
+    <select class="编下拉 编版式选" id="编版式选" title="现成的几套摆法">
+      {% for 式 in 版式们 %}
+      <option value="{{ forloop.counter0 }}" data-自定="{{ 式.自定|default:'' }}"
+              title="{{ 式.说明 }}"{% if 式.名 == "老排版" %} selected{% endif %}>{{ 式.名 }}</option>
+      {% endfor %}
+    </select>
+    {% comment %}预览图：用户要「给个预览图」，选哪套就画哪套的样子{% endcomment %}
+    <span class="版式预览" id="编预览"></span>
+    <button class="编钮 小" type="button" id="编套版"
+            title="按选中的版式，把这一页的照片全部重排一遍">套用版式</button>
+    <button class="编钮 小" type="button" id="编存模板"
+            title="把这一页现在的摆法存成模板，以后套到别的页">存成模板</button>
+    <button class="编钮 小 险" type="button" id="编删模板" hidden
+            title="删掉这套自己存的模板（已经用它的页不受影响）">删模板</button>
+  </span>
+
+  <button class="编钮 小 编导入" type="button" id="编导入"
+          title="把前台现在显示的那套排版，原样变成可拖动的东西">导入当前默认排版</button>
+
+  <div class="编框层" id="编框层" hidden>
+    <div class="编框格" id="编框格">
+      {% for 值, 名 in 框选项 %}
+      <button class="编框样 框-{{ 值 }}" type="button" data-框="{{ 值 }}" title="{{ 名 }}">
+        <span class="框样框">
+          <span class="框样片 自块">
+            {% if 值 == "便签" or 值 == "卡片" or 值 == "手写纸" or 值 == "竖排" or 值 == "素字" %}
+            <i class="框样字">字</i>
+            {% else %}
+            <i class="框样图"></i>
+            {% endif %}
+          </span>
+        </span>
+        <b class="框样名">{{ 名 }}</b>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{# ------------------------------------------------ 画布 + 属性面板 #}
+<div class="编排身">
+  <div class="编排台" id="编排台">
+    <div class="编排布" id="编排布" style="--纸纹图:url('{{ 纸纹址 }}');">
+      {# 背景：让站长看到和前台一样的纸、书脊、书口，摆的时候才有参照 #}
+      <div class="编纸纹"></div>
+      <div class="编中缝"></div>
+      <div class="编内框"></div>
+      {# 元素由 JS 渲染进来 #}
+    </div>
+  </div>
+
+  <aside class="编属性" id="编属性">
+    <p class="编属空" id="编属空">点画布里的一个东西，这里能改它的样式。</p>
+
+    <div class="编属组" id="编属组" hidden>
+      <h4 class="编属题" id="编属题">元素</h4>
+
+      <div class="编属行">
+        <span class="编属标">框样式</span>
+        <p class="编属现" id="编框现">—</p>
+        <p class="说明" style="margin:2px 0 0">换框点上面对应的缩略图</p>
+      </div>
+
+      {% comment %}
+      换照片：用户要的「切换图片，和照片对换」。
+      点按钮弹一个挑板，里面是这一册的照片 ——
+      点一张就换上去；要是那张已经在页面上，就两张直接对换位置。
+      {% endcomment %}
+      <div class="编属行" id="编换图行">
+        <span class="编属标">这张照片</span>
+        <div class="编换图">
+          <img class="编换图样" id="编换图样" src="" alt="">
+          <button class="编钮 小" type="button" id="编换图钮">换一张 / 对换</button>
+        </div>
+        <span class="说明" style="margin:3px 0 0">点挑板里已经在页面上的那张，就是两张对换</span>
+      </div>
+
+      <label class="编属行" id="编文字行">
+        <span class="编属标">写点什么</span>
+        <textarea class="编属框 编属文" id="编文字" rows="4"
+                  placeholder="想写的话，可以换行"></textarea>
+      </label>
+
+      <label class="编属行" id="编色行">
+        <span class="编属标">颜色</span>
+        <input class="编属框" id="编色" type="text" list="编颜色们"
+               placeholder="留空用默认">
+        <datalist id="编颜色们">
+          <option value="薄荷"></option><option value="樱粉"></option>
+          <option value="杏橙"></option><option value="牛皮"></option>
+          <option value="柠檬"></option>
+        </datalist>
+      </label>
+
+      {% comment %}字号：0 = 用框自带的字号。老排版那几张纸条是 10.5px 的小字。{% endcomment %}
+      <label class="编属行" id="编字号行">
+        <span class="编属标">字号 <b id="编字号值">默认</b></span>
+        <input class="编属滑" id="编字号" type="range" min="0" max="40" step="0.5" value="0">
+      </label>
+
+      <label class="编属行">
+        <span class="编属标">旋转 <b id="编旋转值">0</b>°</span>
+        {% comment %}
+        滑条范围给 -180~180：拖顶上的转柄能转到任意角度，
+        滑条要是只到 ±20，一转就会被夹回 20 —— 两边显示会对不上（踩过）。
+        {% endcomment %}
+        <input class="编属滑" id="编旋转" type="range" min="-180" max="180" step="0.5" value="0">
+      </label>
+
+      <label class="编属行">
+        <span class="编属标">层级 <b id="编层级值">10</b></span>
+        <input class="编属滑" id="编层级" type="range" min="1" max="99" step="1" value="10">
+        <span class="说明" style="margin:2px 0 0">数字大的盖在上面</span>
+      </label>
+
+      <div class="编属行 编属两列">
+        <button class="编钮 小" type="button" id="编置顶">移到最上</button>
+        <button class="编钮 小 险" type="button" id="编删除">删掉它</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+{# 传图用的隐藏 file input #}
+<input type="file" id="编传图" accept="image/*" hidden>
+
+{# 换照片 / 对换用的挑板 #}
+<div class="编挑板" id="编挑板" hidden>
+  <div class="编挑头">
+    <b>换哪张？</b>
+    <span class="编挑注">点一张换上去；点已经在页面上的那张 = 两张对换</span>
+    <button class="编钮 小" type="button" id="编挑关">关掉</button>
+  </div>
+  <div class="编挑格" id="编挑格"></div>
+</div>
+
+{% csrf_token %}
+<script id="编数据" type="application/json">{{ 元素JSON|safe }}</script>
+<script id="编槽位" type="application/json">{{ 槽位JSON|safe }}</script>
+<script id="编版式数据" type="application/json">{{ 版式JSON|safe }}</script>
+<script id="编册照片" type="application/json">{{ 册照片JSON|safe }}</script>
+<script>
+  window.__编环境 = {
+    册: "{{ 当前册|escapejs }}",
+    页: {{ 当前页 }},
+    保存址: "{% url '后台手账' %}",
+    传图址: "{% url '后台手账' %}"
+  };
+</script>
+{% endblock %}
+
+{% block 脚本 %}
+<script data-页面脚本 src="{% 版本 '脚本/版式预览.js' %}"></script>
+<script data-页面脚本 src="{% 版本 '脚本/手账编辑.js' %}"></script>
+{% endblock %}

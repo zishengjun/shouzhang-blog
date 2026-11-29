@@ -19,7 +19,10 @@
   position: absolute;
   inset: 0;
   background-size: cover;
-  background-position: center 26%;
+  /* 聚焦点由后台「网站设置 → 首页封面」给，模板塞进 --焦点横屏 / --焦点竖屏 两个变量。
+     这里的兜底值就是改之前写死的那两个数（center 26% / 47% center），
+     万一模板没传变量（老页面缓存、别的模板复用 .首屏），样子和以前一模一样。 */
+  background-position: var(--焦点横屏, center 26%);
   background-repeat: no-repeat;
   z-index: -2;
 }
@@ -331,9 +334,10 @@
 /* 手机竖屏：横屏版是「字在左、人在右」，竖屏没有左右之分 ——
    字铺满宽度、压在下半截，人物露在上半截；遮罩改成从下往上压暗 */
 @media (max-width: 760px) and (orientation: portrait) {
-  /* 原图里小女孩在横向 48% 左右；竖屏时图按高度铺满、两边裁掉，
-     按「(人物位置×图宽 − 半屏宽) ÷ 可移动宽度」算下来 47% 正好把她放在正中 */
-  .首屏图 { background-position: 47% center; }
+  /* 原图里小女孩在横向 48% 左右；竖屏时图按高度铺满、两边裁掉。
+     这个位置现在由后台「网站设置 → 首页封面」的竖屏聚焦点控制，
+     变量没传就退回原来算好的 47% center（实测人物正好在正中）。 */
+  .首屏图 { background-position: var(--焦点竖屏, 47% center); }
   .首屏罩 {
     background:
       linear-gradient(180deg, rgba(14, 22, 34, .5) 0%, transparent 18%, transparent 36%, rgba(14, 22, 34, .55) 62%, rgba(14, 22, 34, .7) 100%);

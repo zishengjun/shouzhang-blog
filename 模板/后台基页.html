@@ -17,21 +17,18 @@
 <link rel="stylesheet" href="{% 版本 '样式/后台.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/后台汽水.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/鼠标.css' %}">
-<link rel="stylesheet" href="{% 版本 '样式/横屏.css' %}">
+{% comment %}横屏.css 只服务已删掉的横屏遮罩弹窗，不再加载（2026-11-25）{% endcomment %}
 {% block 头部 %}{% endblock %}
 </head>
 <body class="后台">
 
-<div class="全站横屏提示" id="全站横屏提示" role="dialog" aria-modal="true" aria-labelledby="全站横屏标题">
-  <div class="全站横屏提示内">
-    <div class="全站横屏图标" aria-hidden="true">📱</div>
-    <h2 class="全站横屏标题" id="全站横屏标题">建议横屏浏览</h2>
-    <p class="全站横屏说明">后台在手机横屏下操作更舒适。点击按钮后，将尝试进入全屏并锁定横屏；如果浏览器不支持，请手动旋转手机。</p>
-    <button class="全站横屏按钮" id="全站进入横屏" type="button">进入横屏模式</button>
-    <button class="全站横屏稍后" id="全站暂不横屏" type="button">暂不，我要继续</button>
-    <p class="全站横屏状态" id="全站横屏状态" aria-live="polite"></p>
-  </div>
-</div>
+{% comment %}
+2026-11-25 删掉了「建议横屏浏览」那个全屏遮罩弹窗。
+后台本来在手机上就是要横屏才好用，但拦一道全屏弹窗把内容全盖住，
+反而什么也干不了；用户要的是「能横就横」，不是「先看一块弹窗」。
+转手机就行，不再主动拦。
+横屏.css 和 全站横屏.js 都是只服务这个弹窗的，一并停用。
+{% endcomment %}
 
 <!-- ============================ 顶栏 ============================ -->
 <header class="顶栏">
@@ -103,69 +100,177 @@
     侧栏收成一个小导航，别把十几个进不去的菜单摆出来让人挨个点着被弹回。
     服务端同样有 要登录 / 要登录一级 把关，这里只是界面收口。
     {% endcomment %}
+    {% comment %}
+    侧栏分组可折叠（2026-11-24）。
+    为什么改：21 个入口分 7 组，实测在 1920x1080 上侧栏内容高 1392px、
+    可视只有 986px —— 溢出 406px，底部「进入前台 / 退出登录」直接被切掉，
+    12 寸笔记本（1366x768）更糟。滚动条能滚但滚完就不知道自己在哪组，
+    所以改成「默认只展开当前页那一组」，其余收成一行标题，点标题打开。
+    为什么默认展开当前组：进来的第一眼必须看见「我在哪」，别的组展开没意义。
+    为什么标题用 <button>：键盘 Tab + Enter 也能开合，div 不行。
+    {% endcomment %}
     {% if request.user.is_staff %}
     <nav class="后导航">
-      <div class="导航组">
-        <a class="后导航项{% if 后台栏目 == '首页' %} 选中{% endif %}" href="{% url '后台首页' %}">后台首页</a>
-        <a class="后导航项{% if 后台栏目 == '写文章' %} 选中{% endif %}" href="{% url '写文章' %}">撰写文章</a>
-        <a class="后导航项{% if 后台栏目 == '内容' %} 选中{% endif %}" href="{% url '后台文章' %}">内容管理</a>
+      <div class="导航组" data-组="写作">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>写作</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '首页' %} 选中{% endif %}" href="{% url '后台首页' %}">后台首页</a>
+          <a class="后导航项{% if 后台栏目 == '写文章' %} 选中{% endif %}" href="{% url '写文章' %}">撰写文章</a>
+          <a class="后导航项{% if 后台栏目 == '内容' %} 选中{% endif %}" href="{% url '后台文章' %}">内容管理</a>
+        </div>
       </div>
 
-      <div class="导航组">
-        <div class="后导航标">分类标签</div>
-        <a class="后导航项{% if 后台栏目 == '分类' %} 选中{% endif %}" href="{% url '后台分类' %}">分类管理</a>
-        <a class="后导航项{% if 后台栏目 == '标签' %} 选中{% endif %}" href="{% url '后台标签' %}">标签管理</a>
+      <div class="导航组" data-组="分类标签">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>分类标签</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '分类' %} 选中{% endif %}" href="{% url '后台分类' %}">分类管理</a>
+          <a class="后导航项{% if 后台栏目 == '标签' %} 选中{% endif %}" href="{% url '后台标签' %}">标签管理</a>
+        </div>
       </div>
 
-      <div class="导航组">
-        <div class="后导航标">互动</div>
-        <a class="后导航项{% if 后台栏目 == '评论' %} 选中{% endif %}" href="{% url '后台评论' %}">
-          评论管理
-          {% if 待审数 %}<span class="角标">{{ 待审数 }}</span>{% endif %}
-        </a>
+      <div class="导航组" data-组="互动">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>互动</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '评论' %} 选中{% endif %}" href="{% url '后台评论' %}">
+            评论管理
+            {% if 待审数 %}<span class="角标">{{ 待审数 }}</span>{% endif %}
+          </a>
+        </div>
       </div>
 
-      <div class="导航组">
-        <div class="后导航标">多媒体</div>
-        <a class="后导航项{% if 后台栏目 == '歌单' %} 选中{% endif %}" href="{% url '后台歌单' %}">歌单管理<small>emo时间</small></a>
-        <a class="后导航项{% if 后台栏目 == '歌单夹' %} 选中{% endif %}" href="{% url '后台歌单夹' %}">歌单分组<small>建歌单</small></a>
-        <a class="后导航项{% if 后台栏目 == '心情分组' %} 选中{% endif %}" href="{% url '后台分组' '心情' %}">心情分组<small>给歌归类</small></a>
-        <a class="后导航项{% if 后台栏目 == '视频' %} 选中{% endif %}" href="{% url '后台视频' %}">视频管理<small>视频推荐</small></a>
-        <a class="后导航项{% if 后台栏目 == '片单分组' %} 选中{% endif %}" href="{% url '后台分组' '片单' %}">片单分组<small>给视频归类</small></a>
-        <a class="后导航项{% if 后台栏目 == '片外收藏' %} 选中{% endif %}" href="{% url '后台片外收藏' %}">片外收藏<small>去原页观看</small></a>
-        <a class="后导航项{% if 后台栏目 == '片外分类' %} 选中{% endif %}" href="{% url '后台片外分类' %}">片外分类<small>整理收藏</small></a>
+      <div class="导航组" data-组="多媒体">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>多媒体</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '歌单' %} 选中{% endif %}" href="{% url '后台歌单' %}">歌单管理<small>emo时间</small></a>
+          <a class="后导航项{% if 后台栏目 == '歌单夹' %} 选中{% endif %}" href="{% url '后台歌单夹' %}">歌单分组<small>建歌单</small></a>
+          <a class="后导航项{% if 后台栏目 == '心情分组' %} 选中{% endif %}" href="{% url '后台分组' '心情' %}">心情分组<small>给歌归类</small></a>
+          <a class="后导航项{% if 后台栏目 == '视频' %} 选中{% endif %}" href="{% url '后台视频' %}">视频管理<small>视频推荐</small></a>
+          <a class="后导航项{% if 后台栏目 == '片单分组' %} 选中{% endif %}" href="{% url '后台分组' '片单' %}">片单分组<small>给视频归类</small></a>
+          <a class="后导航项{% if 后台栏目 == '片外收藏' %} 选中{% endif %}" href="{% url '后台片外收藏' %}">片外收藏<small>去原页观看</small></a>
+          <a class="后导航项{% if 后台栏目 == '片外分类' %} 选中{% endif %}" href="{% url '后台片外分类' %}">片外分类<small>整理收藏</small></a>
+        </div>
       </div>
 
-      <div class="导航组">
-        <div class="后导航标">安利</div>
-        <a class="后导航项{% if 后台栏目 == '安利' %} 选中{% endif %}" href="{% url '后台安利' %}">安利管理<small>收藏 · 友链</small></a>
-        <a class="后导航项{% if 后台栏目 == '安利分类' %} 选中{% endif %}" href="{% url '安利分类管理' %}">安利分类<small>收藏的抽屉</small></a>
+      <div class="导航组" data-组="手账">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>手账</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          {% comment %}
+          照片墙上传页（写/照片墙/）一直都在，函数和模板都写好了，
+          但导航里从来没挂入口 —— 站长在后台找不到，以为这个功能没做。
+          {% endcomment %}
+          <a class="后导航项{% if 后台栏目 == '照片墙' %} 选中{% endif %}" href="{% url '后台照片墙' %}">照片墙<small>传照片</small></a>
+          <a class="后导航项{% if 后台栏目 == '手账' %} 选中{% endif %}" href="{% url '后台手账' %}">手账排版<small>拖着摆位置</small></a>
+        </div>
       </div>
 
-      <div class="导航组">
-        <div class="后导航标">用户</div>
-        <a class="后导航项{% if 后台栏目 == '用户等级' %} 选中{% endif %}" href="{% url '用户等级管理' %}">用户等级<small>授权一级</small></a>
+      <div class="导航组" data-组="安利">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>安利</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '安利' %} 选中{% endif %}" href="{% url '后台安利' %}">安利管理<small>收藏 · 友链</small></a>
+          <a class="后导航项{% if 后台栏目 == '安利分类' %} 选中{% endif %}" href="{% url '安利分类管理' %}">安利分类<small>收藏的抽屉</small></a>
+        </div>
       </div>
 
-      <div class="导航组">
-        <div class="后导航标">站点</div>
-        <a class="后导航项{% if 后台栏目 == '空间应用' %} 选中{% endif %}" href="{% url '空间应用管理' %}">空间应用<small>商店货架</small></a>
-        <a class="后导航项{% if 后台栏目 == '附件' %} 选中{% endif %}" href="{% url '附件管理' %}">附件管理</a>
-        <a class="后导航项{% if 后台栏目 == '写作接口' %} 选中{% endif %}" href="{% url '写作接口管理' %}">写作接口<small>给 AI 的网址</small></a>
-        <a class="后导航项{% if 后台栏目 == '设置' %} 选中{% endif %}" href="{% url '后台设置' %}">网站设置</a>
-        <a class="后导航项{% if 后台栏目 == '个人' %} 选中{% endif %}" href="{% url '后台个人' %}">个人中心</a>
+      <div class="导航组" data-组="用户">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>用户</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '用户等级' %} 选中{% endif %}" href="{% url '用户等级管理' %}">用户等级<small>授权一级</small></a>
+        </div>
+      </div>
+
+      <div class="导航组" data-组="空间">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>空间</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          {% comment %}
+          2026-11-27 补的入口：留言审核页早就做好了（/写/留言审核/），
+          但侧栏一直没有链接 —— 站长只能靠记网址进去，等于没有。
+
+          ★ 2026-11-28：这里原先还挂了一个「照片墙 · 站长传图」，
+            和「手帐」组里那个指向的是同一个地址。结果是：一进照片墙后台，
+            侧栏两个「照片墙」同时高亮，用户看着就问「为什么有两个地方有照片墙」。
+            删掉这边这个，照片墙只从「手帐」组进。
+          {% endcomment %}
+          <a class="后导航项{% if 后台栏目 == '留言审核' %} 选中{% endif %}" href="{% url '后台留言审核' %}">
+            留言审核
+            {% if 纸条待审数 %}<span class="角标">{{ 纸条待审数 }}</span>{% endif %}
+          </a>
+        </div>
+      </div>
+
+      <div class="导航组" data-组="站点">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>站点</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '空间应用' %} 选中{% endif %}" href="{% url '空间应用管理' %}">空间应用<small>商店货架</small></a>
+          <a class="后导航项{% if 后台栏目 == '附件' %} 选中{% endif %}" href="{% url '附件管理' %}">附件管理</a>
+          <a class="后导航项{% if 后台栏目 == '写作接口' %} 选中{% endif %}" href="{% url '写作接口管理' %}">写作接口<small>给 AI 的网址</small></a>
+          <a class="后导航项{% if 后台栏目 == '设置' %} 选中{% endif %}" href="{% url '后台设置' %}">网站设置</a>
+          <a class="后导航项{% if 后台栏目 == '个人' %} 选中{% endif %}" href="{% url '后台个人' %}">个人中心</a>
+        </div>
       </div>
     </nav>
     {% else %}
-    {# 一级用户的小导航：只有安利那几页 #}
+    {% comment %}
+    一级用户的小导航：安利那几页 + 视频/歌单（只读）。
+    为什么把视频和歌单也放进来：用户要「视频推荐和音乐播放也有一个站长和
+    一级权限用户可以看的地方，就像安利的那个一样」。
+    <small>里有意识地标「只看」—— 免得点进去发现没有编辑按钮还以为是坏了。
+    {% endcomment %}
     <nav class="后导航">
-      <div class="导航组">
-        <div class="后导航标">安利</div>
-        <a class="后导航项{% if 后台栏目 == '安利' %} 选中{% endif %}" href="{% url '后台安利' %}">安利管理<small>收藏 · 友链</small></a>
-        <a class="后导航项{% if 后台栏目 == '安利分类' %} 选中{% endif %}" href="{% url '安利分类管理' %}">安利分类<small>收藏的抽屉</small></a>
+      <div class="导航组" data-组="安利">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>安利</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '安利' %} 选中{% endif %}" href="{% url '后台安利' %}">安利管理<small>收藏 · 友链</small></a>
+          <a class="后导航项{% if 后台栏目 == '安利分类' %} 选中{% endif %}" href="{% url '安利分类管理' %}">安利分类<small>收藏的抽屉</small></a>
+        </div>
       </div>
-      <div class="导航组">
-        <a class="后导航项" href="{% url '我的账户' %}">我的账户</a>
+      <div class="导航组" data-组="多媒体">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>多媒体</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项{% if 后台栏目 == '歌单' %} 选中{% endif %}" href="{% url '后台歌单' %}">歌单管理<small>只看</small></a>
+          <a class="后导航项{% if 后台栏目 == '视频' %} 选中{% endif %}" href="{% url '后台视频' %}">视频管理<small>只看</small></a>
+        </div>
+      </div>
+      <div class="导航组" data-组="我的">
+        <button class="后导航标" type="button" aria-expanded="true">
+          <span>我的</span>
+          <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="导航项们">
+          <a class="后导航项" href="{% url '我的账户' %}">我的账户</a>
+        </div>
       </div>
     </nav>
     {% endif %}
@@ -198,9 +303,8 @@
 
 </div>
 
-<script src="{% static '脚本/后台.js' %}?v=3"></script>
+<script src="{% 版本 '脚本/后台.js' %}"></script>
 {% block 脚本 %}{% endblock %}
-<script src="{% static '脚本/鼠标.js' %}?v=4"></script>
-<script src="{% static '脚本/全站横屏.js' %}?v=1"></script>
+<script src="{% 版本 '脚本/鼠标.js' %}"></script>
 </body>
 </html>

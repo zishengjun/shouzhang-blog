@@ -1,0 +1,1524 @@
+/* ============================================================
+   照片墙 = 复古手账本跨页（Scrapbook / Junk Journal）
+
+   这一版是把已经做完的那张成品设计稿（手账_跨页.html，1500x900 = 5:3）
+   原样搬进站点。用户的话：「把做完的这份移过去就行了，之前的不要了」。
+
+   所以这里的原则是**不改设计**：
+     · 画布固定 1500 x 900，所有坐标沿用设计稿的百分比/像素，一个都不重算
+     · 缩放交给 照片跨页.js 用 transform:scale 等比缩 —— 画布比容器宽就缩小，
+       这样设计稿里每个 px 都原样生效，不会因为换算引入偏差
+     · 只有照片是数据驱动的（从数据库读），其余装饰全是死的装饰
+
+   所有选择器都挂在 .照片跨页 下面：
+     设计稿里的 .拍立得 / .胶带 / .手写 / .标签 这些是很普通的名字，
+     站里 基础.css、组件.css、手帐.css 都是全站加载的，
+     不作用域限制早晚会撞（撞了就是别处样式莫名其妙变了）。
+
+   坐标约定（沿用设计稿）：
+     画布左上角 (0,0)，x 向右、y 向下，都是占画布宽高的百分比。
+     「中缝」在 x = 48%，左右两页的元素一律不越过它。
+   ============================================================ */
+
+.照片跨页 {
+  /* ---- 设计稿调色板，原样照搬 ---- */
+  --纸色: #F7F3E8;          /* 奶油米白 */
+  --卡其: #D8B98F;          /* 卡其/牛皮纸衬底 */
+  --卡其深: #C9A472;        /* 更深一档的牛皮纸 */
+  --和纸: #EADFC6;          /* 半透明和纸胶带 */
+  --拍立得白: #FCFAF4;      /* 拍立得白框 */
+  --墨: #2E2B27;            /* 深墨棕黑 */
+  --墨淡: #5A5248;
+  --宋: "SimSun", "Songti SC", "STSong", "宋体", serif;
+  --楷: "KaiTi", "STKaiti", "楷体", serif;
+
+  /* 纸纹图由模板注入（模板才知道静态/媒体地址） */
+  --纸纹图: none;
+
+  /* 这一页永远不滚：缩放按容器宽高算好了，装得下。
+     禁掉 overflow 是最后一道保险 —— 万一某次算得差几像素，
+     宁可裁掉一点影子，也不要冒出滚动条（用户明确说不能滚）。 */
+  overflow: hidden;
+  display: block;
+  padding: 0;
+}
+
+/* ---------------------------------------------------------- 缩放外套
+   外套只负责「占地」：它的高度 = 画布缩放后的实际高度，
+   否则缩放后的画布会留下一条空白（transform 不改变布局尺寸）。
+   高度由 JS 写进 --跨页高。
+
+   overflow 必须是 visible：
+     书的投影、以及露在纸外面那几层纸边，都要画到外套轮廓外面去。
+     设成 hidden 会把影子切掉，边缘就成了一刀齐的纸片，不像一本书。 */
+.照片跨页 .跨页外 {
+  position: relative;
+  width: 100%;
+  height: var(--跨页高, auto);
+  overflow: visible;
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------- 画布
+   这一版的重点是「让它真的像一本书」。
+
+   用户说：「这本书感觉怪怪的，说是书但感觉又不像是书」。
+   看了截图才想明白问题在哪 —— 我一直只画了「一张长方形的纸」：
+     · 左右两页一样亮、一样平 → 读者看到的是一张纸，不是两页
+     · 中缝只有 1px 一条线，太弱，撑不起「对折」这件事
+     · 书口（外缘）只是软渐变，看不到一沓纸的边
+     · 四个角一样圆，不像纸张堆叠起来的外形
+
+   真书摊开放在桌上（俯视）是这样的：
+     ① 中缝是一道**深下去的槽**，槽底最暗，两边各有一段渐亮
+     ② 两页从书脊往外**微微拱起来** → 靠书脊一段暗，再往外有一条亮带
+     ③ 四条外缘都能看到**一沓纸的边**（一道道细线），右边最明显
+     ④ 外缘的角比内侧圆（纸叠起来那儿会鼓）
+   这些全部靠 background 的多层渐变 + box-shadow 做出来，
+   不动任何一个元素的坐标 —— 设计稿的位置一个都没改。
+   为什么不用 border：border 会占内容尺寸，把 1500x900 挤小。 */
+.照片跨页 .跨页 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1500px;
+  height: 900px;
+  background:
+    /* ① 中缝那道深槽：槽底 47.9%~48.1% 最暗，两侧各拉一段渐亮 */
+    linear-gradient(90deg,
+      transparent 0 26%,
+      rgba(118, 96, 66, .05) 38%,
+      rgba(110, 88, 58, .17) 46.2%,
+      rgba(94, 73, 44, .34) 47.9%,
+      rgba(94, 73, 44, .34) 48.1%,
+      rgba(110, 88, 58, .17) 49.8%,
+      rgba(118, 96, 66, .05) 60%,
+      transparent 72%),
+    /* ② 两页从书脊往外拱起：离中缝一段距离处的**亮带**（受光面）。
+       太弱就白做了 —— 第一版给 .16 / .05，截图上看不出有弧度，
+       所以这里加强到 .3 / .12，并且把亮带拉宽一点。 */
+    linear-gradient(90deg,
+      transparent 0 31%,
+      rgba(255, 255, 255, .3) 39%,
+      rgba(255, 255, 255, .12) 44%,
+      transparent 47%),
+    linear-gradient(270deg,
+      transparent 0 31%,
+      rgba(255, 255, 255, .3) 39%,
+      rgba(255, 255, 255, .12) 44%,
+      transparent 47%),
+    /* ③ 四条外缘的一沓纸边（俯视时看到书页侧面的细线） */
+    repeating-linear-gradient(90deg,
+      rgba(146, 124, 92, .26) 0 1px, transparent 1px 2.4px) right top / 8px 100% no-repeat,
+    repeating-linear-gradient(270deg,
+      rgba(146, 124, 92, .26) 0 1px, transparent 1px 2.4px) left top / 8px 100% no-repeat,
+    repeating-linear-gradient(0deg,
+      rgba(146, 124, 92, .26) 0 1px, transparent 1px 2.4px) left bottom / 100% 8px no-repeat,
+    repeating-linear-gradient(180deg,
+      rgba(146, 124, 92, .2) 0 1px, transparent 1px 2.4px) left top / 100% 8px no-repeat,
+    /* ④ 底色 */
+    var(--纸色);
+  /* 内容（纸纹、照片、涂鸦）一律裁在纸内 —— 圆角要露出纸色 */
+  overflow: hidden;
+  /* 外缘的角比内侧圆一点：纸叠起来那儿会鼓 */
+  border-radius: 12px;
+  transform-origin: 0 0;
+  transform: scale(var(--跨页缩, 1));
+  box-shadow:
+    /* 一条贴边的高光 / 一条贴边的暗线，压出纸的厚度 */
+    inset 0 1px 0 rgba(255, 255, 255, .8),
+    inset 1px 0 0 rgba(255, 255, 255, .45),
+    inset -1px 0 0 rgba(190, 170, 138, .5),
+    inset 0 -1px 0 rgba(190, 170, 138, .55),
+    /* 底下那一沓纸：只留 3 层。
+       踩过 —— 原来错开 8px 画了 8 层，那 8px 是画在画布**外面**的，
+       于是「看得见的书边」比画布实际边缘还往外 8px，
+       贴在最右缘的索引贴就显得没顶到边、悬在里面一点（用户说「怪怪的」）。
+       现在只留 3px 的一点凸起，加书口内部那几道纸边线，厚度感够，也不再骗眼睛。 */
+    1px 1px 0 0 #ecdfc8,
+    2px 2px 0 0 #dccdae,
+    3px 3px 0 0 #cbb994,
+    /* 书压在桌面上的近影 */
+    0 4px 8px rgba(60, 45, 20, .2),
+    /* 摊开的书整体投在桌上的大影子 */
+    0 24px 48px -14px rgba(60, 45, 20, .36),
+    0 48px 88px -34px rgba(60, 45, 20, .32);
+}
+
+/* 纸面上的两道「翻口」：
+   左右两页朝外的那一条，用极浅的渐变做出纸被翻开时微微翘起的弧度。
+   这一层必须压在纸纹上面、照片下面（z-index 3），否则会盖住照片。 */
+.照片跨页 .跨页::before,
+.照片跨页 .跨页::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 34px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.照片跨页 .跨页::before {
+  left: 0;
+  border-radius: 6px 0 0 6px;
+  background: linear-gradient(90deg,
+    rgba(190, 172, 140, .26) 0,
+    rgba(190, 172, 140, .1) 40%,
+    transparent 100%);
+}
+
+.照片跨页 .跨页::after {
+  right: 0;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(270deg,
+    rgba(190, 172, 140, .26) 0,
+    rgba(190, 172, 140, .1) 40%,
+    transparent 100%);
+}
+
+/* 纸纹：铺满整张画布，压在内容底下 */
+.照片跨页 .纸纹 {
+  position: absolute;
+  inset: 0;
+  background-image: var(--纸纹图);
+  background-size: 700px 700px;
+  opacity: .55;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 四周细线圆角内框。
+   ★ z-index 从 60 降到 50：
+     踩过 —— 它原来是 60，比书控件（55）高，于是那道印刷细线**画在索引贴上面**，
+     索引贴像被一根线穿过去，看着像没贴牢。
+     50 仍然高于照片（照片最高约 16、涂鸦 35），不影响它作为「印刷边框」的本意，
+     只是不再压住控件。 */
+.照片跨页 .内框 {
+  position: absolute;
+  inset: 14px;
+  border: 1px solid rgba(120, 102, 78, .30);
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* 左上角的圆形页码章。
+   设计稿里它是「被纸边切掉一半」的，看起来像印坏了 —— 用户明确说不要。
+   现在改成**完整的一个圆**，整个落在纸内，离纸边留出内框的距离。
+   做成图章的样子：外圈粗黑线 + 里面一圈虚线 + 中间一个数字。
+   z-index 62：压在纸纹和照片上面，但低于右上角那些操作按钮。 */
+.照片跨页 .页环 {
+  position: absolute;
+  left: 26px;
+  top: 26px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid #2b2823;
+  opacity: .82;
+  z-index: 62;
+  pointer-events: none;
+  /* 图章是盖上去的，边缘不该太干净 —— 一点极轻微的内阴影做出油墨 */
+  box-shadow: inset 0 0 0 1px rgba(43, 40, 35, .3);
+  /* 盖歪一点才像手盖的 */
+  transform: rotate(-9deg);
+}
+
+/* 里面那圈虚线 */
+.照片跨页 .页环::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  border: 1px dashed rgba(43, 40, 35, .55);
+}
+
+/* 章里的数字 */
+.照片跨页 .页环::before {
+  content: "01";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--宋);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: #2b2823;
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------- 中缝（书脊的凹槽）
+   原来只有 1px 一条线 —— 那是「画了条线」，不是「折进去了」。
+   真书对折处是一道深槽：槽底最暗、两侧各有一段渐亮的过渡，
+   而且槽本身有宽度（纸弯下去占的那几像素）。
+   所以这里：槽体 4px + 两侧各 62px 的渐变，中间再叠一条最深的芯。 */
+.照片跨页 .中缝 {
+  position: absolute;
+  left: 48%;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  margin-left: -2px;
+  background: linear-gradient(180deg,
+    rgba(116, 94, 64, .18) 0%,
+    rgba(84, 64, 38, .52) 12%,
+    rgba(74, 56, 32, .6) 50%,
+    rgba(84, 64, 38, .52) 88%,
+    rgba(116, 94, 64, .18) 100%);
+  z-index: 40;
+  pointer-events: none;
+}
+
+/* 中缝两侧的凹槽阴影 */
+.照片跨页 .中缝::before,
+.照片跨页 .中缝::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 62px;
+}
+
+.照片跨页 .中缝::before {
+  right: 4px;
+  background: linear-gradient(90deg, transparent, rgba(104, 82, 52, .26));
+}
+
+.照片跨页 .中缝::after {
+  left: 4px;
+  background: linear-gradient(270deg, transparent, rgba(104, 82, 52, .26));
+}
+
+/* 右页中缝旁的点阵网格纹。
+   点太密太小会渲染不出来（0.9px 圆点、9px 间距那版几乎看不见），
+   所以这里 1.25px 圆点、13px 间距。 */
+.照片跨页 .点阵 {
+  position: absolute;
+  left: 49.3%;
+  top: 3%;
+  width: 10.6%;
+  height: 94%;
+  background-image: radial-gradient(circle, rgba(140, 126, 104, .55) 1.25px, transparent 1.6px);
+  background-size: 13px 13px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
+          mask-image: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ============================================================
+   通用纸片 / 胶带
+   ============================================================ */
+.照片跨页 .片 {
+  position: absolute;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .16),
+              0 3px 9px -4px rgba(70, 55, 35, .26);
+}
+
+/* 卡其衬纸：哑光纸纤维 */
+.照片跨页 .卡其衬 {
+  position: absolute;
+  background: var(--卡其);
+  background-image:
+    repeating-linear-gradient(92deg, rgba(255, 255, 255, .10) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(4deg, rgba(120, 92, 52, .07) 0 1px, transparent 1px 4px);
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .16),
+              0 8px 16px -8px rgba(70, 55, 35, .34);
+  z-index: 2;
+}
+
+/* 半透明和纸胶带：有纤维、毛边。
+   底色用 #E3D6B4 + 整块 .82 不透明度 —— 实际观感约等于 55% 的和纸压在纸上，
+   既看得见，又能透出底下的纹理。 */
+.照片跨页 .胶带 {
+  position: absolute;
+  background:
+    repeating-linear-gradient(96deg, rgba(255, 255, 255, .62) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(6deg, rgba(168, 150, 110, .28) 0 1px, transparent 1px 4px),
+    rgba(227, 214, 180, .82);
+  box-shadow: 0 1px 3px rgba(90, 74, 50, .22);
+  z-index: 30;
+  pointer-events: none;
+  /* 毛边：两端切出细小锯齿 */
+  clip-path: polygon(
+    0% 6%, 2% 0%, 5% 5%, 8% 1%, 11% 6%, 14% 0%, 17% 5%, 20% 1%,
+    23% 6%, 26% 0%, 29% 5%, 32% 1%, 35% 6%, 38% 0%, 41% 5%, 44% 1%,
+    47% 6%, 50% 0%, 53% 5%, 56% 1%, 59% 6%, 62% 0%, 65% 5%, 68% 1%,
+    71% 6%, 74% 0%, 77% 5%, 80% 1%, 83% 6%, 86% 0%, 89% 5%, 92% 1%,
+    95% 6%, 98% 0%, 100% 5%,
+    100% 94%, 98% 100%, 95% 95%, 92% 99%, 89% 94%, 86% 100%, 83% 95%,
+    80% 99%, 77% 94%, 74% 100%, 71% 95%, 68% 99%, 65% 94%, 62% 100%,
+    59% 95%, 56% 99%, 53% 94%, 50% 100%, 47% 95%, 44% 99%, 41% 94%,
+    38% 100%, 35% 95%, 32% 99%, 29% 94%, 26% 100%, 23% 95%, 20% 99%,
+    17% 94%, 14% 100%, 11% 95%, 8% 99%, 5% 94%, 2% 100%, 0% 95%);
+}
+
+/* ---------------------------------------------------------- 拍立得 */
+.照片跨页 .拍立得 {
+  position: absolute;
+  background: var(--拍立得白);
+  padding: 9px 9px 46px;      /* 下沿白边明显更宽，用来写标题 */
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .18),
+              0 9px 20px -9px rgba(70, 55, 35, .36);
+}
+
+.照片跨页 .拍立得 img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(.92) contrast(.97);
+}
+
+.照片跨页 .拍立得 .图框 {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #cfc7b6;
+}
+
+/* 标题：宋体、中等字重、字距略松、居中 */
+.照片跨页 .拍立得 .题 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 11px;
+  text-align: center;
+  font-family: var(--宋);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  color: var(--墨);
+  text-indent: .14em;      /* 抵消最后一字的字距，视觉才真居中 */
+}
+
+/* 手写体标题（右下那张用） */
+.照片跨页 .拍立得 .题.手写 {
+  font-family: var(--楷);
+  font-weight: 400;
+  letter-spacing: .04em;
+  font-size: 18px;
+  transform: rotate(-1.4deg);
+  text-indent: 0;
+}
+
+/* ---------------------------------------------------------- 手写文字 */
+.照片跨页 .手写 {
+  font-family: var(--楷);
+  color: #26231f;
+  line-height: 1.62;
+  letter-spacing: .02em;
+}
+
+/* 撕边便签：上下边缘做毛边。
+   锯齿做在上下两条边（不是左右）—— 撕纸的毛口本来就在横边上，
+   左右也切的话会变成「邮票」而不是「撕下来的纸条」。 */
+.照片跨页 .撕边 {
+  position: absolute;
+  background: #FCFAF6;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .14),
+              0 4px 10px -5px rgba(70, 55, 35, .24);
+  clip-path: polygon(
+    0% 0%, 4% 3.5%, 8% 0%, 12% 4%, 16% 0%, 20% 3.5%, 24% 0%, 28% 4%,
+    32% 0%, 36% 3.5%, 40% 0%, 44% 4%, 48% 0%, 52% 3.5%, 56% 0%, 60% 4%,
+    64% 0%, 68% 3.5%, 72% 0%, 76% 4%, 80% 0%, 84% 3.5%, 88% 0%, 92% 4%,
+    96% 0%, 100% 3.5%,
+    100% 100%, 96% 96.5%, 92% 100%, 88% 96%, 84% 100%, 80% 96.5%,
+    76% 100%, 72% 96%, 68% 100%, 64% 96.5%, 60% 100%, 56% 96%, 52% 100%,
+    48% 96.5%, 44% 100%, 40% 96%, 36% 100%, 32% 96.5%, 28% 100%,
+    24% 96%, 20% 100%, 16% 96.5%, 12% 100%, 8% 96%, 4% 100%, 0% 96.5%);
+}
+
+/* ---------------------------------------------------------- 涂鸦（手绘线条） */
+.照片跨页 .涂鸦 {
+  position: absolute;
+  z-index: 35;
+  pointer-events: none;
+  stroke: #3a352d;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .82;
+}
+
+/* ============================================================
+   右页上部：白色底纸 + 小卡拼贴
+   ============================================================ */
+.照片跨页 .底纸 {
+  position: absolute;
+  left: 73%;
+  top: 3%;
+  width: 19%;
+  height: 22%;
+  background: #FDFBF6;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .14),
+              0 7px 16px -7px rgba(70, 55, 35, .28);
+  transform: rotate(-.6deg);
+  z-index: 5;
+}
+
+.照片跨页 .小卡 {
+  position: absolute;
+  background: #FCFAF4;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .16),
+              0 3px 7px -3px rgba(70, 55, 35, .26);
+}
+
+.照片跨页 .小卡 img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.照片跨页 .小卡 .字卡 {
+  width: 100%;
+  height: 100%;
+  padding: 4px 5px;
+  font-family: var(--楷);
+  font-size: 7.5px;
+  line-height: 1.5;
+  color: #3a352d;
+  background: #F6F1E4;
+  overflow: hidden;
+}
+
+/* 手写笔记卡里的圆点项目符号 */
+.照片跨页 .小卡 .字卡 i {
+  font-style: normal;
+  margin-right: 2px;
+  font-size: 8px;
+}
+
+/* 标本卡：横线 + 一小段印刷说明 */
+.照片跨页 .小卡 .标本卡 {
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  background: #FBF8EF;
+  background-image: repeating-linear-gradient(180deg, transparent 0 9px, rgba(120, 110, 90, .22) 9px 10px);
+}
+
+.照片跨页 .小卡 .标本卡 b {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--宋);
+  font-size: 5.6px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: #5b5346;
+  line-height: 1.35;
+}
+
+/* ---------------------------------------------------------- 左页底部手写日期 */
+.照片跨页 .页脚手写 {
+  position: absolute;
+  left: 8.5%;
+  top: 88.5%;
+  font-family: var(--楷);
+  font-size: 15px;
+  color: #33302a;
+  letter-spacing: .04em;
+  transform: rotate(-1.1deg);
+  z-index: 6;
+}
+
+/* 竖排窄纸条（左边缘）：高度贴着文字走，不留一大截空白 */
+.照片跨页 .竖条 {
+  position: absolute;
+  left: 2.2%;
+  top: 52%;
+  width: 3.4%;
+  height: 9.4%;
+  background: #FDFBF6;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .16),
+              0 4px 10px -5px rgba(70, 55, 35, .26);
+  z-index: 9;
+  transform: rotate(-1.6deg);
+  clip-path: polygon(0% 0%, 100% 1.5%, 100% 98.5%, 0% 100%);
+}
+
+.照片跨页 .竖条 .竖字 {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: var(--楷);
+  font-size: 11.5px;
+  line-height: 1.42;
+  letter-spacing: .1em;
+  color: #2f2b25;
+  padding: 6px 0 0 3px;
+}
+
+/* ---------------------------------------------------------- 筛选时被隐藏的照片位
+   用 visibility 而不是 display:none：
+   这些元素是 absolute 定位的，display 一改就不占位，
+   但它本来就不占位，用 visibility 只是「看不见但位置还在」，
+   避免切换时旁边的小纸条（胶带、便签）跟着跳。
+   实际上胶带便签是独立元素、位置死的，所以也一并隐藏。 */
+.照片跨页 .位.藏,
+.照片跨页 .附.藏 {
+  visibility: hidden;
+}
+
+/* 照片还没加载出来时先占住位置，别让版面闪一下 */
+.照片跨页 .拍立得 img,
+.照片跨页 .片 img {
+  background: #d8d2c4;
+}
+
+
+/* ============================================================
+   ★ 第五版：控件不是「放进去的」，而是**书本来就该有的东西**
+
+   用户连着三轮把方向说清楚了：
+     「所有东西要嵌入书本里面，不要都开」
+     「我要的是全部塞到书里面不是外面你还是塞到外面去了」
+     「分类可以用标签索引贴呀，翻页在左右弄个折角提示可以翻页呀，
+       搜索和跳转……要融入进去，不要弄的这么硬……创新一点，就像一本真正的书」
+
+   前三版的问题是：我在「网页控件」外面套了张书皮 ——
+   一排横着的胶囊按钮（相册条）、一个搜索框、一个分页器，
+   只是把它们挪到纸的坐标里，本质上还是网页控件。
+
+   这一版换思路：**先想真书怎么用，再找对应的东西**。
+     分类  → 书口上一叠凸出来的**索引贴**（真字典、真手账都是这样，
+             竖着写分类名，一叠错开，摸到哪张翻哪本）
+     翻页  → 左右下角的**折角**（书角卷起来＝下一页，
+             翻到头了角就是平的，不用写「没有下一页」）
+     跳页  → 页脚的**页码**（真书每页脚上印着页码 ——
+             这里的页码本身就是输入框，点它改数字，回车就翻过去）
+     搜索  → 中缝顶上的**书签丝带**（抽出来是一张写着「在书里找」的纸条）
+     结果  → 翻出来的**目录页**（印成真书目录：名字 ······ 分类 · 页码）
+
+   所以这一版没有「按钮」，只有书的零件。
+   全部绝对定位在 1500x900 画布内，跟画布一起缩放，外面什么都没有。
+   ============================================================ */
+.照片跨页 {
+  position: relative;
+  /* 书不能「浮在白底上」—— 那是它最不像书的地方之一。
+     这里铺一层很淡的暖色晕影当桌面：中间偏亮（书在那儿）、
+     四周略暗。加一层极淡的经纬织纹（两道 repeating 渐变交叉），
+     桌面就不是一块死板的渐变色，书压上去才像摆在桌上。
+
+     为什么织纹只给到 .018 那么淡：
+     一旦看得出来是「格子」，就变成餐布了；要的是「隐约有材质」。 */
+  background:
+    linear-gradient(90deg, rgba(120, 100, 70, .018) 0 1px, transparent 1px 3px),
+    linear-gradient(0deg, rgba(120, 100, 70, .018) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 82% 68% at 50% 43%,
+      #F7F2E7 0%,
+      #EFE8D8 56%,
+      #E4DBC6 100%);
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  display: block;
+}
+
+/* 书的零件：统一绝对定位，坐标由内联 style 给（百分比） */
+.照片跨页 .书控件 {
+  position: absolute;
+  z-index: 55;
+}
+
+/* ============================================================
+   一、书口索引贴（分类）
+   ------------------------------------------------------------
+   ★ 第六版：贴子要**从书页之间探出来**，不是贴在纸面上。
+
+   用户原话：「感觉不像标签索引贴呀，感觉全部都是黏在第一页」。
+
+   前几版都错在同一件事上：我把贴子整块画在纸**面上**（浮在纸上面、带个软影），
+   那看起来就是「一张贴在书页上的便签」。
+   真书的索引贴是**夹在两页之间的**：内侧那大半截被纸压住看不见，
+   只有外面一小截探出书口。这个「被压住」才是索引贴的辨识特征。
+
+   做法（纯靠层叠顺序，不需要 3D）：
+     · .索引贴 放在画布前面、z-index 负值 → 它被画在画布**底下**
+     · 贴子右侧伸到画布外 26px → 那截露在桌面上
+     · 内侧 36px 被不透明的纸盖住 → 自动消失
+   于是看到的就只剩探出来那一小截，和真书一模一样。
+
+   为什么这块不在画布里：画布是 overflow:hidden，伸不出去。
+   所以它挂在 .跨页外 上，用同一套 scale + --跨页左 对齐画布。
+   ============================================================ */
+.照片跨页 .索引贴 {
+  position: absolute;
+  /* --跨页左 / --跨页缩 由 照片跨页.js 写进来，和画布保持同一套坐标 */
+  left: var(--跨页左, 0px);
+  top: 0;
+  width: 1500px;
+  height: 900px;
+  transform-origin: 0 0;
+  transform: scale(var(--跨页缩, 1));
+  /* ★ 这里**不能**用 z-index: -1。
+     踩过 —— 负值会让它退到最近的层叠上下文里所有「正常内容」的后面，
+     连 .照片跨页 自己的桌面底色都盖在它上面，结果整叠索引贴完全看不见。
+     正确的做法是不设 z-index：靠 DOM 顺序即可 ——
+     这块写在 .跨页 前面，画布后画，纸自然压在贴子上面，
+     贴子只在伸出画布那 26px 的位置露出来。 */
+  overflow: visible;
+  /* 容器本身不挡鼠标，只有贴子可点 */
+  pointer-events: none;
+}
+
+.照片跨页 .索引签 {
+  position: absolute;
+  /* 右缘伸出画布 32px。宽度 62px，所以内侧 30px 在纸下面，看不见。 */
+  right: -32px;
+  width: 62px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  /* 文字靠右：露出来的那 32px 才装得下，还要离纸边留一点空 */
+  justify-content: flex-end;
+  padding: 0 6px 0 0;
+  border-radius: 8px;
+  background: #F7F2E5;
+  border: 1px solid rgba(140, 120, 92, .4);
+  /* 贴子插在两页之间，纸的边缘会在贴子上压出一道影 —— 用左侧内影模拟 */
+  box-shadow: inset 7px 0 9px -7px rgba(80, 64, 40, .55),
+              0 3px 7px -3px rgba(60, 45, 20, .4);
+  text-decoration: none;
+  color: #4a423e;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: right .18s cubic-bezier(.2, .8, .25, 1),
+              background .16s, box-shadow .16s;
+}
+
+/* 贴子上那两个字。
+   宽度卡在 22px：一次只放得下一个字，于是自然上下叠起来，
+   又刚好落在探出的那 26px 里。 */
+.照片跨页 .索引名 {
+  display: block;
+  width: 22px;
+  font-family: var(--宋);
+  font-size: 14px;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-align: center;
+  word-break: break-all;
+}
+
+/* 鼠标靠近：往外抽一点 */
+.照片跨页 .索引签:hover {
+  right: -40px;
+  background: #FFFCF2;
+}
+
+/* 当前这本：伸得更多 + 卡其色 + 字重加粗 —— 就是「被你抽出来的那张」 */
+.照片跨页 .索引签.当前 {
+  right: -42px;
+  background: #E9CDA9;
+  color: #38301f;
+  font-weight: 700;
+  border-color: rgba(150, 120, 80, .62);
+  box-shadow: inset 7px 0 9px -7px rgba(80, 64, 40, .6),
+              0 4px 9px -3px rgba(60, 45, 20, .46);
+}
+
+/* ============================================================
+   二、折角（翻页）
+   ------------------------------------------------------------
+   这一块要看起来「就是书角卷起来了」，不能像按钮，所以：
+     · 三角形，不是矩形
+     · 卷起来那一面用略浅的纸背色 + 一道沿对角线的阴影
+     · 平时很淡（几乎是纸上的一道褶），鼠标靠近才抬起来
+
+   左下角：顶点是 (0,0) 那个角 → polygon(0 0, 100% 100%, 0 100%)
+   右下角：顶点是 (100%,100%) → polygon(0 100%, 100% 0, 100% 100%)
+   ============================================================ */
+/* 折角（翻页）—— **复用站里现成的那套翻页角**（静态/样式/书.css 的 .书角）
+
+   用户提醒得对：站里本来就有翻页角，还有它的悬停放大特效，
+   我却在这儿从零画了个三角色块 —— 结果又假又怪。
+   现在直接把 .书角 的做法搬进来（换名字、改成绝对定位）：
+
+   原理（书.css 里的注释写得很准，这里照搬）：
+     一个正方形，沿「左下 → 右上」的对角线折：
+       右下那一半 —— 角折走了，露出底下的那一页
+       左上那一半 —— 折过来的纸背，压在纸面上，带一道折痕阴影
+   所以只需要两个渐变 + 一个 drop-shadow，不需要真的画三角形：
+     ::after  linear-gradient(315deg, #e3d7bc 0 50%, transparent 50%)
+              → 右下那半块 = 露出来的底页（比纸深一点，像下一张纸）
+     ::before linear-gradient(135deg, #fcf8ee 0 50%, transparent 50%)
+              → 左上那半块 = 折过来的纸背（接近纸白）
+              再叠一道 135deg 的极窄暗带（34%~50%）当折痕
+              ＋ drop-shadow(-2px -2px) 让纸背离开纸面
+
+   特效同样搬过来：
+     · 鼠标靠近时整个角从 --角 长到 --角大（这里是 52px → 92px），
+       用 cubic-bezier(.2,.8,.25,1) 的缓动 —— 角「张开」的手感就是它
+     · 旁边浮一个小标签说明这一下翻到哪
+   ============================================================ */
+.照片跨页 .折角 {
+  /* 画布固定 1500x900，整张会被缩到 0.3~0.95 倍。
+     站里正版书角是 34px（屏幕上），这里按 0.94 倍反推取 52px，
+     缩到最小 0.3 倍时还有 16px，仍然点得到。 */
+  --角: 52px;
+  --角大: 92px;
+  position: absolute;
+  bottom: 0;
+  z-index: 56;
+  width: var(--角);
+  height: var(--角);
+  display: block;
+  text-decoration: none;
+  /* 和书.css 一模一样的缓动：这是「角张开」的手感来源 */
+  transition: width .35s cubic-bezier(.2, .8, .25, 1),
+              height .35s cubic-bezier(.2, .8, .25, 1);
+}
+
+.照片跨页 .折角左 { left: 0; }
+.照片跨页 .折角右 { right: 0; }
+
+.照片跨页 .折角::before,
+.照片跨页 .折角::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* ---- 右角：折线从左下到右上（和书.css 完全一致） ---- */
+.照片跨页 .折角右::after {
+  /* 右下那半：角折走了，露出底下那一页 */
+  background: linear-gradient(315deg, #e3d7bc 0 50%, transparent 50%);
+}
+
+.照片跨页 .折角右::before {
+  /* 左上那半：折过来的纸背 + 折痕 */
+  z-index: 1;
+  background:
+    linear-gradient(135deg, transparent 0 34%, rgba(70, 50, 20, .14) 49.5%, transparent 50%),
+    linear-gradient(135deg, #fcf8ee 0 50%, transparent 50%);
+  filter: drop-shadow(-2px -2px 3px rgba(70, 50, 20, .25));
+}
+
+/* ---- 左角：整套镜像 ----
+   角度反过来：45deg 选中左下那半（露出的底页），
+   225deg 选中右上那半（折过来的纸背），折痕和投影也跟着镜像。 */
+.照片跨页 .折角左::after {
+  background: linear-gradient(45deg, #e3d7bc 0 50%, transparent 50%);
+}
+
+.照片跨页 .折角左::before {
+  z-index: 1;
+  background:
+    linear-gradient(225deg, transparent 0 34%, rgba(70, 50, 20, .14) 49.5%, transparent 50%),
+    linear-gradient(225deg, #fcf8ee 0 50%, transparent 50%);
+  filter: drop-shadow(2px -2px 3px rgba(70, 50, 20, .25));
+}
+
+/* 悬停/键盘聚焦：角张开 —— 和书.css 的 .书角:hover 同一个做法 */
+.照片跨页 .折角:hover,
+.照片跨页 .折角:focus-visible {
+  --角: var(--角大);
+  outline: none;
+}
+
+/* 角旁边那个小标签（翻到哪一页）。
+   书.css 里是深色胶囊 + 楷体，这里照抄，只把位置改成贴在角的内侧。 */
+.照片跨页 .折角字 {
+  position: absolute;
+  bottom: calc(var(--角) - 8px);
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(47, 42, 37, .82);
+  color: #fdf6e6;
+  font-family: var(--楷);
+  font-size: 12.5px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s, transform .3s cubic-bezier(.2, .8, .25, 1);
+}
+
+.照片跨页 .折角右 .折角字 {
+  right: calc(100% + 6px);
+  transform: translateX(8px);
+}
+
+.照片跨页 .折角左 .折角字 {
+  left: calc(100% + 6px);
+  transform: translateX(-8px);
+}
+
+.照片跨页 .折角:hover .折角字,
+.照片跨页 .折角:focus-visible .折角字 {
+  opacity: 1;
+  transform: none;
+}
+
+/* ============================================================
+   三、页脚页码（跳页）
+   ------------------------------------------------------------
+   真书每页脚上印着页码。这里页码本身就是输入框：
+     · 平时看起来就是「— 3 —」这种印刷体页码，没有边框
+     · 点一下就能直接改数字，回车翻过去
+     · 鼠标移到页脚上才浮出一个小小的「翻到」，
+       不占版面，也不像网页按钮
+   ============================================================ */
+.照片跨页 .页脚 {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  z-index: 56;
+  font-family: var(--宋);
+  color: #6b6252;
+}
+
+.照片跨页 .页脚纹 {
+  font-size: 13px;
+  opacity: .55;
+  letter-spacing: .1em;
+}
+
+.照片跨页 .页脚数 {
+  width: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--宋);
+  font-size: 17px;
+  font-weight: 600;
+  color: #4a423e;
+  text-align: center;
+  letter-spacing: .04em;
+}
+
+.照片跨页 .页脚数:focus {
+  outline: none;
+  background: rgba(233, 205, 169, .55);
+  border-radius: 2px;
+}
+
+/* 去掉数字框的上下箭头（丑，而且用户说过别用滚轮） */
+.照片跨页 .页脚数::-webkit-outer-spin-button,
+.照片跨页 .页脚数::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.照片跨页 .页脚数 {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.照片跨页 .页脚共 {
+  margin-left: 4px;
+  font-family: var(--楷);
+  font-size: 11.5px;
+  color: #8a8175;
+}
+
+/* 「翻到」：平时透明，鼠标到页脚上才出现 */
+.照片跨页 .页脚跳 {
+  margin-left: 3px;
+  padding: 1px 7px 2px;
+  border-radius: 2px;
+  border: 1px solid rgba(140, 120, 92, .34);
+  background: #F8F3E6;
+  font-family: var(--宋);
+  font-size: 11.5px;
+  color: #3a3226;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .16s;
+}
+
+.照片跨页 .页脚:hover .页脚跳,
+.照片跨页 .页脚:focus-within .页脚跳 {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ============================================================
+   四、书签丝带（搜索）
+   ------------------------------------------------------------
+   从中缝顶上垂下来的一条丝带。拉出来（点它）是一张纸条，
+   纸条上写着「在书里找」和一条下划线 —— 这就是搜索。
+   用 <details>/<summary>：不用一行 JS 就有开合，键盘也能操作。
+   ============================================================ */
+.照片跨页 .书签 {
+  z-index: 57;
+  width: 52px;
+}
+
+.照片跨页 .书签带 {
+  display: block;
+  width: 52px;
+  height: 126px;
+  list-style: none;
+  cursor: pointer;
+  /* 丝带：红布 + 下面剪成 V 形 */
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, .1) 0 2px,
+      transparent 2px 5px),
+    linear-gradient(180deg, #D98C74, #C4705A);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
+  box-shadow: 0 2px 6px -2px rgba(90, 60, 45, .45);
+  transition: transform .2s;
+  transform-origin: 50% 0;
+}
+
+/* 去掉 <summary> 默认那个小三角 */
+.照片跨页 .书签带::-webkit-details-marker { display: none; }
+.照片跨页 .书签带::marker { content: ""; }
+
+/* 丝带上竖着写的「找」 */
+.照片跨页 .书签字 {
+  display: block;
+  padding-top: 12px;
+  text-align: center;
+  font-family: var(--宋);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  color: #FFF7EE;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  text-shadow: 0 1px 1px rgba(120, 70, 50, .4);
+}
+
+.照片跨页 .书签:hover .书签带 { transform: translateY(4px); }
+
+/* 拉开时丝带往上缩一点，像被抽了一下 */
+.照片跨页 .书签[open] .书签带 {
+  transform: scaleY(.72);
+  transform-origin: 50% 0;
+}
+
+/* 纸条：从丝带左侧横着铺开落在左页上 */
+.照片跨页 .找纸 {
+  position: absolute;
+  right: 50px;
+  top: 44px;
+  width: 486px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px 10px;
+  background: #FFFDF6;
+  /* 一张被抽出来、还带着折痕的纸条 */
+  box-shadow: 0 2px 4px -1px rgba(70, 55, 35, .16),
+              0 10px 20px -10px rgba(70, 55, 35, .3);
+  transform: rotate(-.7deg);
+  clip-path: polygon(
+    0% 0%, 3% 4%, 7% 0%, 11% 5%, 15% 0%, 19% 4%, 23% 0%, 27% 5%,
+    31% 0%, 35% 4%, 39% 0%, 43% 5%, 47% 0%, 51% 4%, 55% 0%, 59% 5%,
+    63% 0%, 67% 4%, 71% 0%, 75% 5%, 79% 0%, 83% 4%, 87% 0%, 91% 5%,
+    95% 0%, 100% 3%,
+    100% 100%, 95% 96%, 91% 100%, 87% 95%, 83% 100%, 79% 96%, 75% 100%,
+    71% 95%, 67% 100%, 63% 96%, 59% 100%, 55% 95%, 51% 100%, 47% 96%,
+    43% 100%, 39% 95%, 35% 100%, 31% 96%, 27% 100%, 23% 95%, 19% 100%,
+    15% 96%, 11% 100%, 7% 95%, 3% 100%, 0% 96%);
+}
+
+.照片跨页 .找引 {
+  flex: 0 0 auto;
+  font-family: var(--楷);
+  font-size: 15px;
+  color: #5f5648;
+  letter-spacing: .12em;
+}
+
+.照片跨页 .找框 {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 3px;
+  border: 0;
+  border-bottom: 1px solid rgba(120, 100, 74, .5);
+  background: transparent;
+  font-family: var(--楷);
+  font-size: 15px;
+  color: #33302a;
+}
+
+.照片跨页 .找框::placeholder { color: #aca292; }
+.照片跨页 .找框:focus { outline: none; border-bottom-color: #a8814f; }
+
+.照片跨页 .找钮,
+.照片跨页 .找清 {
+  flex: 0 0 auto;
+  padding: 2px 9px 3px;
+  border-radius: 2px;
+  border: 1px solid rgba(140, 120, 92, .34);
+  background: #F6F0E0;
+  font-family: var(--宋);
+  font-size: 13.5px;
+  color: #3a3226;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.照片跨页 .找钮:hover,
+.照片跨页 .找清:hover { background: #E9CDA9; }
+
+.照片跨页 .找清 { font-size: 12px; }
+
+/* ============================================================
+   五、目录页（搜索结果）
+   ------------------------------------------------------------
+   真书的目录：上面一行小字（谁编的/什么时候），中间中间一个大「目录」，
+   下面一条条「名字 ······ 分类  页码」。
+   这里就照这个印 —— 搜索不再是一列网页卡片，而是「翻到目录页找」。
+   ============================================================ */
+.照片跨页 .目录页 {
+  position: absolute;
+  /* 整张盖满跨页 —— 这是一页**新的纸**，不是贴在照片上的一块便签。
+     踩过：原来 left/top/width/height 只占中间 86%，
+     四周露出的卡其衬和照片在边上闪，看着像没盖干净。 */
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  /* 必须压在不透明的纸色上：原来用 rgba(...，.972)，
+     那 2.8% 的透明度足以让深色照片透上来，截图上是一团灰影。
+     现在用实色纸 + 和画布同一张纸纹，看起来就是翻到的一页目录。 */
+  background-color: var(--纸色);
+  background-image: var(--纸纹图);
+  background-size: 700px 700px;
+  background-blend-mode: multiply;
+  /* z-index 要低于书控件（55~57）：
+     搜索态下用户还得能切相册、收书签、翻页，不能被目录页压住。 */
+  z-index: 52;
+  /* 上边要多留一截：搜索纸条是从中缝顶上的书签那儿抽出来的，
+     它固定在 y≈5%~10% 那一带。目录页要是一开始就顶上去，
+     「在书里找「…」」那行会被纸条压住（踩过）。
+     所以上面留 12.5%，标题落到纸条下面。 */
+  padding: 12.5% 7% 6%;
+  box-shadow: inset 0 0 70px -34px rgba(120, 100, 70, .4);
+  overflow: hidden;
+}
+
+/* 目录页盖住的是整张跨页，中缝那道折线本来会在下面被挡住。
+   真书翻到目录页也还是对折的对开，所以把中缝提到目录页之上，
+   这道书脊线一直看得见。 */
+.照片跨页 .中缝 {
+  z-index: 53;
+}
+
+.照片跨页 .目录头 {
+  text-align: center;
+  margin-bottom: 2.2%;
+}
+
+.照片跨页 .目录上款 {
+  margin: 0 0 4px;
+  font-family: var(--楷);
+  font-size: 13px;
+  letter-spacing: .16em;
+  color: #8a8175;
+}
+
+.照片跨页 .目录题 {
+  margin: 0;
+  font-family: var(--宋);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: .5em;
+  /* 字距最后一个字后面也加了一份，减掉才真居中 */
+  text-indent: .5em;
+  color: #3a3226;
+}
+
+/* 「目录」下面那道双细线 */
+.照片跨页 .目录题::after {
+  content: "";
+  display: block;
+  width: 180px;
+  height: 5px;
+  margin: 7px auto 0;
+  border-top: 1px solid rgba(120, 100, 70, .55);
+  border-bottom: 1px solid rgba(120, 100, 70, .3);
+}
+
+.照片跨页 .目录数 {
+  margin: 7px 0 0;
+  font-family: var(--楷);
+  font-size: 12.5px;
+  color: #8a8175;
+}
+
+/* 目录条目：两栏，像书里排的目录 */
+.照片跨页 .目录列 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 6%;
+}
+
+.照片跨页 .目录条 {
+  break-inside: avoid;
+  margin-bottom: 9px;
+}
+
+.照片跨页 .目录条 a {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  text-decoration: none;
+  color: #3d362c;
+  padding: 2px 3px;
+  border-radius: 2px;
+  transition: background .15s;
+}
+
+.照片跨页 .目录条 a:hover {
+  background: rgba(233, 205, 169, .4);
+}
+
+.照片跨页 .目录名 {
+  flex: 0 1 auto;
+  max-width: 62%;
+  font-family: var(--楷);
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 名字和页码之间那一串点 —— 真书目录的关键特征 */
+.照片跨页 .目录点 {
+  flex: 1 1 auto;
+  min-width: 14px;
+  border-bottom: 1px dotted rgba(120, 100, 70, .55);
+  transform: translateY(-3px);
+}
+
+.照片跨页 .目录段 {
+  flex: 0 0 auto;
+  font-family: var(--宋);
+  font-size: 11.5px;
+  color: #8a8175;
+}
+
+.照片跨页 .目录码 {
+  flex: 0 0 auto;
+  min-width: 20px;
+  text-align: right;
+  font-family: var(--宋);
+  font-size: 14px;
+  font-weight: 600;
+  color: #4a423e;
+}
+
+.照片跨页 .目录空 {
+  margin-top: 8%;
+  text-align: center;
+  font-family: var(--楷);
+  font-size: 16px;
+  color: #8a8175;
+}
+
+/* ============================================================
+   翻页动画层（照片翻页.js 建出来的）
+   ------------------------------------------------------------
+   结构：
+     .翻页层            —— 盖在画布上的透明层，自带 scale（用画布的 1500x900 坐标）
+       .翻页面.让位     —— 留在原地的那一半，等被盖住后淡出
+       .翻页面.右半/左半 —— 真正翻走的那一半，绕中缝转 180 度
+
+   绕 x = 48% 转（中缝位置）：
+     右半是 720~1500px，转 180 度后正好落到 0~720，
+     就是「右页翻到左页上面」——真书翻页就是这个动作。
+   ============================================================ */
+.照片跨页 .翻页层 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1500px;
+  height: 900px;
+  transform-origin: 0 0;
+  z-index: 70;
+  pointer-events: none;
+  /* 透视：不给的话 rotateY 会变成扁平的横向压缩，看不出是纸在转 */
+  perspective: 2600px;
+  perspective-origin: 50% 46%;
+}
+
+.照片跨页 .翻页面 {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  /* 纸背没有内容，转过去要露底下的新页，所以给个底色 */
+  background: #F7F3E8;
+}
+
+/* 右半：向前翻，绕中缝往左转 */
+.照片跨页 .翻页面.右半 {
+  clip-path: inset(0 0 0 48%);
+  transform-origin: 48% 50%;
+  animation: 翻页向前 820ms cubic-bezier(.44, .02, .3, 1) forwards;
+}
+
+/* 左半：往回翻，绕中缝往右转 */
+.照片跨页 .翻页面.左半 {
+  clip-path: inset(0 52% 0 0);
+  transform-origin: 48% 50%;
+  animation: 翻页向后 820ms cubic-bezier(.44, .02, .3, 1) forwards;
+}
+
+@keyframes 翻页向前 {
+  0%   { transform: rotateY(0deg); }
+  100% { transform: rotateY(-180deg); }
+}
+
+@keyframes 翻页向后 {
+  0%   { transform: rotateY(0deg); }
+  100% { transform: rotateY(180deg); }
+}
+
+/* 留在原处的那一半：**等纸翻到侧边（约 -90 度）才换掉**。
+   为什么不能从头慢慢淡： 
+     踩过 —— 按 34%~66% 慢慢淡，结果整个中段既看得见旧的左页、
+     又透出新的左页，两层叠在一起发糊，像纸花了。
+   真书是这样的：翻的那张纸一路盖着左页，等它落到左边，
+   你看到的才是新的一页。所以这里让旧左页保持不动，
+   在「纸正好立起来、最薄」的那一刻（46%~56%）迅速换掉 —— 眼睛抓不到。 */
+.照片跨页 .翻页面.让位 {
+  animation: 翻页让位 820ms linear forwards;
+}
+
+@keyframes 翻页让位 {
+  0%, 46%   { opacity: 1; }
+  56%, 100% { opacity: 0; }
+}
+
+/* 翻动时的光照：纸转到侧面会变暗，转到 90 度时最暗。
+   落在翻面自己的 ::after 上，单独一条动画。 */
+.照片跨页 .翻页面.右半::after,
+.照片跨页 .翻页面.左半::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.照片跨页 .翻页面.右半::after {
+  background: linear-gradient(90deg, rgba(60, 44, 20, .04), rgba(60, 44, 20, .5));
+  animation: 翻页打光 820ms linear forwards;
+}
+
+.照片跨页 .翻页面.左半::after {
+  background: linear-gradient(270deg, rgba(60, 44, 20, .04), rgba(60, 44, 20, .5));
+  animation: 翻页打光 820ms linear forwards;
+}
+
+@keyframes 翻页打光 {
+  0%   { opacity: 0; }
+  45%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ============================================================
+   自定义排版（后台「手账排版」摆出来的元素）
+   ------------------------------------------------------------
+   站长在后台拖过位置的那一页，跨页上就只画他摆的东西：
+   模板给 .跨页 加了 .自定义 类，下面第一条规则把默认那套
+   （照片位 .位 + 装饰 .附）整块藏起来。
+
+   没摆过的页不加这个类，照旧显示默认排版 ——
+   这样「新传的相册还没编辑」不会变成一张白纸。
+
+   坐标、旋转、层级都是模板内联写死的（来自数据库），
+   这里只负责「每种框长什么样」。
+   ============================================================ */
+.照片跨页 .跨页.自定义 .位,
+.照片跨页 .跨页.自定义 .附 {
+  display: none;
+}
+
+.照片跨页 .自定 {
+  position: absolute;
+}
+
+.照片跨页 .自定 .自块 {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #fffdf8;
+  box-shadow: 0 2px 5px -2px rgba(70, 55, 35, .3),
+              0 8px 16px -10px rgba(70, 55, 35, .38);
+}
+
+.照片跨页 .自定 img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 文字块：手写体，换行照原样 */
+.照片跨页 .自定 .自字 {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--楷);
+  font-size: 15px;
+  line-height: 1.55;
+  color: #33302a;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- 胶带：半透明纸带 + 两端毛边。色值由模板算好塞进 --胶 ---- */
+.照片跨页 .自定.类-胶带 .自块 {
+  background:
+    repeating-linear-gradient(96deg,
+      rgba(255, 255, 255, .62) 0 1px, transparent 1px 3px),
+    var(--胶, rgba(227, 214, 180, .85));
+  box-shadow: 0 1px 3px rgba(90, 74, 50, .22);
+  clip-path: polygon(
+    0% 6%, 2% 0%, 5% 5%, 8% 1%, 11% 6%, 14% 0%, 17% 5%, 20% 1%,
+    23% 6%, 26% 0%, 29% 5%, 32% 1%, 35% 6%, 38% 0%, 41% 5%, 44% 1%,
+    47% 6%, 50% 0%, 53% 5%, 56% 1%, 59% 6%, 62% 0%, 65% 5%, 68% 1%,
+    71% 6%, 74% 0%, 77% 5%, 80% 1%, 83% 6%, 86% 0%, 89% 5%, 92% 1%,
+    95% 6%, 98% 0%, 100% 5%,
+    100% 94%, 98% 100%, 95% 95%, 92% 99%, 89% 94%, 86% 100%, 83% 95%,
+    80% 99%, 77% 94%, 74% 100%, 71% 95%, 68% 99%, 65% 94%, 62% 100%,
+    59% 95%, 56% 99%, 53% 94%, 50% 100%, 47% 95%, 44% 99%, 41% 94%,
+    38% 100%, 35% 95%, 32% 99%, 29% 94%, 26% 100%, 23% 95%, 20% 99%,
+    17% 94%, 14% 100%, 11% 95%, 8% 99%, 5% 94%, 2% 100%, 0% 95%);
+}
+
+/* ---- 贴纸：没有白边，直接贴上去，带一点浮起影 ---- */
+.照片跨页 .自定.类-贴纸 .自块 {
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 5px rgba(70, 55, 35, .3));
+}
+
+/* ---------------------------------------------------------- 色块：纯色小纸片
+   模板里那些「卡其方贴纸」「底纸」「印章底」是纯色方块，
+   没有图也没有字。用色块类型表示，颜色由模板算好塞进 --胶。 */
+.照片跨页 .自定.类-色块 .自块 {
+  background: var(--胶, #D8B98F);
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .16),
+              0 4px 9px -5px rgba(70, 55, 35, .24);
+}
+
+/* ---------------------------------------------------------- 素字：不套框，只有字 */
+.照片跨页 .自定.框-素字 .自块 {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.照片跨页 .自定.框-素字 .自字 {
+  font-size: 15px;
+}
+
+/* ============================================================
+   双击放大看大图（2026-11-28）
+
+   用户要求：「用户双击可以放大查看图片」。
+
+   为什么不做成「点一下就放大」：
+     这一页上到处是贴纸、便签、折角、索引贴，单击要留给它们；
+     双击才是「我要看这张图本身」的意思，不会误触。
+   为什么点任意处就关：
+     看图的时候手是闲的，不用再去找那个 ×。
+   ============================================================ */
+.大图层 {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw;
+  background: rgba(30, 25, 18, .9);
+  cursor: zoom-out;
+  /* 从书页上「拿起来」的感觉：稍微淡入 */
+  animation: 大图入 .18s ease-out;
+}
+
+.大图层[hidden] { display: none; }
+
+@keyframes 大图入 {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.大图图 {
+  max-width: 100%;
+  max-height: 86vh;
+  display: block;
+  border: 7px solid #FFFDF7;
+  border-radius: 3px;
+  background: #FFFDF7;
+  box-shadow: 0 30px 70px -22px rgba(0, 0, 0, .8);
+  /* 照片自带的一点倾斜？不，放大就是看正的 */
+  transform: none;
+  cursor: default;
+  animation: 大图起 .2s ease-out;
+}
+
+@keyframes 大图起 {
+  from { transform: scale(.96); opacity: .6; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.大图关 {
+  position: absolute;
+  right: 20px;
+  top: 16px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(255, 253, 247, .35);
+  border-radius: 50%;
+  background: rgba(255, 253, 247, .12);
+  color: #FFF9F2;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.大图关:hover { background: rgba(255, 253, 247, .26); }
+
+/* 照片下面那行手写字，用图自己的 alt */
+.大图注 {
+  position: absolute;
+  left: 4vw;
+  right: 4vw;
+  bottom: 4vh;
+  margin: 0;
+  text-align: center;
+  font-family: "KaiTi", "STKaiti", "楷体", serif;
+  font-size: 15px;
+  color: #F0E8DA;
+  pointer-events: none;
+}
+
+.大图注:empty { display: none; }
+
+.大图提示 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 18px;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(240, 232, 218, .55);
+  pointer-events: none;
+}

@@ -312,14 +312,17 @@
   box-shadow: 0 4px 14px rgba(255, 140, 95, .48);
 }
 
+/* 分类小标签（2026-11-25）：去掉 backdrop-filter。
+   它原来叠模糊效果做「毛玻璃小签」，但这块在会滚动的头条里，
+   每帧都要重算模糊。面积小、底色本来就半透明白，去掉后肉眼几乎无差，
+   换来的是一整类滚动掉帧隐患的消除。 */
 .头条类 {
   font-size: 11.5px;
   font-weight: 650;
   padding: 3px 10px;
   border-radius: 6px;
   color: #fff;
-  background: rgba(255, 255, 255, .2);
-  backdrop-filter: blur(6px);
+  background: rgba(255, 255, 255, .28);
   border: 1px solid rgba(255, 255, 255, .26);
 }
 

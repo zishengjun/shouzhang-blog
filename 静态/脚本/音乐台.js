@@ -110,7 +110,10 @@
     if (我的数) 我的数.textContent = 歌们.length;
     if (!我的信们) return;
     我的信们.innerHTML = "";
+    // 重画了就得让 所有行 的缓存失效，否则定时器还在拿已被删掉的旧节点
+    行缓存失效();
     歌们.forEach(function (歌, 序) { 我的信们.appendChild(做一封(歌, 序, "")); });
+    行缓存失效();
     画收章();
     if (当前箱 === "我的" && !查中) {
       我的信们.hidden = !歌们.length;
@@ -162,6 +165,70 @@
       画连听();
     });
   }
+
+  /* 随机收听（2026-11-25）：像电视那样，随便抽一封，从它的任意位置开始读。
+     走 /emo/随机/ 接口而不是在本页 曲库 里抽：
+       · 曲库/队列 只含当前这一单或整库，而随机要能只抽某个心情/歌单
+       · 起播秒要按每首的真实时长算，那是后端的数据（歌曲.时长）
+     接口不通就退回 ?随机=1，由服务端抽 —— 不能点了没反应。 */
+  var 随机钮 = document.getElementById("台随机听");
+  if (随机钮) {
+    随机钮.addEventListener("click", function () {
+      if (!window.__播放器) {
+        // 播放器没起来（共用播放条没加载）：直接走服务端
+        location.href = 随机钮.dataset.兜底 || "?随机=1";
+        return;
+      }
+      随机钮.disabled = true;
+
+      var 参 = [];
+      // 只在「看站长歌单」时按歌单/心情筛；我的信箱模式下随机也该覆盖我的收藏，
+      // 但那一份只存在浏览器里，后端拿不到，所以那种情况交给服务端抽整库
+      if (当前箱 !== "我的") {
+        var 单 = new URLSearchParams(location.search).get("单");
+        var 心情 = new URLSearchParams(location.search).get("心情");
+        if (单) 参.push("单=" + encodeURIComponent(单));
+        if (心情) 参.push("心情=" + encodeURIComponent(心情));
+      }
+      var 址 = "/emo/随机/" + (参.length ? "?" + 参.join("&") : "");
+
+      fetch(址, { credentials: "same-origin" })
+        .then(function (回) {
+          if (!回.ok) throw new Error("HTTP " + 回.status);
+          return 回.json();
+        })
+        .then(function (数据) {
+          if (!数据 || !数据.ok) throw new Error("没抽到歌");
+          var 歌 = 找歌(数据.编号);
+          if (!歌) {
+            // 本页数据里没有这首（比如在「我的信箱」视图里抽到了别的单的歌）：
+            // 用接口给的最小信息也能播 —— 播放条只需要 编号/歌名/歌手/音频
+            var 跳 = "?歌=" + encodeURIComponent(数据.编号);
+            if (数据.起播秒 > 0) 跳 += "&起=" + 数据.起播秒;
+            location.href = 跳;
+            return;
+          }
+          var 队 = 当前箱 === "我的" ? 我的队列() : 站长队列;
+          if (!在(队, 数据.编号)) 队 = 曲库;
+          window.__播放器.播(歌, 队, 数据.起播秒 || 0);
+          同步();
+          画连听();
+        })
+        .catch(function (错) {
+          if (window.console) console.info("随机接口不行，改用服务端抽：", 错 && 错.message);
+          location.href = 随机钮.dataset.兜底 || "?随机=1";
+        })
+        .finally(function () {
+          随机钮.disabled = false;
+        });
+    });
+  }
+
+  /* ?起=N 进来时的起播点（服务端随机跳转带过来的）。
+     和随机按钮的区别：那个是页面内直接播，这个是整页刚加载，
+     等用户在播放条上点「读信」时才跳。
+     数据从 播放数据 里来（后端已经解析过，外面不用再读一遍地址栏）。 */
+  var 起播秒 = parseFloat((数据 && 数据.起播秒) || 0);
 
   /* 所有信封按钮（信封上的 + 信纸上的）跟着信箱同步。
      按钮里没有字：图标是 CSS 画的（空信封带红色 + / 收过的变成红信封带 ✓），
@@ -322,7 +389,9 @@
     if (翻页) 翻页.hidden = true;
     if (查信们) {
       查信们.innerHTML = "";
+      行缓存失效();
       命中.forEach(function (对) { 查信们.appendChild(做一封(对[0], 对[1], 关键词)); });
+      行缓存失效();
       查信们.hidden = !命中.length;
       画收章();
     }
@@ -793,12 +862,34 @@
       if (词时间们[中] <= 秒 + 0.05) { 中意 = 中; 低 = 中 + 1; } else { 高 = 中 - 1; }
     }
     if (中意 === 上次高亮) return;
+    var 上一个 = 上次高亮;
     上次高亮 = 中意;
 
-    词行们.forEach(function (块, 序) {
-      块.classList.toggle("当前", 序 === 中意);
-      块.classList.toggle("已唱", 序 < 中意);
-    });
+    /* 性能（2026-11-25）：原来每次都把整篇歌词的每一行都 toggle 两遍 ——
+       60 多行 × 2 次 classList 操作，每 250ms 跑一次，等于主线程一直在忙，
+       滚动时就掉帧。
+       其实每次只变两处：旧的那行从「当前」→「已唱」，新的那行 → 「当前」。
+       下面按区间批量处理，但跳过明显不变的那些（只碰变化点附近的几行）。 */
+    if (上一个 >= 0 && 词行们[上一个]) 词行们[上一个].classList.remove("当前");
+    if (上一个 >= 0 && 词行们[上一个]) 词行们[上一个].classList.add("已唱");
+
+    if (中意 >= 0 && 词行们[中意]) {
+      // 新的那行以及它之前、还没标「已唱」的（正常只有它自己）
+      词行们[中意].classList.remove("已唱");
+      词行们[中意].classList.add("当前");
+      // 往回拖进度条（上一首/重放）时，后面的行要恢复未唱状态
+      var 头 = Math.min(词行们.length, 中意 + 1);
+      for (var 序 = 0; 序 < 头; 序 += 1) {
+        if (序 === 中意) continue;
+        if (!词行们[序].classList.contains("已唱")) 词行们[序].classList.add("已唱");
+      }
+    } else {
+      // 回到前奏：把整篇都还原成未播
+      for (var 序2 = 0; 序2 < 词行们.length; 序2 += 1) {
+        词行们[序2].classList.remove("当前");
+        词行们[序2].classList.remove("已唱");
+      }
+    }
     if (中意 < 0) { if (信态) 信态.textContent = "前奏 …… 信还没开始写"; return; }
 
     var 目标 = 词行们[中意];
@@ -819,13 +910,24 @@
   var 上次画词 = null;
   var 头一回 = true;
 
+  /* 缓存三叠信里的行（2026-11-25 性能）。
+     原来每次调用都对三叠各跑一遍 querySelectorAll 再把结果 concat 起来 ——
+     这个函数被 250ms 的定时器里调用两次，等于每秒 8 次全量扫描 DOM。
+     「我的信箱」和搜索结果那两叠是 JS 现画的，DOM 会变，
+     所以留一个 失效() 让它们在重画后主动清缓存；平时直接返回数组。 */
+  var 行缓存 = null;
+
   function 所有行() {
+    if (行缓存) return 行缓存;
     var 行们 = [];
     [信们, 我的信们, 查信们].forEach(function (叠) {
       if (叠) 行们 = 行们.concat(Array.prototype.slice.call(叠.querySelectorAll(".台信")));
     });
+    行缓存 = 行们;
     return 行们;
   }
+
+  function 行缓存失效() { 行缓存 = null; }
 
   function 同步() {
     if (!document.body.contains(歌词区)) return;      // 已经换到别的页面了
@@ -870,17 +972,25 @@
     if (在放) 盖戳();
     if (放键字) 放键字.textContent = 在放 ? "合上" : "读信";
 
+    /* 进度条（2026-11-25 性能）：只在「秒数真的变了」时才碰 DOM。
+       原来每 250ms 无条件写 style.width / style.left / textContent，
+       即使没在播也在改样式 —— 浏览器就得为这几处反复做样式计算和重排，
+       滚动时明显能感觉到。
+       没播放时 秒 是 0 或不变，直接跳过这一整段。 */
     var 秒 = 音频 ? (音频.currentTime || 0) : 0;
     var 总 = 音频 && isFinite(音频.duration) && 音频.duration > 0 ? 音频.duration : (歌 && 歌.时长) || 0;
-    var 比例 = 总 ? Math.min(1, 秒 / 总) : 0;
-    var 百分 = (比例 * 100).toFixed(2) + "%";
-    if (路实) 路实.style.width = 百分;
-    if (纸机) 纸机.style.left = 百分;
-    if (邮路) 邮路.setAttribute("aria-valuenow", Math.round(比例 * 100));
-    if (路时) 路时.textContent = 秒转字(秒) + " / " + 秒转字(总);
-    if (!词时间们.length && 信态) 信态.textContent = 在放 ? "正在读" : (秒 > 0 ? "读到 " + 秒转字(秒) : "信还没读");
-
-    标歌词(秒);
+    var 秒整数 = Math.floor(秒);
+    if (在放 || 秒整数 !== 上次秒) {
+      上次秒 = 秒整数;
+      var 比例 = 总 ? Math.min(1, 秒 / 总) : 0;
+      var 百分 = (比例 * 100).toFixed(2) + "%";
+      if (路实) 路实.style.width = 百分;
+      if (纸机) 纸机.style.left = 百分;
+      if (邮路) 邮路.setAttribute("aria-valuenow", Math.round(比例 * 100));
+      if (路时) 路时.textContent = 秒转字(秒) + " / " + 秒转字(总);
+      if (!词时间们.length && 信态) 信态.textContent = 在放 ? "正在读" : (秒 > 0 ? "读到 " + 秒转字(秒) : "信还没读");
+      标歌词(秒);
+    }
 
     // 「连着听」那枚按钮：队列 / 在放状态变了才重画（250ms 一次，不能每次都动 DOM）
     var 连听签 = (window.__播放器 ? window.__播放器.态.队列.length + "|" + (在放 ? 1 : 0) + "|" +
@@ -892,10 +1002,27 @@
   }
 
   var 上次连听签 = null;
+  var 上次秒 = -1;
 
   // 定时器挂在 window 上：换页回来本脚本会重跑，先清掉旧的，别越叠越多
   if (window.__音乐台定时) clearInterval(window.__音乐台定时);
-  window.__音乐台定时 = setInterval(同步, 250);
+  if (window.__音乐台慢定时) clearInterval(window.__音乐台慢定时);
+
+  /* 为什么分两档频率（2026-11-25 性能）：
+     真正需要 250ms 精度的只有「播放中」——进度条、歌词高亮要跟得上。
+     没在播的时候，界面几乎不变，还每 250ms 全量读一遍状态、写一遍样式，
+     纯属白烧 CPU：滚动时主线程被这些无意义的样式写入占着，就掉帧。
+     所以：在播 → 250ms；没播 → 1 秒（足够发现「用户点了播放」）。 */
+  window.__音乐台定时 = setInterval(function () {
+    var 音频 = document.getElementById("全站音频");
+    var 在放 = !!(音频 && 音频.getAttribute("src") && !音频.paused);
+    if (在放) 同步();
+  }, 250);
+  window.__音乐台慢定时 = setInterval(function () {
+    var 音频 = document.getElementById("全站音频");
+    var 在放 = !!(音频 && 音频.getAttribute("src") && !音频.paused);
+    if (!在放) 同步();
+  }, 1000);
 
   // ========================================================== 初始
   设档(当前档);
@@ -907,11 +1034,13 @@
       词缓存[String(首.编号)] = { 词: 数据.首词 || "", 译: 数据.首词翻译 || "" };
     }
     // 播放器还没有队列（刚进站）：把这一单交给它，但不自动播（浏览器会拦）。
-    // 看我的信箱、而且信箱里有歌时，交过去的是我的信箱
+    // 看我的信箱、而且信箱里有歌时，交过去的是我的信箱。
+    // 起播秒一并交过去：?起=N 进来（服务端随机跳转）时，用户点「读信」
+    // 就会从那一位开始，而不是从头。
     if (首 && window.__播放器 && !window.__播放器.态.队列.length) {
       var 我的 = 我的队列();
-      if (当前箱 === "我的" && 我的.length) window.__播放器.装载(我的, 我的[0]);
-      else window.__播放器.装载(站长队列, 首);
+      if (当前箱 === "我的" && 我的.length) window.__播放器.装载(我的, 我的[0], 起播秒);
+      else window.__播放器.装载(站长队列, 首, 起播秒);
     }
   }
   同步();

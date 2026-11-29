@@ -1,4 +1,5 @@
 {% extends "后台基页.html" %}
+{% load 版本 %}
 {% block 标题 %}{{ 说明书.叫法 }}分组{% endblock %}
 
 {% block 主区 %}
@@ -63,15 +64,26 @@
     <table class="媒体表">
       <thead>
         <tr>
+          <th class="拖列" aria-label="拖动排序"></th>
           <th>{{ 说明书.叫法 }}</th>
           <th class="窄藏">数量</th>
           <th class="窄藏">排序</th>
           <th></th>
         </tr>
       </thead>
-      <tbody>
+      {% comment %}
+      拖拽排序（2026-11-25）：按住左边的 ⋮⋮ 往上下拖就能换位置。
+      这一页同时服务「片单 / 心情 / 片外分类」三种，
+      种类跟着 种 变量走（后端按白名单选表）。
+      {% endcomment %}
+      <tbody data-可拖="{{ 拖拽种 }}" data-排序址="{% url '批量排序' %}">
         {% for 组 in 组们 %}
-        <tr>
+        <tr data-排序行 data-编号="{{ 组.pk }}">
+          <td class="拖列">
+            <span class="拖把" tabindex="0" role="button"
+                  aria-label="拖动「{{ 组.名字|escapejs }}」调整顺序（也可按上下方向键）"
+                  title="按住往上下拖">⋮⋮</span>
+          </td>
           <td class="媒体名">
             {# 改名走一个小表单：名字 + 说明一起交，省一个编辑页 #}
             <form method="post" class="歌单改名">
@@ -139,4 +151,8 @@
    同优先级下它就赢了 —— 手机端那些「左右排改上下排」的规则全被它压掉，
    页面上看着还是挤（这一轮踩的坑）。 */
 </style>
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% 版本 '脚本/后台拖排序.js' %}"></script>
 {% endblock %}

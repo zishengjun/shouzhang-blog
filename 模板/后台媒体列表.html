@@ -139,8 +139,21 @@
       </label>
 
       <a class="按钮 次" href="{% url 说明书.前台路由 %}" target="_blank">看前台</a>
+      {% if not 只读 %}
       <a class="按钮 主" href="{% url 说明书.新增路由 %}{% if 当前栏 %}?栏={{ 当前栏|urlencode }}{% endif %}">＋ 加一{{ 说明书.量词 }}{% if 种 == '安' %}{% if 当前栏 == '友链' %}友链{% else %}收藏{% endif %}{% else %}{{ 说明书.叫法 }}{% endif %}</a>
+      {% endif %}
     </div>
+
+    {% if 只读 %}
+    {% comment %}
+    只读提示：一级用户能看内容但不能改。
+    为什么要把话说明白：光把按钮藏掉，用户会以为是页面出错了；
+    明确写「只能浏览」，他就知道该找站长。
+    {% endcomment %}
+    <div class="筛选提示条" style="border-color:#ffe3b3;background:#fff6e5;color:#a86a00">
+      <span>你现在是<b>浏览身份</b>：能看全部内容、能听能放，改动要请站长来。</span>
+    </div>
+    {% endif %}
 
     {% if 在筛选 %}
     <div class="筛选提示条">
@@ -165,6 +178,7 @@
 
       <div class="批量条" id="批量条" hidden>
         <span class="批量数">已勾 <b id="勾数">0</b> {{ 说明书.量词 }}</span>
+        {% if not 只读 %}
         <button class="小签钮" type="submit" name="动作" value="批量上架">上架</button>
         <button class="小签钮" type="submit" name="动作" value="批量下架">下架</button>
         {% if 说明书.分类字段 %}
@@ -183,6 +197,7 @@
         {% endif %}
         <button class="小签钮 险" type="submit" name="动作" value="批量删除"
                 onclick="return confirm('删掉勾选的这些？删了找不回来。')">删除</button>
+        {% endif %}
       </div>
 
       <table class="媒体表{% if 种 == '片' %} 片{% endif %}">
@@ -254,6 +269,16 @@
             内部用 flex，margin-left:auto 把「编辑/删」推到最右。
             {% endcomment %}
             <td class="行按钮">
+              {% if 只读 %}
+              {% comment %}
+              只读身份：这里只留一个「看前台」的口子，不给任何能改的东西。
+              为什么不干脆空着：光秃秃一行反而像页面坏了；
+              给个能点去看/去放的地方，才像「能看」而不是「什么都没有」。
+              {% endcomment %}
+              <span class="行钮们">
+                <a class="行钮" href="{% url 说明书.前台路由 %}" target="_blank">去前台看</a>
+              </span>
+              {% else %}
               <button class="上架钮{% if 条.已上架 %} 是{% endif %}" type="submit"
                       name="动作" value="切换上架" data-编号="{{ 条.pk }}"
                       title="点一下切换"
@@ -268,6 +293,7 @@
                 <button class="行钮 险" type="submit" name="动作" value="删除" data-编号="{{ 条.pk }}"
                         onclick="本行提交(this, {% if 种 == '歌' %}'{{ 条.歌名|escapejs }}'{% elif 种 == '安' %}'{{ 条.名字|escapejs }}'{% else %}'{{ 条.标题|escapejs }}'{% endif %})">删</button>
               </span>
+              {% endif %}
             </td>
           </tr>
           {% endfor %}

@@ -1,0 +1,383 @@
+{% extends "基页.html" %}
+{% load 版本 %}
+{% load static %}
+
+{% block 标题 %}留言簿 · {{ 站点名 }}{% endblock %}
+{% block 描述 %}贴一张纸条，写下想说的话。{% endblock %}
+{% block 页面类型 %}留言簿页 夜空侧栏{% endblock %}
+
+{% block 头部 %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/留言板.css' %}">
+{% comment %}手机竖屏把整页转 90°（见 横屏.css 顶部说明）{% endcomment %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/横屏.css' %}">
+{% comment %}
+★ 这段必须内联在 head 里、同步执行。
+  等到 DOMContentLoaded 再加类，页面会先正着闪一下、再歪过来。
+{% endcomment %}
+<script>
+(function () {
+  var 问 = window.matchMedia("(orientation: portrait) and (max-width: 900px)");
+  function 刷() {
+    var 转 = 问.matches;
+    document.documentElement.classList.toggle("横过来", 转);
+    window.__横过来 = 转;
+  }
+  刷();
+  if (问.addEventListener) 问.addEventListener("change", 刷);
+  else if (问.addListener) 问.addListener(刷);
+})();
+</script>
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+================================================================ 留言簿
+
+这一版是**照成品设计稿 1:1 搬过来的**（D:\wb\2026-11-26-10-29-15\留言簿.html）。
+用户原话：「搞成这样」。
+
+所以这张页面的做法和站里别的页面不一样：
+  画布固定 1920 x 1080，所有坐标、字号、角度、阴影全部沿用设计稿的像素值，
+  一个都不重算；再由 留言簿缩放.js 整体 transform:scale 适配容器。
+
+为什么不像别处那样用流式布局：
+  设计稿是「错落拼贴」—— 便签互相压住、大小不一、歪的角度各不相同。
+  grid / flex 是流式布局，元素之间不许重叠，做出来的只能是「卡片墙」，
+  用户之前已经否过一次（「不要做成规整网格」）。
+
+10 个纸片位置（卡1~卡10）是死的，照设计稿；内容来自数据库：
+  卡1 只有装饰，不放内容（它是被压住只露一条的窄纸片）
+  卡2 放两张：上半一张 + 内嵌的撕边便签一张
+  卡3~卡10 各放一张
+  → 一页正好 10 张。多于 10 张的留在库里，以后要做翻页再取。
+
+审核状态怎么让人看见：
+  墙上绝大多数是「已通过」，不标。
+  作者自己能看见自己「待审」的，纸角挂一个橙色小角标。
+{% endcomment %}
+
+<div class="留言簿">
+
+  {% comment %}
+  ============================================================ 提示条
+  为什么必须放在这儿：
+    基页.html 里**没有**渲染 messages 的区块（只有文章页、我的账户页、
+    后台页各自渲染），所以留言簿这张页面以前投递成功、或者被「最多 100 字」
+    挡下来，用户一点反馈都看不到 —— 点了「贴上纸条」像什么都没发生。
+    这里补一条浮动提示，自己会淡出（见 留言簿缩放.js）。
+
+  放在 .簿画布 外面（不是里面）：画布是等比缩放的，
+  放在里面的话 1600 宽的窗口下这条提示会缩到看不清。
+  {% endcomment %}
+  {% if messages %}
+  <div class="簿提示" id="簿提示">
+    {% for 条 in messages %}
+    <p class="簿提示条 {{ 条.tags }}">{{ 条 }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% comment %}
+  ===== 矢量图形：星星 / 回形针，全页面复用 =====
+  用户明确说不要头像（2026-11-26），所以那张女孩头像的 symbol 已经删掉，
+  卡片头部现在只有「署名 + 日期」两行。
+
+  ⚠️ 这里的注释必须用 comment 标签，不能用井号花括号那种行内注释 ——
+     Django 的行内注释只支持**单行**，写成多行的话后半截会被当成正文
+     原样输出到页面上（踩过：页面左上角漏出了半行注释文字）。
+  {% endcomment %}
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="簿星形" viewBox="0 0 100 100">
+      <path d="M50 3 L62 37 L98 38 L69 60 L79 95 L50 74 L21 95 L31 60 L2 38 L38 37 Z"/>
+    </symbol>
+    <defs>
+      <linearGradient id="簿银渐变" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="70">
+        <stop offset="0" stop-color="#9d9a92"/><stop offset=".35" stop-color="#f9f7f1"/>
+        <stop offset=".68" stop-color="#c6c3bb"/><stop offset="1" stop-color="#89867e"/>
+      </linearGradient>
+    </defs>
+    <symbol id="簿回形针" viewBox="0 0 130 70">
+      <path d="M118 16 H44 A18 18 0 0 0 44 52 H110 A14 14 0 0 0 110 24 H42 A8 8 0 0 0 42 40 H96"
+            fill="none" stroke="url(#簿银渐变)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <div class="簿外">
+    <div class="簿画布" id="簿画布">
+
+      {# ---------------- 奶油白大纸 ---------------- #}
+      <div class="底纸"></div>
+
+      {# ---------------- 标题区 ---------------- #}
+      <div class="标题">
+        <span class="大字">留言簿</span><span class="间隔点">·</span><span class="副题">来贴一张纸条吧</span>
+      </div>
+      <div class="圆邮戳"><span>MESSAGE<br>BOARD<br>BOARD</span></div>
+      <div class="红印章">留</div>
+
+      {# ---------------- 右上装饰 ---------------- #}
+      <svg class="波浪线" style="left:1600px;top:150px;width:320px;height:150px" viewBox="0 0 320 150">
+        <path d="M10 6 C90 14 150 40 310 132" stroke="#d9d2c4" stroke-width="1.2" fill="none"/>
+        <path d="M0 24 C90 32 160 60 320 148" stroke="#d9d2c4" stroke-width="1.2" fill="none"/>
+        <path d="M0 44 C100 52 170 82 320 160" stroke="#d9d2c4" stroke-width="1.2" fill="none"/>
+      </svg>
+      <svg class="线稿回形针" viewBox="0 0 130 70">
+        <path d="M118 16 H44 A18 18 0 0 0 44 52 H110 A14 14 0 0 0 110 24 H42 A8 8 0 0 0 42 40 H96"
+              fill="none" stroke="#a89c88" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg class="星" style="left:1536px;top:136px;width:14px;height:14px;color:#c9b27a" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+      <svg class="银回形针" style="left:1670px;top:72px;width:120px;height:66px;transform:rotate(-38deg)" viewBox="0 0 130 70"><use href="#簿回形针"/></svg>
+      <svg class="星" style="left:1640px;top:168px;width:18px;height:18px;color:#c9b27a" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+      <svg class="星" style="left:1662px;top:196px;width:28px;height:28px;color:#f2c94c" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+      <svg class="星" style="left:1750px;top:182px;width:26px;height:26px;color:#c4bba8" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+
+      {# 双联邮票 #}
+      <svg class="双联邮票" viewBox="0 0 112 96">
+        <rect x="5" y="5" width="102" height="86" fill="#fff"/>
+        <rect x="12" y="12" width="40" height="70" fill="#8fa98f"/>
+        <rect x="60" y="12" width="40" height="70" fill="#d97a72"/>
+        <circle cx="32" cy="34" r="10" fill="rgba(255,255,255,.22)"/>
+        <path d="M20 66 C24 50 29 48 32 42 C35 48 40 50 44 66 Z" fill="rgba(255,255,255,.42)"/>
+        <rect x="16" y="74" width="32" height="4" fill="rgba(255,255,255,.45)"/>
+        <circle cx="72" cy="30" r="8" fill="rgba(255,255,255,.20)"/>
+        <circle cx="88" cy="44" r="12" fill="rgba(255,255,255,.18)"/>
+        <path d="M64 72 C72 54 78 60 84 48 C90 60 94 58 98 72 Z" fill="rgba(255,255,255,.24)"/>
+        <text x="88" y="9" font-size="5" fill="#9a8f7d" font-family="serif">POST</text>
+        <rect x="4.5" y="4.5" width="103" height="87" fill="none" stroke="#faf7f0" stroke-width="9" stroke-dasharray="0 11" stroke-linecap="round"/>
+      </svg>
+
+      {% comment %}
+      ================================================ 翻页
+      2026-11-27 加。为什么必须有：
+        一页只有 10 个纸片位（设计稿定死的），留言到 100 条时，
+        剩下 90 张原本**完全没有入口** —— 等于发出去就没了。
+      为什么放这儿：标题右边、圆邮戳右边、线稿回形针左边那条，
+        x950~1280 / y80~200 是整张纸上唯一一块没人用的空白。
+      为什么只有一页时不画：孤零零一个「第 1 / 1 页」很难看，也没得翻。
+      {% endcomment %}
+      {% if 总页 > 1 %}
+      <nav class="翻页" aria-label="翻页">
+        <div class="翻页行">
+          {% if 上页 %}
+          <a class="翻页钮" href="?页={{ 上页 }}" rel="prev">‹ 上一页</a>
+          {% else %}
+          <span class="翻页钮 灰">‹ 上一页</span>
+          {% endif %}
+          {% if 下页 %}
+          <a class="翻页钮" href="?页={{ 下页 }}" rel="next">下一页 ›</a>
+          {% else %}
+          <span class="翻页钮 灰">下一页 ›</span>
+          {% endif %}
+        </div>
+        <div class="翻页数">第 {{ 当前页 }} / {{ 总页 }} 页 · 共 {{ 总数 }} 张</div>
+      </nav>
+      {% endif %}
+
+      {# ---------------- ① 被压住的窄纸片（纯装饰，不放内容） ---------------- #}
+      <div class="纸片 卡1">
+        <svg class="小星" style="left:7px;top:96px;width:27px;height:27px;color:#e7cf6b" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+        <svg class="小星" style="left:14px;top:130px;width:9px;height:9px;color:#e2b07a" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+        <div class="迷你邮票">?</div>
+      </div>
+
+      {% comment %}
+      ================================================ 垫在下面的那两层真纸条
+
+      用户的要求：「每张纸下面压着的都是另一张真实的纸条。而且是堆叠在一起
+      可以遮住字，而不是整整齐齐的排放」。
+
+      所以这里画的不是空白纸边（上一版就是，被否了），而是**后面几页的真纸条**：
+      带署名、日期、邮箱、正文，位置错开四五十像素、各自歪一点，
+      从上面那张的边上露出半个卡头和第一行字 —— 露出来的是别人的字。
+
+      图层：顶层 z 是 200+，这两层是 100+ 和原值，所以
+      「整层压整层」，翻页 = 把最上面这一整层拿走。三层都带 aria-hidden，
+      读屏软件别念两遍。
+      {% endcomment %}
+      {% for 层 in 下层们 %}
+      <div class="纸片 卡{{ 层.号 }} 垫下" style="{{ 层.式 }}"
+           data-拖键="卡{{ 层.号 }}垫{{ 层.深 }}n{{ 层.张.pk }}" aria-hidden="true">
+        <div class="卡头">
+          <div class="资料">
+            <div class="用户名 棕">{{ 层.张.显示署名 }}</div>
+            <div class="日期">{{ 层.张.投递时间|date:"Y.n.j" }}</div>
+            {% if 层.张.邮箱 %}<div class="邮箱">{{ 层.张.邮箱 }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="正文">{{ 层.张.内容 }}</div>
+      </div>
+      {% endfor %}
+
+      {# ---------------- ② 左侧白长卡：上半 + 内嵌撕边便签 ---------------- #}
+      <div class="纸片 卡2 横线纸" style="z-index:210;">
+        <div class="卡2顶">
+          {% if 首张 %}
+          <div class="卡头">
+            <div class="资料">
+              <div class="用户名 棕">{{ 首张.显示署名 }}</div>
+              <div class="日期">{{ 首张.投递时间|date:"Y.n.j" }}</div>
+              {% if 首张.邮箱 %}<div class="邮箱">{{ 首张.邮箱 }}</div>{% endif %}
+            </div>
+          </div>
+          <div class="正文">{{ 首张.内容 }}</div>
+          {% if 首张.状态 != '通过' %}
+          <span class="状态角标" title="{% if 首张.状态 == '待审' %}等站长看过才会挂到墙上{% else %}站长退回了这张{% endif %}">{% if 首张.状态 == '待审' %}等站长看{% else %}已退回{% endif %}</span>
+          {% endif %}
+          {% endif %}
+        </div>
+
+        {% if 次张 %}
+        <div class="撕边便签 撕边">
+          <div class="卡头">
+            <div class="资料">
+              <div class="用户名 棕">{{ 次张.显示署名 }}</div>
+              <div class="日期">{{ 次张.投递时间|date:"Y.n.j" }}</div>
+              {% if 次张.邮箱 %}<div class="邮箱">{{ 次张.邮箱 }}</div>{% endif %}
+            </div>
+          </div>
+          <svg class="星 左下星" style="top:70px;color:#f2c94c" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+          <svg class="星 左下星2" style="top:74px;color:#b9c6c8" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+          <div class="正文">{{ 次张.内容 }}</div>
+          {% if 次张.状态 != '通过' %}
+          <span class="状态角标" title="{% if 次张.状态 == '待审' %}等站长看过才会挂到墙上{% else %}站长退回了这张{% endif %}">{% if 次张.状态 == '待审' %}等站长看{% else %}已退回{% endif %}</span>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      {# ---------------- ③~⑩ 其余八张（每张下面同样垫着两层真纸条） ---------------- #}
+      {% for 项 in 卡片们 %}
+      <div class="纸片 卡{{ 项.号 }}{% if 项.号 == 6 %} 黄格纸{% elif 项.号 == 7 %} 米格纸{% endif %}" style="z-index:{{ 项.层Z }};">
+        {% if 项.张 %}
+        {% if 项.号 != 3 %}
+        <div class="卡头">
+          <div class="资料">
+            <div class="用户名 {{ 项.色 }}">{{ 项.张.显示署名 }}</div>
+            <div class="日期">{{ 项.张.投递时间|date:"Y.n.j" }}</div>
+            {% if 项.张.邮箱 %}<div class="邮箱">{{ 项.张.邮箱 }}</div>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+        {% comment %}
+        卡3 是唯一没有卡头的那张（设计稿里就是一张纯卡其纸），
+        所以它的邮箱单独钉在左下角 —— 卡3 左下角没有别的东西压着。
+        {% endcomment %}
+        {% if 项.号 == 3 and 项.张.邮箱 %}<div class="邮箱 卡3邮箱">{{ 项.张.邮箱 }}</div>{% endif %}
+        {% if 项.号 == 4 %}<div class="细横线"></div>{% endif %}
+        {% comment %}
+        段首那颗黑色实心星（设计稿里的 ⑥⑦⑨ 有）。
+        它必须和正文写在**同一行**，中间一个换行都不能有 ——
+        正文是 white-space:pre-line，模板里换行会变成真的折行，
+        星星就会单独占一行。
+        {% endcomment %}
+        {% if 项.号 == 6 or 项.号 == 7 or 项.号 == 9 %}
+        <div class="正文"><svg class="行首星" viewBox="0 0 100 100"><use href="#簿星形"/></svg>{{ 项.张.内容 }}</div>
+        {% else %}
+        <div class="正文">{{ 项.张.内容 }}</div>
+        {% endif %}
+        {% if 项.号 == 5 %}
+        <svg class="星 蓝星" style="color:#b9cdd4" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+        {% elif 项.号 == 6 %}
+        <svg class="小邮票" viewBox="0 0 50 50">
+          <rect x="2" y="2" width="46" height="46" fill="#fff"/>
+          <rect x="6" y="6" width="38" height="38" fill="#9cad9c"/>
+          <circle cx="25" cy="22" r="9" fill="rgba(255,255,255,.45)"/>
+          <path d="M10 42 C16 28 24 32 30 24 C35 32 40 30 42 42 Z" fill="rgba(255,255,255,.35)"/>
+          <rect x="2" y="2" width="46" height="46" fill="none" stroke="#faf7f0" stroke-width="6" stroke-dasharray="0 7" stroke-linecap="round"/>
+        </svg>
+        {% elif 项.号 == 8 %}
+        <svg class="星 粉星" style="color:#e8a0a8" viewBox="0 0 100 100"><use href="#簿星形"/></svg>
+        {% elif 项.号 == 4 %}
+        <svg class="小线稿" viewBox="0 0 130 70">
+          <path d="M118 16 H44 A18 18 0 0 0 44 52 H110 A14 14 0 0 0 110 24 H42 A8 8 0 0 0 42 40 H96"
+                fill="none" stroke="#b9b2a2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        {% endif %}
+        {% if 项.张.状态 != '通过' %}
+        <span class="状态角标" title="{% if 项.张.状态 == '待审' %}等站长看过才会挂到墙上{% else %}站长退回了这张{% endif %}">{% if 项.张.状态 == '待审' %}等站长看{% else %}已退回{% endif %}</span>
+        {% endif %}
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      {# ---------------- 空墙提示（一句手写，不占卡片位） ---------------- #}
+      {% if not 总数 %}
+      <div class="空墙">
+        <p>还没有人贴纸条。</p>
+        <p>右边那张信纸在等你 ——</p>
+      </div>
+      {% endif %}
+
+      {# ---------------- 右侧书写纸 ---------------- #}
+      {% if user.is_authenticated %}
+      <form class="书写纸" method="post" id="写表单">
+        {% csrf_token %}
+        <div class="书写标题">写下一句留言</div>
+
+        <textarea class="写区 留言输入" name="内容" rows="11" maxlength="{{ 字数上限 }}"
+                  placeholder="在这里写下一句留言…"
+                  aria-label="留言内容" required></textarea>
+
+        {% comment %}
+        署名 + 邮箱两行。
+        ★ 2026-11-27：原来的「落款」（自己写一句「某年某月」）换成「邮箱」。
+          用户要求「落款时间换成邮箱，时间不由自己定，而是提交的时间定」——
+          所以卡片上的日期永远取 投递时间（模型 auto_now_add），这儿没有日期输入框。
+          邮箱用两行排（不用并排）：邮箱比「落款」长得多，并排会被挤成看不全。
+        {% endcomment %}
+        <label class="小签 署名签">
+          <span class="小签标">署名</span>
+          <input class="小签框" type="text" name="署名" maxlength="{{ 署名上限 }}"
+                 placeholder="{{ user.username }}" aria-label="署名">
+        </label>
+        <label class="小签 邮箱签">
+          <span class="小签标">邮箱</span>
+          <input class="小签框 邮箱框" type="email" name="邮箱" maxlength="80"
+                 placeholder="可不填" aria-label="邮箱">
+        </label>
+
+        <span class="写字数" id="写字数">0 / {{ 字数上限 }}</span>
+        <button class="贴上按钮 写钮" type="submit">贴上纸条</button>
+      </form>
+      {% else %}
+      <div class="书写纸 未登录纸">
+        <div class="书写标题">写下一句留言</div>
+        <div class="登录提示">
+          <p>留言要先登录 ——</p>
+          <p>这样才知道是谁写的，</p>
+          <p>也能让你改主意时找到自己那张。</p>
+          <a class="贴上按钮" href="{% url '登录' %}?去={{ request.path|urlencode }}">去登录</a>
+        </div>
+      </div>
+      {% endif %}
+
+      {# ---------------- 顶层胶带 / 回形针 ---------------- #}
+      <div class="胶带" style="left:1552px;top:228px;width:150px;height:42px;transform:rotate(-1deg)"></div>
+      <div class="胶带 粉胶带" style="left:1558px;top:230px;width:142px;height:38px;transform:rotate(1deg)"></div>
+      <div class="胶带" style="left:1040px;top:246px;width:150px;height:34px;transform:rotate(-1.5deg)"></div>
+      <div class="胶带" style="left:1128px;top:250px;width:96px;height:30px;transform:rotate(2deg);opacity:.85"></div>
+      <div class="胶带" style="left:1196px;top:432px;width:74px;height:26px;transform:rotate(-6deg);opacity:.8"></div>
+      <div class="胶带" style="left:1138px;top:614px;width:78px;height:26px;transform:rotate(5deg);opacity:.8"></div>
+      <div class="胶带" style="left:440px;top:266px;width:76px;height:26px;transform:rotate(-4deg);opacity:.75"></div>
+      <svg class="银回形针" style="left:34px;top:930px;width:132px;height:72px;transform:rotate(-46deg)" viewBox="0 0 130 70"><use href="#簿回形针"/></svg>
+
+      {% comment %}
+      ================================================ 页脚：拖动提示 + 全部复位
+      这两样是设计稿里就有的交互（页脚写着「按住纸条就能拖动 · 双击放回原位」）。
+      位置存在访客自己的浏览器里（localStorage），不写库、不影响别人。
+      {% endcomment %}
+      <div class="页脚提示">
+        按住纸条就能拖动 · 双击放回原位 · 纸条要等站长过目才会挂上墙
+      </div>
+      <button class="复位按钮" id="复位按钮" type="button">全部复位</button>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block 脚本 %}
+<script data-页面脚本 src="{% 版本 '脚本/留言簿缩放.js' %}"></script>
+<script data-页面脚本 src="{% 版本 '脚本/留言板.js' %}"></script>
+{% endblock %}

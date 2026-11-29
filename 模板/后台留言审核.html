@@ -1,0 +1,278 @@
+{% extends "后台基页.html" %}
+{% load 版本 %}
+{% block 标题 %}留言审核{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+留言审核台（2026-11-26）。
+
+为什么单独一页而不是在留言墙上直接点：
+  墙上那张是「公开视图」，审的时候要看全文、看作者、看时间，
+  还要能写退回理由 —— 挤在墙上那张小纸条里做不了这些。
+
+三档状态：
+  待审 —— 最上面一屏，那是要干的活
+  已通过 —— 挂在墙上，能随时收回来（隐藏 / 退回 / 删）
+  已退回 —— 没删，只是不显示；误判了能改回来
+{% endcomment %}
+
+<div class="区块">
+  <span class="区块圆 青">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+  </span>
+  留言审核
+  <span class="区块数">
+    {% if 待审数 %}<b>{{ 待审数 }}</b> 张待审{% else %}没有待审的{% endif %}
+    · 已通过 {{ 已过们|length }}
+  </span>
+</div>
+
+<p class="说明" style="margin:-6px 0 16px">
+  访客在留言板投的纸条先落在这里，通过以后才挂到墙上。
+  退回不会删掉它，作者还能看到自己那张和退回理由。
+  <a href="{% url '留言板' %}" target="_blank">去留言板看看 →</a>
+</p>
+
+{# ------------------------------------------------ 待审 #}
+<div class="白卡" style="margin-bottom:20px">
+  <h3 class="白卡题">
+    待审核
+    {% if 待审数 %}
+    <form method="post" style="display:inline;float:right"
+          onsubmit="return confirm('把 {{ 待审数 }} 张待审的纸条全部通过？\n只该在确认没有垃圾内容时用。')">
+      {% csrf_token %}
+      <input type="hidden" name="动作" value="全部通过">
+      <button class="行钮" type="submit">全部通过</button>
+    </form>
+    {% endif %}
+  </h3>
+
+  {% if 待审们 %}
+  <div class="审核们">
+    {% for 张 in 待审们 %}
+    <article class="审核条 纸条-{{ 张.纸色 }}">
+      <header class="审核头">
+        <b>{{ 张.显示署名 }}</b>
+        {% if 张.署名 and 张.署名 != 张.作者.username %}
+        <span class="淡字">（账号 {{ 张.作者.username }}）</span>
+        {% endif %}
+        <time class="淡字">{{ 张.投递时间|date:"Y.n.j H:i" }}</time>
+      </header>
+      <p class="审核文">{{ 张.内容|linebreaksbr }}</p>
+      {% comment %}
+      2026-11-27：原来的「落款」换成「邮箱」。
+      老纸条的落款还在库里，这里也照旧显示出来 —— 不然翻旧账时那行字就凭空消失了。
+      {% endcomment %}
+      {% if 张.邮箱 %}<p class="审核落">✉ {{ 张.邮箱 }}</p>
+      {% elif 张.落款 %}<p class="审核落">—— {{ 张.落款 }}</p>{% endif %}
+
+      <div class="审核钮们">
+        <form method="post" class="行表单">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="通过">
+          <input type="hidden" name="编号" value="{{ 张.pk }}">
+          <button class="行钮" type="submit">通过</button>
+        </form>
+        <form method="post" class="行表单 退表单">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="退回">
+          <input type="hidden" name="编号" value="{{ 张.pk }}">
+          <input class="输入 退理由" type="text" name="理由" maxlength="100"
+                 placeholder="退回理由（可空）" aria-label="退回理由">
+          <button class="行钮 险" type="submit">退回</button>
+        </form>
+        <form method="post" class="行表单"
+              onsubmit="return confirm('直接删掉这张纸条？删了就找不回来了。')">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="删除">
+          <input type="hidden" name="编号" value="{{ 张.pk }}">
+          <button class="行钮 险" type="submit">删</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="空行">没有待审的纸条。墙上那 {{ 已过们|length }} 张都已经过了。</div>
+  {% endif %}
+</div>
+
+{# ------------------------------------------------ 已通过 #}
+<div class="白卡" style="margin-bottom:20px">
+  <h3 class="白卡题">已经挂在墙上的<span style="font-weight:400;font-size:12.5px;color:#93a9b8">最近 40 张</span></h3>
+  {% if 已过们 %}
+  <table class="媒体表">
+    <thead>
+      <tr>
+        <th>谁写的</th>
+        <th>内容</th>
+        <th class="窄藏">邮箱</th>
+        <th class="窄藏">时间</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for 张 in 已过们 %}
+      <tr class="{% if 张.已隐藏 %}下架{% endif %}">
+        <td class="媒体名"><b>{{ 张.显示署名 }}</b></td>
+        <td class="审核摘要">{{ 张.内容|truncatechars:60 }}</td>
+        <td class="窄藏"><span class="淡字">{{ 张.邮箱|default:"—" }}</span></td>
+        <td class="窄藏"><span class="淡字">{{ 张.投递时间|date:"Y.n.j" }}</span></td>
+        <td>
+          <span class="行钮们">
+            <form method="post" class="行表单">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="隐藏">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮" type="submit">{% if 张.已隐藏 %}放回墙上{% else %}藏起来{% endif %}</button>
+            </form>
+            <form method="post" class="行表单">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="退回">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮" type="submit">退回</button>
+            </form>
+            <form method="post" class="行表单"
+                  onsubmit="return confirm('删掉这张纸条？')">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="删除">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮 险" type="submit">删</button>
+            </form>
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="空行">墙上还空着。</div>
+  {% endif %}
+</div>
+
+{# ------------------------------------------------ 已退回 #}
+{% if 退回们 %}
+<div class="白卡">
+  <h3 class="白卡题">已退回<span style="font-weight:400;font-size:12.5px;color:#93a9b8">没删，能改回</span></h3>
+  <table class="媒体表">
+    <thead>
+      <tr>
+        <th>谁写的</th>
+        <th>内容</th>
+        <th class="窄藏">理由</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for 张 in 退回们 %}
+      <tr>
+        <td class="媒体名"><b>{{ 张.显示署名 }}</b></td>
+        <td class="审核摘要">{{ 张.内容|truncatechars:50 }}</td>
+        <td class="窄藏"><span class="淡字">{{ 张.退回理由|default:"—" }}</span></td>
+        <td>
+          <span class="行钮们">
+            <form method="post" class="行表单">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="通过">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮" type="submit">改回墙上</button>
+            </form>
+            <form method="post" class="行表单" onsubmit="return confirm('删掉这张？')">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="删除">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮 险" type="submit">删</button>
+            </form>
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block 头部 %}
+<style>
+/* 待审那几张：做成便签的样子，让站长一眼看出「这是一张纸条」，
+   而不是一堆表格行 —— 审的是内容，形式上要像内容本身。 */
+.审核们 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.审核条 {
+  position: relative;
+  padding: 14px 15px 12px;
+  background: var(--纸, #fdf0c9);
+  border: 1px solid rgba(120, 100, 70, .22);
+  border-radius: 3px;
+  box-shadow: 0 3px 9px -4px rgba(70, 50, 20, .3);
+}
+
+/* 纸色和前台那套一致（同一个类名，色值也照抄一份 —— 
+   后台不加载 留言板.css，只为了几行颜色不值当整份引进来） */
+.审核条.纸条-暖黄 { --纸: #fdf0c9; }
+.审核条.纸条-米白 { --纸: #fdfaf0; }
+.审核条.纸条-浅粉 { --纸: #fce4ea; }
+.审核条.纸条-浅蓝 { --纸: #dceaf8; }
+.审核条.纸条-浅绿 { --纸: #dff0e2; }
+.审核条.纸条-浅紫 { --纸: #e8e0f7; }
+.审核条.纸条-杏橙 { --纸: #fde6d2; }
+
+.审核头 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(110, 90, 60, .25);
+  font-size: 12.5px;
+}
+
+.审核头 time { margin-left: auto; font-size: 11px; }
+
+.审核文 {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: #3a2f22;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.审核落 {
+  margin: 8px 0 0;
+  text-align: right;
+  font-size: 12px;
+  color: #8a7a62;
+}
+
+.审核钮们 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(110, 90, 60, .25);
+}
+
+.退表单 { display: flex; align-items: center; gap: 6px; }
+.退理由 { width: 120px; height: 28px; font-size: 12px; padding: 0 8px; }
+
+.审核摘要 {
+  font-size: 12.5px;
+  color: #4a4030;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>
+{% endblock %}

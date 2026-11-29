@@ -54,11 +54,23 @@
     </svg>
   </header>
 
-  <!-- ============================================================ 索引贴：片单 -->
+  {% comment %}
+  索引贴：按片单筛（2026-11-25 改成真链接）。
+  为什么不再用 <button> 只在前端 hidden：
+    那样翻一摞（换页）之后新 DOM 没有这个状态，别的片单的片又全冒出来；
+    刷新也会丢。用户反馈过「我明明选了爱情公寓，为什么还有别的分类」。
+    现在每个贴是个普通 <a href="?片单=xxx">，筛选由服务端做，
+    翻页、刷新、分享链接全都带着它。
+  {% endcomment %}
   <nav class="帐索引" aria-label="按片单筛选">
-    <button class="帐索引贴 当前" type="button" data-片单="">全部 <i>{{ 片们|length }}</i></button>
+    <a class="帐索引贴{% if not 当前片单 %} 当前{% endif %}" href="?">
+      全部 <i>{{ 全部片数 }}</i>
+    </a>
     {% for 单 in 片单们 %}
-    <button class="帐索引贴" type="button" data-片单="{{ 单.名 }}">{{ 单.名 }} <i>{{ 单.数 }}</i></button>
+    <a class="帐索引贴{% if 当前片单 == 单.名 %} 当前{% endif %}"
+       href="?{{ 单.址 }}">
+      {{ 单.名 }} <i>{{ 单.数 }}</i>
+    </a>
     {% endfor %}
     {% if 片外收藏们 %}<button class="帐索引贴 片外索引贴" type="button" data-片外入口>片外收藏 <i>{{ 片外收藏们|length }}</i><span aria-hidden="true">↗</span></button>{% endif %}
   </nav>
@@ -193,6 +205,32 @@
           <span class="排片页">第 {{ 页.number }} / {{ 页.paginator.num_pages }} 摞</span>
           {% endif %}
           <span class="排片注">撕一张票，就放到上面的银幕上</span>
+
+          {% comment %}
+          随机播放（2026-11-25）：像看电视那样，随便打开就有一段在演。
+          不只是「随机挑一部」——抽中后还会在它的时长里随机取一个起播点，
+          所以点开可能正好演到第 23 分钟，而不是永远从片头开始。
+          带 data-随机 的话由 放映室.js 接管（不刷新页面）；
+          JS 没跑起来时它是一个普通链接，跳到 ?随机=1 由服务端抽（兜底可用）。
+          {% endcomment %}
+          {% if 全部片单 %}
+          <div class="随机盒">
+            <label class="随机标签">
+              从
+              <select class="随机选" id="随机片单">
+                <option value="">全部片子</option>
+                {% for 单 in 全部片单 %}
+                <option value="{{ 单 }}">{{ 单 }}</option>
+                {% endfor %}
+              </select>
+              里随便放一部
+            </label>
+            <button class="随机钮" type="button" id="随机开映" data-随机="片"
+                    data-兜底="?随机=1">
+              随机开映
+            </button>
+          </div>
+          {% endif %}
         </div>
 
         {% comment %}
@@ -312,6 +350,11 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/放映室.js' %}?v=46"></script>
-<script data-页面脚本 src="{% static '脚本/片外收藏.js' %}?v=1"></script>
+{# hls.js：外站 m3u8 直链靠它播 —— 老内核的 Chrome/Edge、Firefox 桌面版自己不认识 m3u8，
+   会把 video error 抛出来（就是「外站直链放不出来，改用兜底」那句）。
+   放在我们自己服务器上，不走 CDN：用户那边出现过第三方脚本被浏览器拦截的情况。
+   它只负责解析播放列表，分片仍由用户浏览器直连资源站，不占我们带宽。 #}
+<script data-页面脚本 src="{% 版本 '脚本/hls.min.js' %}"></script>
+<script data-页面脚本 src="{% 版本 '脚本/放映室.js' %}"></script>
+<script data-页面脚本 src="{% 版本 '脚本/片外收藏.js' %}"></script>
 {% endblock %}

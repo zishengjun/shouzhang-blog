@@ -183,11 +183,36 @@ input, select, textarea { font: inherit; color: inherit; }
   padding: 20px 14px 24px;
   position: sticky;
   top: 62px;
+  /* 撑满可视高度，而不是被内容撑着（2026-11-24）。
+     分组折叠之后内容只有 500 多像素，若不定高，整列会缩成一坨贴在上面，
+     「进入前台 / 退出登录」（margin-top:auto）就浮在半空、下面拖一大片空白。
+     height + max-height 两个都给，老浏览器不认 height 时还有 max-height 兜底。 */
+  height: calc(100vh - 62px);
   max-height: calc(100vh - 62px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
 }
+
+/* 导航自己滚，底部按钮不跟着滚（2026-11-24）。
+   原来整列 .后侧栏 一起滚，滚到底才能看见「进入前台 / 退出登录」，
+   而且导航一长就把它们顶出可视区。现在：
+     · .后导航 flex:1 + min-height:0 + overflow-y:auto → 只有中间这一段滚
+     · .后侧底 flex:0 0 auto → 永远钉在侧栏底部可见
+   这跟手机抽屉那边（max-width:860px 段）是同一个思路，桌面一并统一。 */
+.后侧栏 > .后导航 {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 给滚动条留点位置，别压住胶囊的右边 */
+  padding-right: 2px;
+  margin-right: -2px;
+}
+
+.后侧栏 > .后导航::-webkit-scrollbar { width: 4px; }
+.后侧栏 > .后导航::-webkit-scrollbar-thumb { background: #dbeaf3; border-radius: 3px; }
+.后侧栏 > .后导航::-webkit-scrollbar-track { background: transparent; }
 
 .后侧栏::-webkit-scrollbar { width: 5px; }
 .后侧栏::-webkit-scrollbar-thumb { background: #cfe5f1; border-radius: 3px; }
@@ -214,17 +239,59 @@ input, select, textarea { font: inherit; color: inherit; }
 .站长文 b { display: block; font-size: 14px; font-weight: 650; }
 .站长文 span { display: block; font-size: 11.5px; color: var(--字很浅); }
 
-.后导航 { display: flex; flex-direction: column; gap: 18px; }
+.后导航 { display: flex; flex-direction: column; gap: 4px; }
 
 .导航组 { display: flex; flex-direction: column; gap: 2px; }
 
+.导航项们 { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------------------------------------------------------- 分组标题（可折叠）
+   21 个入口分 7 组，全展开时侧栏内容高 1392px，1080 屏只有 986px 可用 —— 
+   底部按钮直接被切掉。所以默认只展开「当前页所在的那一组」，
+   其余收成一行标题（点标题 / Tab+Enter 展开）。
+   标题做成 button 而不是 div：键盘能聚焦、读屏会念「可展开」。 */
 .后导航标 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 12px 5px;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 11px;
   letter-spacing: .1em;
   color: var(--字很浅);
-  padding: 0 12px 5px;
   text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color .16s, background .16s;
 }
+
+.后导航标:hover { color: var(--主深); background: rgba(255, 255, 255, .55); }
+
+.后导航标:focus-visible { outline: 2px solid var(--主); outline-offset: 1px; }
+
+.后导航标 > span { flex: 1 1 auto; min-width: 0; }
+
+/* 标题上的小箭头：收起时朝右，展开时朝下 */
+.标箭 {
+  flex: 0 0 auto;
+  opacity: .55;
+  transition: transform .2s ease;
+  transform: rotate(-90deg);
+}
+
+.导航组.展开 .标箭 { transform: rotate(0deg); }
+
+/* 收起：整块项们不占位置。用 display:none 而不是 max-height:0 ——
+   max-height 折叠的数字要猜（猜小了内容被切、猜大了动画拖沓），
+   display 干脆，而且收起的链接不会被 Tab 键摸到。 */
+.导航组:not(.展开) .导航项们 { display: none; }
+
+/* 当前页所在那一组：标题稍微加深一点，一眼看出自己在哪 */
+.导航组.展开 .后导航标 { color: var(--主深); }
 
 .后导航项 {
   position: relative;
@@ -265,7 +332,8 @@ input, select, textarea { font: inherit; color: inherit; }
 
 .后侧底 {
   margin-top: auto;
-  padding-top: 24px;
+  padding-top: 16px;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1216,7 +1284,9 @@ body.写作全屏 .区块 {
   }
 
   .导航组 { flex-direction: column; gap: 2px; }
-  .后导航标 { display: block; }
+  /* 手机上抽屉够宽，标题恢复成块级（桌面是 flex + 箭头，这里保持 flex 也行，
+     但 display:flex 是上面写死的，这里只管字大一点、好点一点） */
+  .后导航标 { display: flex; padding: 10px 12px 6px; font-size: 12px; }
   .后导航项 { white-space: normal; padding: 11px 12px; font-size: 14.5px; }
   .后导航项 small { display: inline; }
 

@@ -152,6 +152,29 @@ class 文章(models.Model):
     )
 
     已发布 = models.BooleanField("已发布", default=False, help_text="不勾选就是草稿，只有你能看见")
+
+    # 可见范围（2026-11-25 新增）：
+    #   原来只有「已发布」一个开关，能表达的就两档 —— 公开 / 草稿。
+    #   用户要的是三档：仅自己可看、站长和一级用户可看、下架。
+    # 为什么不复用 已发布、也不删它：
+    #   已发布 被 50 多处读着（列表、分类计数、sitemap、写作接口、账号页…），
+    #   动它等于同时改 50 处，风险太大。这里加一个新维度，
+    #   让 可见范围 只在「已发布=True」的前提下细分权限：
+    #     公开      → 谁都能看（和以前完全一样）
+    #     一级可看  → 站长 + 一级用户 + 作者本人
+    #     仅自己    → 只有作者本人（和站长，站长本来就能进后台看草稿）
+    #   已发布=False（草稿）与它并存不冲突：草稿永远只有作者和站长能看，
+    #   这一栏只在发布之后才起作用。
+    可见范围 = models.CharField(
+        "可见范围", max_length=10, default="公开",
+        choices=[
+            ("公开", "公开 —— 所有人都能看"),
+            ("一级", "只给站长和一级用户看"),
+            ("仅自己", "仅自己可看"),
+        ],
+        help_text="先勾「已发布」，这一栏才有意义。仅自己 / 一级用户 的文章不会出现在列表、分类和 sitemap 里",
+    )
+
     置顶 = models.BooleanField("置顶", default=False)
     发布时间 = models.DateTimeField("发布时间", default=timezone.now)
     修改时间 = models.DateTimeField("修改时间", auto_now=True)
@@ -169,6 +192,118 @@ class 文章(models.Model):
 
     def __str__(self):
         return self.标题
+
+    # ---------------------------------------------------------------- 可见性
+    # 为什么把「谁能看」集中成方法、而不是散在各视图里写 if：
+    #   前台有二十来处要判断「这篇文章该不该对这个人显示」
+    #   （列表、分类、标签、动态、详情、上一篇、下一篇、留言、sitemap、写作接口…）。
+    #   每处各写一遍的话，加一档新的可见范围就要改二十遍，必然漏。
+    #   统一走这两个入口：
+    #     能看吗(用户)      —— 单个对象能不能看
+    #     给人看的(查询集, 用户) —— 从查询集里筛掉不该看的
+    def 能看吗(self, 用户=None):
+        """这个用户能不能看这篇。
+
+        规则（自上而下，先撞上哪条算哪条）：
+          1. 站长（is_staff）永远能看 —— 后台本来就要看见一切
+          2. 草稿（已发布=False）：只有作者本人能看
+          3. 已发布的：
+               公开     → 谁都能看
+               一级     → 一级用户（用户等级 ≤ 1）和作者本人能看
+               仅自己   → 只有作者本人能看
+        没登录（匿名）：只有「公开」能看。
+        """
+        if 用户 is not None and 用户.is_authenticated:
+            if 用户.is_staff:
+                return True
+            # 作者本人：自己的文章自己总能看到
+            if self.作者_id and self.作者_id == 用户.pk:
+                return True
+
+        if not self.已发布:
+            return False
+
+        范围 = self.可见范围 or "公开"
+        if 范围 == "公开":
+            return True
+        if 用户 is None or not 用户.is_authenticated:
+            return False
+        if 范围 == "一级":
+            # 一级用户：用户等级表里 ≤ 1（站长在上面已经放行了）
+            from .models import 取用户等级
+
+            try:
+                return 取用户等级(用户) <= 1
+            except Exception:
+                return False
+        return False   # 仅自己
+
+    @classmethod
+    def 给人看的(cls, 查询集, 用户=None):
+        """从查询集里筛出这个人能看的文章。
+
+        为什么要这个方法而不是到处 filter(可见范围="公开")：
+            只筛「公开」会把作者自己那篇「仅自己」也筛掉 ——
+            作者回到前台找不到自己刚写的文章，会以为丢了。
+            规则和 能看吗 保持一致，只是翻译成一条 SQL。
+
+        四段并起来（OR），对应 能看吗 里的四种放行：
+          1. 已发布 + 公开（含历史数据里可见范围为空串的）
+          2. 已发布 + 一级      → 一级用户和站长
+          3. 自己写的           → 含草稿、含「仅自己」
+          4. 站长               → 已发布的全看（草稿仍只在后台看，前台列表不带）
+        """
+        from django.db.models import Q
+
+        公开段 = Q(已发布=True) & (Q(可见范围="公开") | Q(可见范围=""))
+
+        if 用户 is None or not 用户.is_authenticated:
+            return 查询集.filter(公开段)
+
+        if 用户.is_staff:
+            # 站长：凡是已发布的都看得到。草稿不进前台列表 ——
+            # 那不是权限问题，是「草稿不该混在文章流里」的产品选择，
+            # 要看草稿去后台，那里有独立的「草稿」筛选。
+            return 查询集.filter(已发布=True)
+
+        条件 = 公开段 | Q(作者=用户)
+
+        # 一级用户额外能看「一级」那一档
+        from .models import 取用户等级
+
+        try:
+            是_一级 = 取用户等级(用户) <= 1
+        except Exception:
+            是_一级 = False
+        if 是_一级:
+            条件 = 条件 | (Q(已发布=True) & Q(可见范围="一级"))
+
+        return 查询集.filter(条件)
+
+    def 谁能看说明(self):
+        """给后台列表 / 详情页用的一句人话。"""
+        if not self.已发布:
+            return "草稿（只有你和站长能看）"
+        return {
+            "公开": "公开",
+            "一级": "站长 + 一级用户",
+            "仅自己": "仅自己",
+        }.get(self.可见范围 or "公开", "公开")
+
+    @classmethod
+    def 公开的(cls, 查询集=None):
+        """只留「谁都能看」的那些（已发布 + 公开）。
+
+        为什么单独一个方法：全站统计（文章数、字数、建站时间、sitemap）不该把
+        「仅自己」「一级」那几篇算进去 —— 那些是没公开的内容，
+        算进「全站有 300 篇文章」会让人对不上数。
+        历史数据里 可见范围 可能是空串（迁移前建的），也当公开处理。
+        """
+        from django.db.models import Q
+
+        if 查询集 is None:
+            查询集 = cls.objects.all()
+        return 查询集.filter(已发布=True).filter(Q(可见范围="公开") | Q(可见范围=""))
 
     def save(self, *args, **kwargs):
         更新字段 = kwargs.get("update_fields")
@@ -210,16 +345,23 @@ class 文章(models.Model):
             return 1
         return max(1, round(self.字数 / 400))
 
-    def 上一篇(self):
+    def 上一篇(self, 用户=None):
+        """时间上更早的一篇。
+
+        为什么要传 用户（2026-11-25）：不传的话，「下一篇」会指到一篇
+        这个访客根本看不到的文章（比如别人的「仅自己」），点过去被弹回来 ——
+        看着像链接坏了。
+        """
         return (
-            文章.objects.filter(已发布=True, 发布时间__lt=self.发布时间)
+            文章.给人看的(文章.objects.filter(发布时间__lt=self.发布时间), 用户)
             .order_by("-发布时间")
             .first()
         )
 
-    def 下一篇(self):
+    def 下一篇(self, 用户=None):
+        """时间上更晚的一篇。理由同 上一篇。"""
         return (
-            文章.objects.filter(已发布=True, 发布时间__gt=self.发布时间)
+            文章.给人看的(文章.objects.filter(发布时间__gt=self.发布时间), 用户)
             .order_by("发布时间")
             .first()
         )
@@ -790,6 +932,39 @@ class 推荐视频(models.Model):
         "本地视频", upload_to="视频/", blank=True, null=True,
         help_text="mp4 / webm / ogv / mov / m4v",
     )
+
+    # ---------------------------------------------------------------- 外站播放（2026-11-25）
+    # 用户要「跟 B 站用法一样用它的平台播放，不用我们的宽带」。
+    # 做法来源一路是 csxndz 这类资源的 m3u8 直链：
+    #   · 直链交给浏览器直接拉（本站只发一个 <video src>，一个字节的视频都不经我们）
+    #   · 直链不通就回落到嵌对方播放页（iframe），同样零流量
+    # 所以这两栏是「资源站」的两个入口，和 B站号 / 本地视频 并列，
+    # 优先级见 放哪()：本地 > 外站直链 > 外站嵌页 > B站。
+    外站直链 = models.URLField(
+        "外站播放直链", max_length=600, blank=True, default="",
+        help_text="m3u8 / mp4 直链。填了它，前台用 <video> 直接播这个地址，"
+                 "视频流量全走资源站，不经我们",
+    )
+    外站嵌页 = models.URLField(
+        "外站播放页（回落用）", max_length=600, blank=True, default="",
+        help_text="直链放不了时改嵌这一页（iframe）。也是零流量",
+    )
+    集号 = models.CharField(
+        "集号", max_length=20, blank=True, default="",
+        help_text="比如「S01E02」「第02集」。同一部剧的各集用这个区分，排序时按它排",
+    )
+    # 可见性（2026-11-25）：和文章那套一致，但这张表只有「谁能看」的诉求，
+    # 不需要草稿态 —— 已上架 就是发布开关。
+    可见范围 = models.CharField(
+        "谁能看", max_length=10, default="公开",
+        choices=[
+            ("公开", "公开 —— 所有人都能看"),
+            ("一级", "只给站长和一级用户看"),
+            ("仅自己", "仅自己可看"),
+        ],
+        help_text="选「只给站长和一级用户」时，前台列表和详情都只对这两类身份显示",
+    )
+
     封面 = models.ImageField("封面", upload_to="视频封面/", blank=True, null=True)
     封面外链 = models.URLField(
         "封面外链", max_length=400, blank=True, default="",
@@ -826,6 +1001,16 @@ class 推荐视频(models.Model):
     )
     推荐指数 = models.PositiveSmallIntegerField("推荐指数", choices=推荐指数选项, default=4)
     片长 = models.CharField("片长", max_length=20, blank=True, default="", help_text="随便写，比如 1 小时 32 分")
+    # 精确时长（秒）。为什么单独一栏、不解析上面的「片长」文本：
+    #   「随机播放」要像看电视那样从片子的任意位置开始，得知道总秒数才能抽点；
+    #   而 片长 是人写的自由文本（「1 小时 32 分」「约 90 分钟」「S1E3」），
+    #   硬去正则解析，遇到写得不规范的就抽到片子外面去了。
+    #   所以单独存一个准数：本地视频上传时自动读，B 站片子在后台手填。
+    # 0 = 不知道，随机播放时那种片子就从开头放（不瞎猜）。
+    时长秒 = models.PositiveIntegerField(
+        "精确时长（秒）", default=0,
+        help_text="整数秒。本地视频上传时自动读取；B 站片子可手填。0 = 不知道，随机播放时从头开始",
+    )
     已上架 = models.BooleanField("放在片单里", default=True)
     排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
     添加时间 = models.DateTimeField("添加时间", default=timezone.now)
@@ -846,11 +1031,86 @@ class 推荐视频(models.Model):
             raise ValidationError({"B站号": "BV 号是 BV 开头的 12 位，比如 BV1GJ411x7h7。"})
         if self.视频文件 and _后缀(self.视频文件) not in 视频后缀:
             raise ValidationError({"视频文件": "只支持 " + " / ".join(sorted(视频后缀))})
-        if not self.B站号 and not self.视频文件:
-            raise ValidationError("B站 BV 号和本地视频至少填一个，不然放映机没东西放。")
+        # 四种来源有一个就行（2026-11-25 加了外站两栏）
+        if not (self.B站号 or self.视频文件 or self.外站直链 or self.外站嵌页):
+            raise ValidationError(
+                "四个里至少填一个：B站 BV 号、本地视频、外站播放直链、外站播放页。"
+            )
 
     def 来源(self):
-        return "本地" if self.视频文件 else "B站"
+        """给人看的来源名，顺带决定前台用哪条播放路径。"""
+        if self.视频文件:
+            return "本地"
+        if self.外站直链 or self.外站嵌页:
+            return "外站"
+        return "B站"
+
+    def 放哪(self):
+        """前台该用哪种方式放。返回 (方式, 地址)。
+
+        方式是下面四个之一，优先级从高到低：
+            本地   —— 我们自己的文件（<video src=本站地址>）
+            直链   —— 外站 m3u8/mp4，浏览器直接拉（<video src=外站地址>）
+            嵌页   —— 外站播放页塞进 iframe
+            B站    —— B 站那套（高清代理 / 官方 iframe）
+        为什么本地优先：自己传的片最可靠，不会因为外站失效而黑屏。
+        为什么直链优先于嵌页：直链能控制播放器外观、能配合「随机从第 N 秒开始」，
+        嵌页做不到这两点。所以两个都填时先试直链，由前端在失败时回落。
+        """
+        if self.视频文件:
+            return "本地", self.视频文件.url
+        if self.外站直链:
+            return "直链", self.外站直链
+        if self.外站嵌页:
+            return "嵌页", self.外站嵌页
+        return "B站", self.B站号
+
+    def 外站兜底(self):
+        """直链放不出来时改用的那个地址（没有就空串）。"""
+        return "" if self.视频文件 else (self.外站嵌页 or "")
+
+    def 能看吗(self, 用户=None):
+        """这个用户能不能看这部。规则和 文章.能看吗 一致，少了草稿那一档
+        （这张表的「发布」就是 已上架）。"""
+        if 用户 is not None and 用户.is_authenticated and 用户.is_staff:
+            return True
+        范围 = self.可见范围 or "公开"
+        if 范围 == "公开":
+            return True
+        if 用户 is None or not 用户.is_authenticated:
+            return False
+        if 范围 == "一级":
+            from .models import 取用户等级
+
+            try:
+                return 取用户等级(用户) <= 1
+            except Exception:
+                return False
+        return False   # 仅自己：这张表没有作者概念，只有站长（上面已放行）
+
+    @classmethod
+    def 给人看的(cls, 查询集=None, 用户=None):
+        """筛出这个人能看的片子。口径和 能看吗 保持一致。"""
+        from django.db.models import Q
+
+        if 查询集 is None:
+            查询集 = cls.objects.all()
+        公开段 = Q(可见范围="公开") | Q(可见范围="")
+
+        if 用户 is not None and 用户.is_authenticated and 用户.is_staff:
+            return 查询集   # 站长全看
+        if 用户 is None or not 用户.is_authenticated:
+            return 查询集.filter(公开段)
+
+        from .models import 取用户等级
+
+        try:
+            是_一级 = 取用户等级(用户) <= 1
+        except Exception:
+            是_一级 = False
+        if 是_一级:
+            return 查询集.filter(公开段 | Q(可见范围="一级"))
+        return 查询集.filter(公开段)
 
     def 封面地址(self):
         """给 <img> / background-image 用的封面 URL。本地优先，其次官方外链。
@@ -1101,6 +1361,17 @@ class 空间应用(models.Model):
 
         if not self.上架:
             return ""
+
+        # 内置应用（2026-11-26）：留言板 / 照片墙不是第三方文件，
+        # 是站内的真页面。它们要读写数据库、要审核、要登录，
+        # 塞进静态文件里做不到，所以单独认一下键名。
+        # 为什么按「键」认而不是加一个新类型：
+        #   这两个应用已经在数据库里了（类型=未做），加类型要迁移 + 改后台下拉；
+        #   按键认一行就够了。以后再加内置应用，往这张表里加一条。
+        内置 = {"留言板": "留言板", "照片墙": "照片墙"}
+        if self.键 in 内置:
+            return reverse(内置[self.键])
+
         if self.类型 == "静态":
             if self.来源 == "包" and self.入口文件:
                 return "%s空间应用/%s/%s?v=%d" % (
@@ -1335,3 +1606,339 @@ class 桌球邀请(models.Model):
             models.Index(fields=("接收人", "状态", "创建时间"), name="桌球邀请接收状态"),
             models.Index(fields=("发起人", "状态", "创建时间"), name="桌球邀请发起状态"),
         ]
+
+
+# ================================================================ 网站空间：留言板
+class 纸条(models.Model):
+    """空间「留言板」里的一张便签。
+
+    为什么做成内置页面而不是 iframe 里塞个第三方应用：
+        留言要**审核**，还得知道「谁写的」。这两件事都必须发生在服务端 ——
+        纯前端应用没法可靠地做（改一改 JS 就能绕过审核直接显示）。
+        所以它是站内的一页真页面，撑在空间的纸里。
+
+    审核状态只有三档：
+        待审  —— 刚提交，除了作者自己和站长谁都看不到
+        通过  —— 挂在墙上，所有人都能看
+        退回  —— 不显示，但**不删**。为什么不删：
+                 万一是误判，站长能改回来；删了就没法申诉了。
+
+    颜色：每张纸条固定一种纸色（暖黄 / 米白 / 浅粉 / 浅蓝 / 浅绿 …），
+        在提交时随机定下来，之后不变 —— 每次刷新就换色会晃眼。
+    """
+
+    状态选项 = [
+        ("待审", "待审核"),
+        ("通过", "已通过"),
+        ("退回", "已退回"),
+    ]
+
+    作者 = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="纸条们",
+        verbose_name="作者",
+    )
+    # 昵称：默认用账号名，允许这次留言换个署名（不想每次都露账号）
+    署名 = models.CharField("署名", max_length=20, blank=True, default="")
+    内容 = models.TextField("内容", max_length=300)
+    纸色 = models.CharField("纸色", max_length=16, default="暖黄")
+    # 落款：像参考图那样右下角能写一句（「——某某，2024」）
+    # ⚠️ 2026-11-27 起前台不再收这个字段（改成收「邮箱」了），
+    #    这里留着只为保住老数据 —— 老纸条的落款还在库里，删字段会把它们一起丢掉。
+    落款 = models.CharField("落款", max_length=40, blank=True, default="")
+    # 邮箱（2026-11-27 加）：替掉原来的「落款」。
+    #   为什么不换成「自定义时间」：用户明确说「时间不由自己定，而是提交的时间定」，
+    #   所以卡片上的日期永远取 投递时间，谁也没法改。
+    #   邮箱是留给站长联系留言的人用的（站长在后台审核页能看到）。
+    邮箱 = models.EmailField("邮箱", max_length=80, blank=True, default="")
+    状态 = models.CharField("状态", max_length=4, choices=状态选项, default="待审")
+
+    投递时间 = models.DateTimeField("投递时间", auto_now_add=True)
+    审核时间 = models.DateTimeField("审核时间", null=True, blank=True)
+    审核人 = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="审核过的纸条", verbose_name="审核人",
+    )
+    退回理由 = models.CharField("退回理由", max_length=100, blank=True, default="")
+
+    # 站长把一个用户设成「不让留言」时用这个（不用删账号，也不封全站）
+    已隐藏 = models.BooleanField(
+        "站长隐藏", default=False,
+        help_text="勾上 = 这纸条不出现在墙上（不用改状态，也不删）",
+    )
+
+    class Meta:
+        verbose_name = verbose_name_plural = "留言板纸条"
+        ordering = ["-投递时间"]
+        indexes = [
+            models.Index(fields=("状态", "-投递时间"), name="纸条_状态_时间"),
+            models.Index(fields=("作者", "-投递时间"), name="纸条_作者_时间"),
+        ]
+
+    def __str__(self):
+        return "%s：%s" % (self.显示署名(), self.内容[:20])
+
+    def 显示署名(self):
+        """墙上显示的名字。署名留空就用账号名。"""
+        return (self.署名 or "").strip() or self.作者.username
+
+    def 能看见吗(self, 用户):
+        """这张纸条该不该出现在墙上（给这次请求的用户）。"""
+        if self.已隐藏:
+            return False
+        if self.状态 == "通过":
+            return True
+        # 待审 / 退回：只有作者自己和站长能看到（作者得知道自己交上去了）
+        if not 用户 or not 用户.is_authenticated:
+            return False
+        return 用户.is_staff or self.作者_id == 用户.pk
+
+    @classmethod
+    def 墙上的(cls, 用户=None):
+        """墙上该显示的那些，按时间倒序。"""
+        from django.db.models import Q
+
+        查询 = cls.objects.select_related("作者").filter(已隐藏=False)
+        if 用户 and 用户.is_authenticated and (用户.is_staff or 用户.is_superuser):
+            # 站长看全部（方便他直接在墙上审核），但退回的除外 ——
+            # 退回到墙上是错的，那等于又挂出来了。
+            return 查询.exclude(状态="退回")
+        if 用户 and 用户.is_authenticated:
+            return 查询.filter(Q(状态="通过") | Q(作者=用户))
+        return 查询.filter(状态="通过")
+
+
+# ================================================================ 网站空间：照片墙
+class 照片(models.Model):
+    """空间「照片墙」里的一张照片（只有站长能发）。
+
+    为什么只有站长能发：
+        照片墙是「店主自己的橱窗」，不是公用的 —— 用户明确说了「只能站长用」。
+        访客能看，站长在后台能传。
+
+    拍立得那套视觉需要三样东西，所以字段分得比较细：
+        图片    —— 照片本体
+        白色边框 —— 靠 CSS 画，不用存
+        胶带    —— 靠 CSS 画，每张随机一个角度和颜色（存下来，别每次刷新都变）
+        一句话  —— 照片下面那行手写体小字
+    """
+
+    图片 = models.ImageField("照片", upload_to="照片墙/%Y/")
+    一句话 = models.CharField(
+        "照片下面那行字", max_length=60, blank=True, default="",
+        help_text="比如「春日午后」「旧书店一角」。留空就只显示照片",
+    )
+    # 分类签：生活 / 旅行 / 音乐 / 瞬间……空着就是「未分类」
+    分类 = models.CharField("分类签", max_length=20, blank=True, default="")
+
+    # ---- 贴上去的质感：提交时随机定，之后不变（每次刷新都换会很晃）
+    倾斜角度 = models.FloatField("倾斜角度", default=0.0,
+                              help_text="度。左右 ±4 度之间，看起来像随手贴的")
+    胶带色 = models.CharField("胶带色", max_length=16, default="薄荷")
+
+    # ---- 排版：站长想让某张照片占大格就给它加星
+    拍立得 = models.BooleanField(
+        "拍立得边框", default=True,
+        help_text="勾上 = 白边拍立得；不勾 = 无边框直接贴",
+    )
+    # 框样式：用户要求「我上传图片不能选择图片框的吗，不是有超多个图片框吗」。
+    # 留空 = 按上面的「拍立得」勾选自动决定（老数据都是空，行为不变）；
+    # 选了具体框名（和 手账元素.框选项 同一套名字）就以它为准，
+    # 「导入默认排版」时会把这张照片套进这个框。
+    框 = models.CharField("框样式", max_length=12, blank=True, default="",
+                        help_text="留空按「拍立得」勾选自动")
+    大格 = models.BooleanField("占大格", default=False,
+                             help_text="在墙上占两格宽，用来做视觉重点")
+    # 站长可以手动调顺序；不填就按时间倒序
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    上传时间 = models.DateTimeField("上传时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "照片墙照片"
+        ordering = ["排序", "-上传时间"]
+        indexes = [models.Index(fields=("排序", "-上传时间"), name="照片_排序_时间")]
+
+    def __str__(self):
+        return self.一句话 or ("照片 %d" % self.pk)
+
+    def 图址(self):
+        return self.图片.url if self.图片 else ""
+
+
+# ================================================================ 手账自由排版
+class 手账元素(models.Model):
+    """照片墙跨页上**自己摆**的一个东西：图片、文字、胶带、便签、贴纸。
+
+    为什么要有这张表：
+        用户要求「每个图片框写字框都变成可以自己添加自己移动。
+        我可以选择这个写字用什么框或者自己写下去，图片也是一样，
+        还有一些装饰物比如说胶布之类的，就像一个真正的手账一样，
+        可以自己在后台调整位置」。
+
+        原来是模板里写死的 8 个照片位 + 一堆固定便签，
+        位置全在 HTML 的 style 里，站长改不了。
+        现在改成：跨页上的每个东西都是一条记录，位置存在库里，
+        后台拖到哪儿就是哪儿。
+
+    坐标为什么用百分比：
+        跨页画布是固定 1500x900，但整张会被等比缩放到各种窗口。
+        存百分比（0~100）就跟缩放无关了，换尺寸也不会跑偏。
+        x/y 是左上角，宽/高是相对画布宽/高的百分比。
+
+    一条记录 = 一个元素。缺省的 (册, 页) 上如果一条记录都没有，
+    前台就继续按老的固定排版渲染 —— 这样老页面不会突然变空。
+    """
+
+    类型选项 = [
+        ("图片", "图片"),
+        ("文字", "文字"),
+        ("胶带", "胶带"),
+        ("便签", "便签"),
+        ("贴纸", "贴纸"),
+        ("色块", "色块（纯色方块）"),
+    ]
+    框选项 = [
+        ("拍立得", "拍立得（白边下宽）"),
+        ("拍立得窄", "拍立得（四周细白边）"),
+        ("无框", "无框（直接贴）"),
+        ("撕边", "撕边纸片"),
+        ("圆角", "圆角照片"),
+        ("圆形", "圆形照片"),
+        ("双线", "细双线框"),
+        ("胶卷", "胶卷（上下齿孔）"),
+        ("木框", "木相框"),
+        ("黑框", "黑相框（白卡纸）"),
+        ("卡其衬", "牛皮纸衬底（垫在照片下）"),
+        ("卡其贴", "牛皮纸衬底 + 小方贴压边"),
+        ("角贴", "四角方贴（旧相册相角）"),
+        ("白衬", "白底纸衬底（垫在照片下）"),
+        ("邮票", "邮票（齿孔边）"),
+        ("便签", "便签"),
+        ("卡片", "小卡片"),
+        ("手写纸", "手写纸条"),
+        ("竖排", "竖排纸签"),
+        ("素字", "不套框（只有字）"),
+    ]
+
+    册 = models.CharField("哪一本相册", max_length=20, blank=True, default="",
+                          db_index=True,
+                          help_text="留空 = 不属于任何分类的那一本")
+    页 = models.IntegerField("第几页", default=1, db_index=True)
+
+    类型 = models.CharField("类型", max_length=10, choices=类型选项, default="图片")
+    图 = models.ImageField("图片", upload_to="手账/%Y/", blank=True,
+                           help_text="类型是图片/贴纸时用")
+    文字 = models.TextField("文字", blank=True, default="",
+                            help_text="类型是文字/便签时用；支持换行")
+    框 = models.CharField("框样式", max_length=16, choices=框选项, default="拍立得",
+                          blank=True)
+    色 = models.CharField("底色/胶带色", max_length=16, blank=True, default="",
+                          help_text="留空就用默认色；胶带可写 薄荷/樱粉/杏橙/牛皮/柠檬")
+
+    # ---- 位置与外观（百分比）
+    x = models.FloatField("左", default=10.0, help_text="相对画布宽的百分比，0 是最左")
+    y = models.FloatField("上", default=10.0, help_text="相对画布高的百分比，0 是最上")
+    宽 = models.FloatField("宽", default=20.0, help_text="相对画布宽的百分比")
+    高 = models.FloatField("高", default=25.0, help_text="相对画布高的百分比")
+    旋转 = models.FloatField("旋转", default=0.0, help_text="度，正数向右倒")
+    层级 = models.IntegerField("层级", default=10, help_text="数字大的盖在上面")
+    # 字号 0 = 用框样式自带的字号（照片框没有字，便签/手写纸有默认字号）。
+    # 之所以要能自己定：老排版里那几张纸条是 10.5px 的小字，
+    # 塞进同样的框里；不单独存字号的话，一导入就撑破框。
+    字号 = models.FloatField("字号", default=0.0,
+                           help_text="0 = 用框的默认字号")
+
+    排序 = models.IntegerField("排序", default=0)
+    更新 = models.DateTimeField("最后改动", auto_now=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "手账元素"
+        ordering = ["册", "页", "层级", "排序", "id"]
+        indexes = [models.Index(fields=("册", "页"), name="手账元素_册页")]
+
+    def __str__(self):
+        return "%s 第%s页 · %s" % (self.册 or "无分类", self.页, self.类型)
+
+    def 图址(self):
+        return self.图.url if self.图 else ""
+
+
+# ================================================================ 照片墙相册（分类）
+class 照片相册(models.Model):
+    """照片墙上的一本相册 = 一个分类名。
+
+    为什么需要单独一张表：
+        在这之前，「有哪些相册」是从 照片.分类 里去重算出来的。
+        于是**空相册根本不存在** —— 你新建一个分类，只要还没往里传照片，
+        前台就看不到它，编辑器里也没法切过去摆东西。
+        用户原话：「还有分类呢，我不能创建分类」。
+        所以单独存一张表：分类可以先生成，照片以后再往里放。
+
+    和 照片.分类 的关系：
+        照片的「分类签」还是自由文本（后台传照片时填）。
+        前台列相册时把「这张表的名字」和「照片里出现过的分类」合起来去重，
+        这样老的分类不会丢，新加的空分类也能立刻出现。
+    """
+
+    名 = models.CharField("相册名", max_length=20, unique=True)
+    排序 = models.IntegerField("排序", default=0, help_text="数字小的排前面")
+    说明 = models.CharField("一句话", max_length=60, blank=True, default="")
+    创建时间 = models.DateTimeField("创建时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "照片墙相册"
+        ordering = ["排序", "id"]
+
+    def __str__(self):
+        return self.名
+
+
+class 排版模板(models.Model):
+    """站长自己摆好的一页，存下来当模板反复用。
+
+    用户要求（2026-11-28）：「可以把自己摆的某一页可以存储为模板」。
+
+    为什么整页存成一段 JSON、而不是拆成一堆关联行：
+        模板是一整套坐标，它和任何具体的照片、任何一页都无关 ——
+        套用的时候把当前页的照片按顺序填进「图片位」就行。
+        存一个 TextField，读出来直接就是前端要的结构，
+        不用联表拼装；以后想给模板多存点东西（比如封面、标签）也不用改表。
+
+    内容的结构故意和 后台视图.排版本式们 对齐，
+    这样内置版式和「我自己的模板」能共用同一套套用逻辑：
+        {"槽":   [ {x, y, 宽, 高, 旋转, 框} ... ],        ← 图片位，按顺序填照片
+         "装饰": [ {类型, 文字, 框, 色, x, y, ...} ... ]}  ← 便签/胶带/贴纸，原样复刻
+    """
+
+    名 = models.CharField("模板名", max_length=30)
+    说明 = models.CharField("说明", max_length=80, blank=True, default="")
+    来源 = models.CharField("存自", max_length=40, blank=True, default="",
+                          help_text="比如「生活 第 1 页」，方便认出来是哪一套")
+    内容 = models.TextField("内容", default="{}")
+    图片位 = models.IntegerField("图片位数", default=0,
+                             help_text="这套模板有几个照片位，套用时照片不超过这个数")
+    排序 = models.IntegerField("排序", default=0)
+    创建时间 = models.DateTimeField("创建时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "手账排版模板"
+        ordering = ["排序", "id"]
+
+    def __str__(self):
+        return self.名
+
+
+def 照片册名们():
+    """照片墙上要显示的相册名，按顺序返回。
+
+    先放「相册表里登记过的」（这样空分类也在），
+    再补上「照片里出现过、但没登记的」（老数据不会丢）。
+    """
+    名们 = []
+    for 册 in 照片相册.objects.all():
+        if 册.名 and 册.名 not in 名们:
+            名们.append(册.名)
+    for 名 in (照片.objects.exclude(分类="")
+               .values_list("分类", flat=True).distinct()):
+        if 名 and 名 not in 名们:
+            名们.append(名)
+    return 名们

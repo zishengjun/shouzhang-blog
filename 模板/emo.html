@@ -1,4 +1,4 @@
-{% extends "基页.html" %}
+﻿{% extends "基页.html" %}
 {% load 版本 %}
 {% load static %}
 {% load 封面 %}
@@ -184,15 +184,31 @@ emo时间 = 深夜来信（第五版）。
       <p class="台信注" id="台信注" data-站长="共 {{ 本单歌|length }} 封 · {{ 总时长|时长 }} · 有词 {{ 有词数 }} 封{% if 最近添歌 %} · 最近一封 {{ 最近添歌|date:"Y.n.j" }}{% endif %}">共 {{ 本单歌|length }} 封 · {{ 总时长|时长 }} · 有词 {{ 有词数 }} 封{% if 最近添歌 %} · 最近一封 {{ 最近添歌|date:"Y.n.j" }}{% endif %}</p>
 
       {% comment %}
+      连着听 / 随便抽一封听：两枚「不用挑」的入口，并排放成一行（2026-11-25）。
+        原来是各自占一行、上下叠着，把信插下面的空间吃掉一截，而且两个按钮宽窄不一
+        看着像没对齐。现在包进 .台连听行 用 flex 排成一行，等宽并列。
+
       连着听：一整单排进播放队列，从头放到尾（不用一首一首点）。
         点的是这一单的第一首 —— 和「点某一封」走的是同一条路，只是队列是整单。
         我的信箱那个视图由 音乐台.js 按浏览器里收的歌接管（href 只是没 JS 时的退路）。
+
+      随机收听：像电视那样，随便抽一封，从它的任意位置开始读。
+        带 data-随机 时由 音乐台.js 走 /emo/随机/ 接口（能带起播秒）；
+        JS 没起来就是普通链接，由服务端抽（?随机=1 兜底）。
       {% endcomment %}
-      <button class="台连听" type="button" id="台连听" data-不换页>
-        <span class="台连听图" aria-hidden="true"></span>
-        <span class="台连听字">连着听这一单</span>
-        <i id="台连听数">{{ 本单歌|length }}</i>
-      </button>
+      <div class="台连听行">
+        <button class="台连听" type="button" id="台连听" data-不换页>
+          <span class="台连听图" aria-hidden="true"></span>
+          <span class="台连听字">连着听这一单</span>
+          <i id="台连听数">{{ 本单歌|length }}</i>
+        </button>
+
+        <button class="台连听 随机" type="button" id="台随机听"
+                data-随机="歌" data-兜底="?随机=1">
+          <span class="台随机图" aria-hidden="true">⤨</span>
+          <span class="台连听字">随便抽一封听</span>
+        </button>
+      </div>
     </section>
 
     <!-- ========================================================== 右：拆开的那封信 -->
@@ -273,5 +289,5 @@ emo时间 = 深夜来信（第五版）。
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/音乐台.js' %}?v=13"></script>
+<script data-页面脚本 src="{% 版本 '脚本/音乐台.js' %}"></script>
 {% endblock %}

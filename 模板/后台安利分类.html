@@ -1,4 +1,5 @@
 {% extends "后台基页.html" %}
+{% load 版本 %}
 {% block 标题 %}安利分类{% endblock %}
 
 {% block 主区 %}
@@ -55,15 +56,22 @@
     <table class="媒体表">
       <thead>
         <tr>
+          <th class="拖列" aria-label="拖动排序"></th>
           <th>分类</th>
           <th class="窄藏">数量</th>
           <th class="窄藏">排序</th>
           <th></th>
         </tr>
       </thead>
-      <tbody>
+      {# 拖拽排序（2026-11-25）：按住左边 ⋮⋮ 往上下拖 #}
+      <tbody data-可拖="安利分类" data-排序址="{% url '批量排序' %}">
         {% for 组 in 组们 %}
-        <tr>
+        <tr data-排序行 data-编号="{{ 组.pk }}">
+          <td class="拖列">
+            <span class="拖把" tabindex="0" role="button"
+                  aria-label="拖动「{{ 组.名字|escapejs }}」调整顺序（也可按上下方向键）"
+                  title="按住往上下拖">⋮⋮</span>
+          </td>
           <td class="媒体名">
             <form method="post" class="歌单改名">
               {% csrf_token %}
@@ -110,4 +118,8 @@
     {% endif %}
   </div>
 </div>
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% 版本 '脚本/后台拖排序.js' %}"></script>
 {% endblock %}

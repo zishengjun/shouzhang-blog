@@ -1,0 +1,604 @@
+{% extends "基页.html" %}
+{% load 版本 %}
+{% load static %}
+
+{% block 标题 %}照片墙 · {{ 站点名 }}{% endblock %}
+{% block 描述 %}随手拍下的碎片，贴成一本手账。{% endblock %}
+{% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
+
+{% block 头部 %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/照片跨页.css' %}">
+{% comment %}框样式库和后台编辑器共用同一份：后台挑的框，这里显示的就是这个框{% endcomment %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/框样式.css' %}">
+{% comment %}手机竖屏把整页转 90°（见 横屏.css 顶部说明）{% endcomment %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/横屏.css' %}">
+{% comment %}
+★ 这段必须内联在 head 里、同步执行。
+  等到 DOMContentLoaded 再加类，页面会先正着闪一下、再歪过来，很难看。
+{% endcomment %}
+<script>
+(function () {
+  var 问 = window.matchMedia("(orientation: portrait) and (max-width: 900px)");
+  function 刷() {
+    var 转 = 问.matches;
+    document.documentElement.classList.toggle("横过来", 转);
+    /* 缩放脚本要知道「现在可用宽是视口高、可用高是视口宽」 */
+    window.__横过来 = 转;
+  }
+  刷();
+  if (问.addEventListener) 问.addEventListener("change", 刷);
+  else if (问.addListener) 问.addListener(刷);
+})();
+</script>
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+================================================================ 照片墙
+结构（2026-11-26 第二版）：**每类一本独立相册**。
+
+用户原话：「分类他们是独立开来的，就像不同的相册一样，
+生活的第一页和旅行的第一页完全不一样，互相独立的，
+还有页面跳转的功能，搜索的功能」。
+
+所以：
+  · 每个分类 = 一本相册，各自有各自的第 1 页、第 2 页……
+    （靠 URL 参数 ?册=生活&页=2 区分，不是前端全塞一份再藏着）
+  · 翻页只在本相册内翻，绝不串到别的分类
+  · 「跳页」直接输入页码，跳到本相册第 N 页
+  · 搜索跨相册，命中后点结果直接跳到那张所在的册和页
+
+版面本身仍是那张做完的设计稿（1500x900 = 5:3 跨页），一块没动：
+  · 画布坐标全是占画布宽高的百分比
+  · 中缝在 x = 48%，左右两页的元素都不越过它
+  · 材质（卡其衬纸 / 和纸胶带 / 撕边便签 / 点阵 / 纸纹 / 内框 / 页环）全保留
+  · 手写批注、涂鸦、日期全保留
+只有照片是数据驱动的：8 个照片位填当页的 8 张，不满 8 张就留白。
+
+缩放：画布固定 1500x900，照片跨页.js 取「宽比、高比里小的那个」
+      用 transform:scale 等比缩 —— 保证任何窗口都完整可见、不出滚动条。
+{% endcomment %}
+
+<div class="照片跨页" data-不换页 style="--纸纹图:url('{{ 素材址.纸纹 }}');">
+  {% comment %}
+  ============================================================ 整页 = 一本书
+  ★ 2026-11-26 第四版：所有控件都搬进**书页里面**。
+
+  用户原话：「所有东西要嵌入书本里面，不要都开」，
+  上一版我把控件放在书的页边留白上，仍然算「外面」——
+  用户又指出「你还是塞到外面去了」。
+
+  所以现在：
+    · 整页只有那张 1500x900 的跨页画布，外面不再有任何条状控件
+    · 相册条 → 左页顶部那块空白（照片上沿之上）
+    · 搜索   → 左页底部那块空白（照片下沿之下）
+    · 翻页   → 右页底部空白，做成书页页码的样子
+  这些都绝对定位在画布里面，坐标按设计稿的百分比体系给，
+  缩放时跟着整张画布一起缩 —— 所以永远「在书里」。
+
+  搜索结果列表也放进书里（左页上半 + 右页上半那一带），
+  搜索时跨页照片让位。
+  {% endcomment %}
+
+  <div class="跨页外">
+    {% comment %}
+    ============================================================ 索引贴（在画布底下）
+    必须放在 .跨页 **外面**、**前面**：
+      · 外面 —— .跨页 是 overflow:hidden，放里面伸不出去
+      · 前面 —— 后画的在上面。放前面它就压在画布底下，
+               纸自然把贴子内侧那大半截盖住，只露外面一截
+               这正是真书索引贴的样子。
+    {% endcomment %}
+
+    {% comment %}
+    ---------- 右缘索引贴：分类 ----------
+    ★ 2026-11-26 第六版：贴子要**从书页之间探出来**，不是贴在纸面上。
+
+    用户原话：「感觉不像标签索引贴呀，感觉全部都是黏在第一页」。
+    原因想明白了：真书的索引贴，**内侧那大半截是被纸压住的**，只露外面一小截；
+    而我一直把整块贴子画在纸面上，所以怎么看都像「贴上去的便签」。
+
+    所以现在：
+      · 贴子整体放在画布**底下**，纸会盖住它内侧那截
+      · 只让右侧 18px 伸出画布外，露在桌面那一片浅色上
+      · 当前那本伸得更多（26px），就是「被你抽出来的那张」
+    这块用和画布同一套 scale 对齐；--跨页左 由 照片跨页.js 写进来。
+    {% endcomment %}
+    <nav class="索引贴" aria-label="相册索引">
+      {% for 册 in 册们 %}
+      {% comment %}
+      每枚往下错开 11%（= 99px），从 110px 起 —— 避开左上角那个页码章，
+      又不至于像之前那样一叠摊得太开。
+      {% endcomment %}
+      <a class="索引签{% if 册.名 == 当前册名 %} 当前{% endif %}"
+         href="?册={{ 册.名|urlencode }}"
+         style="top:calc(110px + {% widthratio forloop.counter0 1 11 %}%);">
+        <span class="索引名">{{ 册.名 }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+
+    {% comment %}
+    .自定义 这个类：这一页在后台「手账排版」里摆过东西了。
+    加上它，下面那套默认排版（照片位 .位 + 装饰 .附）就整块藏起来，
+    只画站长自己摆的那些。没摆过就不加类，照旧显示默认排版。
+    {% endcomment %}
+    <div class="跨页{% if 自定们 %} 自定义{% endif %}" id="照片跨页画布">
+
+      {# ======================================================== 底子 #}
+      <div class="纸纹"></div>
+      <div class="点阵"></div>
+      <div class="中缝"></div>
+      <div class="内框"></div>
+      <div class="页环"></div>
+
+      {% if 自定们 %}
+      {% comment %}
+      ============================================================ 站长自己摆的元素
+      坐标是相对画布宽高的百分比，和后台「手账排版」里拖的位置一一对应。
+      旋转、层级也照搬。这一块只在摆过东西的页出现，
+      所以老相册不受影响。
+      {% endcomment %}
+      {% for 元 in 自定们 %}
+      <div class="自定 类-{{ 元.类型 }} 框-{{ 元.框|default:"无框" }}"
+           style="left:{{ 元.x }}%; top:{{ 元.y }}%; width:{{ 元.宽 }}%; height:{{ 元.高 }}%;
+                  transform:rotate({{ 元.旋转 }}deg); z-index:{{ 元.层级 }};{% if 元.类型 == '胶带' or 元.类型 == '色块' %} --胶:{{ 元.色底 }};{% endif %}">
+        <span class="自块">
+          {% if 元.类型 == "图片" or 元.类型 == "贴纸" %}
+          <img src="{{ 元.图址 }}" alt="" loading="lazy">
+          {% elif 元.类型 == "文字" or 元.类型 == "便签" %}
+          <span class="自字"{% if 元.字号 %} style="font-size:{{ 元.字号 }}px"{% endif %}>{{ 元.文字 }}</span>
+          {% endif %}
+        </span>
+      </div>
+      {% endfor %}
+      {% endif %}
+
+      {# ======================================================== 书本身的控件 #}
+      {% comment %}
+      ★ 2026-11-26 第五版：不再「把控件放进书里」，而是**控件本来就该是书的一部分**。
+
+      用户原话：
+        「分类可以用标签索引贴呀，翻页在左右弄个折角提示可以翻页呀，
+          搜索和跳转你应该会了吧。要融入进去，不要弄的这么硬」
+        「搜索和跳转不是保留…是让你跟翻页和分类一样融入进去。
+          创新一点，就像一本真正的书」
+
+      所以这一版：
+        分类   → 右缘的**索引贴**（真书那种一叠凸出来的tab，竖排分类名）
+        翻页   → 左右下角的**折角**（书角卷起来就是下一页，没有"按钮"）
+        跳页   → 每页页脚的**页码**（印刷体页码本身就是输入框，点它改数字）
+        搜索   → 中缝顶上的**书签丝带**（抽出来是一张写着「在书里找」的纸条）
+        搜索结果 → 直接翻到**目录页**（照片让位，书里印出目录，点一条跳过去）
+
+      位置全部在 1500x900 画布内，跟着画布一起缩放，
+      外面没有任何条状控件 —— 看上去就是一本书，不是网页套了张书皮。
+      {% endcomment %}
+
+      {% comment %}
+      索引贴已挪到 .跨页 外面（见文件上方那段说明）——
+      它必须压在画布底下，纸才能盖住内侧、只露外面一截。
+      {% endcomment %}
+
+      {% comment %}
+      ---------- 中缝顶的书签丝带：搜索 ----------
+      丝带从书脊顶上垂下来。拉一下（点它）就抽出一张纸条，
+      纸条上写着「在书里找」加一条下划线 —— 这就是搜索。
+      用 <details>：不用一行 JS 就有开合，键盘也能操作。
+      {% endcomment %}
+      <details class="书签 书控件" style="left:45.2%; top:0;" {% if 找词 %}open{% endif %}>
+        <summary class="书签带" title="拉开找东西">
+          <span class="书签字">找</span>
+        </summary>
+        <form class="找纸" method="get" role="search">
+          {% if 当前册名 %}<input type="hidden" name="册" value="{{ 当前册名 }}">{% endif %}
+          <span class="找引">在书里找</span>
+          <input class="找框" type="search" name="找" value="{{ 找词 }}"
+                 placeholder="一句话、一个分类……" aria-label="在书里找">
+          <button class="找钮" type="submit">翻</button>
+          {% if 找词 %}
+          <a class="找清" href="?{% if 当前册名 %}册={{ 当前册名|urlencode }}{% endif %}">收回书签</a>
+          {% endif %}
+        </form>
+      </details>
+
+      {% comment %}
+      ---------- 左右下角的折角：翻页 ----------
+      ★ 复用站里现成的那套翻页角（静态/样式/书.css 的 .书角 + 它的悬停放大特效）。
+
+      用户提醒得对：站里本来就有「右下角折起一角、鼠标靠近会张开」这个东西，
+      我却在这儿从零画三角块，又假又怪。现在结构和特效照搬：
+        两层渐变折出「露出底页 + 折过来的纸背」，
+        hover 时整个角从 52px 长到 92px（同一套 cubic-bezier 缓动），
+        旁边浮出小标签说明翻到哪。
+
+      翻到头的那一侧**不画折角** —— 真书翻到最后一页，那个角就是平的。
+      画个灰掉的可点折角反而奇怪。
+      {% endcomment %}
+      {% if 当前页 > 1 %}
+      <a class="折角 折角左 书控件"
+         href="?{% if 当前册名 %}册={{ 当前册名|urlencode }}&{% endif %}页={{ 当前页|add:-1 }}"
+         aria-label="翻回上一页">
+        <span class="折角字">第 {{ 当前页|add:-1 }} 页 ‹</span>
+      </a>
+      {% endif %}
+
+      {% if 当前页 < 总页 %}
+      <a class="折角 折角右 书控件"
+         href="?{% if 当前册名 %}册={{ 当前册名|urlencode }}&{% endif %}页={{ 当前页|add:1 }}"
+         aria-label="掀开下一页">
+        <span class="折角字">翻到第 {{ 当前页|add:1 }} 页 ›</span>
+      </a>
+      {% endif %}
+
+      {% comment %}
+      ---------- 页脚页码：跳页 ----------
+      真书每页脚上印着页码。这里的页码本身就是输入框：
+      点一下数字，改成你想看的那页，回车就翻过去。
+      后面跟一行小字「共 N 页」，让你知道能跳到哪。
+
+      左页、右页各一个（真书是双页对开，左右各有一个页脚页码）。
+      {% endcomment %}
+      <form class="页脚 书控件" method="get" style="left:15%; top:94.6%; width:18%;">
+        {% if 当前册名 %}<input type="hidden" name="册" value="{{ 当前册名 }}">{% endif %}
+        <span class="页脚纹">—</span>
+        <input class="页脚数" type="number" name="页" value="{{ 当前页 }}"
+               min="1" max="{{ 总页 }}" aria-label="左边这页的页码">
+        <span class="页脚纹">—</span>
+        <button class="页脚跳" type="submit">翻到</button>
+      </form>
+
+      <form class="页脚 书控件" method="get" style="left:65%; top:94.6%; width:18%;">
+        {% if 当前册名 %}<input type="hidden" name="册" value="{{ 当前册名 }}">{% endif %}
+        <span class="页脚纹">—</span>
+        <input class="页脚数" type="number" name="页" value="{{ 当前页 }}"
+               min="1" max="{{ 总页 }}" aria-label="右边这页的页码">
+        <span class="页脚纹">—</span>
+        <span class="页脚共">共 {{ 总页 }} 页</span>
+      </form>
+
+      {% if 找词 %}
+      {% comment %}
+      ---------- 搜索结果 = 书里翻出来的「目录页」 ----------
+      用户要「创新一点，就像一本真正的书」。
+      所以搜索结果不做成网页列表，而是印成一页**目录**：
+      书名 + 点线引导 + 页码，跟真书目录一模一样。
+      点一条 → 翻到那一本相册的那一页。
+      {% endcomment %}
+      <section class="目录页">
+        <header class="目录头">
+          <p class="目录上款">在书里找「{{ 找词 }}」</p>
+          <h2 class="目录题">目录</h2>
+          <p class="目录数">{{ 命中数 }} 条</p>
+        </header>
+        {% if 命中项 %}
+        <ol class="目录列">
+          {% for 项 in 命中项 %}
+          <li class="目录条">
+            <a href="?{% if 项.册 %}册={{ 项.册|urlencode }}{% endif %}&页={{ 项.页 }}">
+              <span class="目录名">{{ 项.片.一句话|default:"（这一张没写字）" }}</span>
+              <span class="目录点"></span>
+              <span class="目录段">{% if 项.册 %}{{ 项.册 }}{% else %}未分类{% endif %}</span>
+              <span class="目录码">{{ 项.页 }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <p class="目录空">翻遍了，这本书里没有这一页。</p>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {# ======================================================== 左页 #}
+
+      {% comment %}
+      ① 大卡其衬纸，上边缘露出一角更深的牛皮纸。
+      它托的是位 0 那张照片，所以 data-签 跟位 0 走 —— 筛选时一起藏，
+      否则筛完会剩一块牛皮纸浮在左上角。
+      {% endcomment %}
+      {% with 位=位们.0 %}
+      {% if 位.片 %}
+      <div class="卡其衬 附" data-签="{{ 位.片.分类 }}"
+           style="left:5%; top:7%; width:25%; height:37%; transform:rotate(-.8deg);"></div>
+      <div class="卡其衬 附" data-签="{{ 位.片.分类 }}"
+           style="left:9.5%; top:5.4%; width:9%; height:5.6%;
+           background:var(--卡其深); transform:rotate(2.6deg); z-index:1;"></div>
+      {% endif %}
+      {% endwith %}
+
+      {# ② 暗调黑木格窗拍立得（位 0） #}
+      {% with 位=位们.0 %}
+      {% if 位.片 %}
+      <div class="拍立得 位" data-签="{{ 位.片.分类 }}"
+           style="left:6%; top:11%; width:20%; height:31%; transform:rotate(-1.1deg); z-index:3;">
+        <span class="图框"><img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"></span>
+      </div>
+      {% endif %}
+      {% endwith %}
+
+      {# ③ 右上小拍立得，白边写标题（位 1） #}
+      {% with 位=位们.1 %}
+      {% if 位.片 %}
+      <div class="拍立得 位" data-签="{{ 位.片.分类 }}"
+           style="left:27%; top:9%; width:16%; height:24%; transform:rotate(1.5deg); z-index:6;">
+        <span class="图框"><img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"></span>
+        <span class="题">{{ 位.片.一句话|default:位.片.分类 }}</span>
+      </div>
+      <div class="胶带 附" data-签="{{ 位.片.分类 }}"
+           style="left:29.2%; top:7.4%; width:6.4%; height:2.5%; transform:rotate(-24deg);"></div>
+      <div class="胶带 附" data-签="{{ 位.片.分类 }}"
+           style="left:33.4%; top:7.9%; width:6.2%; height:2.4%; transform:rotate(17deg);"></div>
+      {% endif %}
+      {% endwith %}
+
+      {# ④ 左下大拍立得，背后一大块卡其衬纸（位 2） #}
+      {% with 位=位们.2 %}
+      {% if 位.片 %}
+      <div class="卡其衬 附" data-签="{{ 位.片.分类 }}"
+           style="left:5.6%; top:46.4%; width:22.6%; height:43.4%; transform:rotate(.7deg); z-index:2;"></div>
+      <div class="拍立得 位" data-签="{{ 位.片.分类 }}"
+           style="left:7%; top:48%; width:19%; height:39%; transform:rotate(-1.3deg); z-index:4;">
+        <span class="图框"><img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"></span>
+        <span class="题">{{ 位.片.一句话|default:位.片.分类 }}</span>
+      </div>
+      {% endif %}
+      {% endwith %}
+
+      {# ⑤ 中右竖幅撕边照片（位 3） #}
+      {% with 位=位们.3 %}
+      {% if 位.片 %}
+      <div class="撕边 位" data-签="{{ 位.片.分类 }}"
+           style="left:26%; top:44%; width:16%; height:36%; transform:rotate(.9deg); z-index:5; padding:0;">
+        <img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"
+             style="display:block;width:100%;height:100%;object-fit:cover;filter:saturate(.92) contrast(.97);">
+      </div>
+
+      {% comment %}
+      其顶部压一张白色撕边便签：4 行手写 + 右下小落款。
+      照片上沿在 y44%。便签底边必须停在 44% 以上，否则会盖住杯口。
+      top 35.6% + 高 8.2% = 底边 43.8%，正好贴着照片上沿探出一点点。
+      {% endcomment %}
+      <div class="撕边 附" data-签="{{ 位.片.分类 }}"
+           style="left:26.6%; top:35.6%; width:15.2%; height:8.2%; transform:rotate(-1.8deg); z-index:12; padding:6px 8px;">
+        <div class="手写" style="font-size:10.5px;">
+          春日的光落在旧木桌上<br>
+          咖啡还温着，书翻到一半<br>
+          风从窗口进来，翻了两页<br>
+          什么也没说，就坐了一下午
+        </div>
+        <div class="手写" style="position:absolute;right:9px;bottom:2px;font-size:9px;opacity:.78;">—— 记于春</div>
+      </div>
+
+      {# 照片中下部贴一张米色小纸条：3 行手写 #}
+      <div class="片 附" data-签="{{ 位.片.分类 }}"
+           style="left:26.8%; top:66.6%; width:14.4%; height:7.2%; background:#F5EEDC; transform:rotate(1.6deg); z-index:13; padding:5px 8px;">
+        <div class="手写" style="font-size:9.8px;">
+          雨停在半路，热气还在<br>
+          她说这样的下午最适合发呆<br>
+          于是我们都没有说话
+        </div>
+      </div>
+
+      {# 照片下接一条白色撕边纸带，右侧手写日期 + 小箭头涂鸦 #}
+      <div class="撕边 附" data-签="{{ 位.片.分类 }}"
+           style="left:26.2%; top:79.2%; width:15.8%; height:4.8%; transform:rotate(-.7deg); z-index:13; padding:4px 10px;">
+        <span class="手写" style="font-size:11px;">2022.3-26</span>
+      </div>
+      <svg class="涂鸦 附" data-签="{{ 位.片.分类 }}"
+           style="left:36.6%; top:79.6%; width:3.4%; height:4.2%;" viewBox="0 0 60 40">
+        <path d="M4 30 C 18 12, 32 10, 46 18" stroke-width="1.6"/>
+        <path d="M40 12 L 47 18 L 39 23" stroke-width="1.6"/>
+      </svg>
+      {% endif %}
+      {% endwith %}
+
+      {# ⑦ 右下浅灰便签，2 行手写，右上角微翘，压住一张只露一角的小照片 #}
+      <div class="片 附" style="left:33%; top:80.6%; width:13%; height:9.6%;
+           background:#F0EEE8; transform:rotate(1.9deg); z-index:16;
+           border-radius:1px 8px 1px 1px; padding:7px 10px;">
+        <div class="手写" style="font-size:10.5px; line-height:1.75;">
+          摊开的书页停在那一行<br>
+          像有人刚刚离开
+        </div>
+        {# 右上角微翘：一小块三角高光 #}
+        <span style="position:absolute;right:0;top:0;width:14px;height:14px;
+              background:linear-gradient(225deg,#fff 0 46%,#DCD8CE 52%,#CFCBC1 100%);
+              border-radius:0 7px 0 0;"></span>
+      </div>
+      {% comment %}
+      被压住、只露上边一角的小照片。z-index 必须低于便签（16）：
+      便签要「压住」它，只露一角；反过来就是照片盖住便签上的字。
+      {% endcomment %}
+      <div class="片 附" style="left:35.2%; top:76.4%; width:9%; height:6%;
+           transform:rotate(-3.2deg); z-index:14; padding:3px 3px 10px; background:var(--拍立得白);">
+        <img src="{{ 素材址.小角照片 }}" alt=""
+             style="display:block;width:100%;height:100%;object-fit:cover;">
+      </div>
+
+      {# ⑧ 左边缘窄的白色撕边小纸条：竖排 4 字 + 旁边卡其方贴纸 #}
+      <div class="竖条 附">
+        <div class="竖字">春雨初歇</div>
+      </div>
+      {# 卡其方贴纸：压在竖纸条右缘与照片左缘之间，像用一小块牛皮纸把纸条粘在书页上 #}
+      <div class="片 附" style="left:4.4%; top:53.6%; width:3.4%; height:4.4%;
+           background:var(--卡其); transform:rotate(3.4deg); z-index:10;"></div>
+      <div class="片 附" style="left:5.2%; top:61.4%; width:3.2%; height:4.2%;
+           background:var(--卡其深); transform:rotate(-4.2deg); z-index:10; opacity:.92;"></div>
+
+      {# ⑨ 左页底部手写一行 + 小弧线涂鸦 #}
+      <div class="页脚手写 附">{{ 今日|date:"Y" }} 那年的春天</div>
+      <svg class="涂鸦 附" style="left:19.6%; top:88.2%; width:3.2%; height:3.2%;" viewBox="0 0 60 40">
+        <path d="M6 26 C 16 12, 30 10, 44 20 C 50 24, 52 28, 50 31" stroke-width="1.5"/>
+      </svg>
+
+      {# ======================================================== 右页 #}
+
+      {% comment %}
+      ① 上部白色底纸 + 5 张小卡拼贴。
+      底纸 x73%–92%、y3%–25%，小卡全部落在里面并互相压一点 ——
+      这才是「拼贴」；排成整齐两行就成了网格，不符合设计稿。
+      {% endcomment %}
+      <div class="底纸 附"></div>
+      {# 底纸左上角：黑白椭圆小印章 #}
+      <div style="position:absolute;left:73.2%;top:2.4%;width:2.4%;height:3.2%;
+           border:1.3px solid #2b2825;border-radius:50%;z-index:9;
+           display:flex;align-items:center;justify-content:center;
+           font-family:var(--宋);font-size:6px;color:#2b2825;
+           transform:rotate(-8deg);opacity:.85;">旧</div>
+
+      {# 小卡 1：米色手写笔记卡（圆点项目符号 + 底部小圆点） #}
+      <div class="小卡 附" style="left:73.8%; top:4.6%; width:6.4%; height:8.6%; transform:rotate(-2.6deg); z-index:7;">
+        <div class="字卡">
+          <i>·</i>春日<br>
+          <i>·</i>咖啡与窗<br>
+          <i>·</i>旧书店<br>
+          <i>·</i>雨夜<br>
+          <span style="display:inline-block;margin-top:3px;width:3px;height:3px;border-radius:50%;background:#8a8272;"></span>
+          <span style="display:inline-block;margin-left:2px;width:3px;height:3px;border-radius:50%;background:#8a8272;"></span>
+        </div>
+      </div>
+      {# 小卡 2：绿叶标本卡（横线 + 一小段印刷说明）。压在卡1 右侧、往上错一点 #}
+      <div class="小卡 附" style="left:79.4%; top:3.4%; width:5.6%; height:8.8%; transform:rotate(2.1deg); z-index:8;">
+        <div class="标本卡">
+          <b>叶标本 · 春</b>
+          <b>采于旧书店后巷</b>
+          <b>2025.3 No.07</b>
+        </div>
+      </div>
+      {# 小卡 3：浅蓝天空绿叶卡（下缘手写字迹）。压在卡2 右下角，再错一层 #}
+      <div class="小卡 附" style="left:84.8%; top:5.4%; width:5.8%; height:7.6%; transform:rotate(-3.1deg); z-index:9; overflow:hidden;">
+        <img src="{{ 素材址.小卡绿叶 }}" alt="">
+        <span class="手写" style="position:absolute;left:0;right:0;bottom:1px;
+              font-size:6px;text-align:center;color:#3b3730;">晴天，风很轻</span>
+      </div>
+      {# 小卡 4：深棕旧木盒照片。压住卡1 的下沿，往右错 #}
+      <div class="小卡 附" style="left:75.6%; top:13.4%; width:6.8%; height:7.2%; transform:rotate(2.6deg); z-index:9;">
+        <img src="{{ 素材址.小卡木盒 }}" alt="">
+      </div>
+      {# 小卡 5：室内窗景台灯小照片。压住卡2 下沿，与卡4 咬合 #}
+      <div class="小卡 附" style="left:81.6%; top:12.6%; width:6.6%; height:7.4%; transform:rotate(-2.3deg); z-index:10;">
+        <img src="{{ 素材址.小卡台灯 }}" alt="">
+      </div>
+
+      {# 底纸右侧：一个小四角星 #}
+      <svg class="涂鸦 附" style="left:90.6%; top:8.6%; width:1.4%; height:2.2%;" viewBox="0 0 40 60">
+        <path d="M20 6 L23 26 L20 54 L17 26 Z" stroke-width="1.4"/>
+        <path d="M4 30 L18 28 M22 28 L36 26" stroke-width="1.4"/>
+      </svg>
+      {# 底纸下缘：手绘回形针弧线 #}
+      <svg class="涂鸦 附" style="left:79.2%; top:23.2%; width:5%; height:4.2%;" viewBox="0 0 120 80">
+        <path d="M18 62 C 4 44, 22 20, 44 24 C 66 28, 78 46, 66 58 C 56 68, 38 62, 40 50"
+              stroke-width="1.7"/>
+      </svg>
+
+      {# ② 拍立得：旧书页特写，白边写标题（位 4） #}
+      {% with 位=位们.4 %}
+      {% if 位.片 %}
+      <div class="拍立得 位" data-签="{{ 位.片.分类 }}"
+           style="left:51%; top:15%; width:21%; height:33%; transform:rotate(-1.1deg); z-index:6;">
+        <span class="图框"><img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"></span>
+        <span class="题">{{ 位.片.一句话|default:位.片.分类 }}</span>
+      </div>
+      {# 上边缘一条半透明胶带 #}
+      <div class="胶带 附" data-签="{{ 位.片.分类 }}"
+           style="left:54.6%; top:13.4%; width:8.4%; height:2.6%; transform:rotate(-6deg);"></div>
+      {# 左下角外：手绘小回形针勾 #}
+      <svg class="涂鸦 附" data-签="{{ 位.片.分类 }}"
+           style="left:49.4%; top:44.6%; width:2.6%; height:3.6%;" viewBox="0 0 60 80">
+        <path d="M34 14 C 18 14, 12 30, 18 44 C 24 58, 40 60, 44 48 C 47 39, 40 32, 32 34"
+              stroke-width="1.7"/>
+      </svg>
+      {% endif %}
+      {% endwith %}
+
+      {# ③ 一整块卡其衬纸 + 上面「雨夜耳机」那张拍立得（位 5） #}
+      {% with 位=位们.5 %}
+      {% if 位.片 %}
+      <div class="卡其衬 附" data-签="{{ 位.片.分类 }}"
+           style="left:73%; top:25%; width:18%; height:42%; transform:rotate(.8deg); z-index:3;"></div>
+      {# 上边缘横贴一条半透明胶带 #}
+      <div class="胶带 附" data-签="{{ 位.片.分类 }}"
+           style="left:76.4%; top:23.8%; width:11.6%; height:2.7%; transform:rotate(2.4deg);"></div>
+      <div class="拍立得 位" data-签="{{ 位.片.分类 }}"
+           style="left:75%; top:28%; width:15%; height:40%; transform:rotate(-1.6deg); z-index:5;">
+        <span class="图框"><img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"></span>
+        <span class="题">{{ 位.片.一句话|default:位.片.分类 }}</span>
+      </div>
+      {% endif %}
+      {% endwith %}
+
+      {# ④ 两张拍立得之间：回形针 + 手写日期 + 两条弧线小箭头 #}
+      <svg class="涂鸦 附" style="left:61.4%; top:49.6%; width:2.4%; height:3.4%;" viewBox="0 0 60 80">
+        <path d="M36 12 C 20 10, 12 26, 18 42 C 24 58, 42 58, 46 46 C 49 37, 41 30, 33 33"
+              stroke-width="1.7"/>
+      </svg>
+      <span class="手写 附" style="position:absolute;left:64.4%; top:50.2%; font-size:11.5px; z-index:14; transform:rotate(-1.4deg);">{{ 今日|date:"Y.n" }}-摘</span>
+      <svg class="涂鸦 附" style="left:63.2%; top:53.4%; width:5.6%; height:3.6%;" viewBox="0 0 120 60">
+        <path d="M6 34 C 30 16, 60 14, 96 22" stroke-width="1.5"/>
+        <path d="M88 16 L 98 22 L 88 30" stroke-width="1.5"/>
+        <path d="M12 46 C 40 34, 70 32, 104 40" stroke-width="1.5"/>
+        <path d="M96 34 L 106 40 L 96 48" stroke-width="1.5"/>
+      </svg>
+
+      {# ⑤ 下部大拍立得：灰蓝调雨窗（位 6） #}
+      {% with 位=位们.6 %}
+      {% if 位.片 %}
+      <div class="卡其衬 附" data-签="{{ 位.片.分类 }}"
+           style="left:49.4%; top:55.2%; width:22.4%; height:39.6%; transform:rotate(-.6deg); z-index:2;"></div>
+      <div class="拍立得 位" data-签="{{ 位.片.分类 }}"
+           style="left:50%; top:56%; width:21%; height:37%; transform:rotate(1.2deg); z-index:4;">
+        <span class="图框"><img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"></span>
+        <span class="题">{{ 位.片.一句话|default:位.片.分类 }}</span>
+      </div>
+      {# 上边缘斜贴半透明胶带 #}
+      <div class="胶带 附" data-签="{{ 位.片.分类 }}"
+           style="left:53.4%; top:54.4%; width:8.2%; height:2.6%; transform:rotate(-19deg);"></div>
+      {% endif %}
+      {% endwith %}
+
+      {# ⑥ 右下小拍立得：绿叶特写，标题用手写体（位 7） #}
+      {% with 位=位们.7 %}
+      {% if 位.片 %}
+      <div class="卡其衬 附" data-签="{{ 位.片.分类 }}"
+           style="left:71.4%; top:69.6%; width:18.6%; height:25.6%; transform:rotate(1deg); z-index:3;"></div>
+      <div class="拍立得 位" data-签="{{ 位.片.分类 }}"
+           style="left:72%; top:71%; width:17%; height:23%; transform:rotate(-2deg); z-index:6;">
+        <span class="图框"><img src="{{ 位.片.图址 }}" alt="{{ 位.片.一句话 }}"></span>
+        <span class="题 手写">{{ 位.片.一句话|default:位.片.分类 }}</span>
+      </div>
+      {# 上边缘贴半透明胶带 #}
+      <div class="胶带 附" data-签="{{ 位.片.分类 }}"
+           style="left:76.6%; top:69.4%; width:8.6%; height:2.5%; transform:rotate(-3.6deg);"></div>
+      {% endif %}
+      {% endwith %}
+
+    </div>
+  </div>
+</div>
+
+{% comment %}
+双击照片放大看（用户要求的「双击可以放大查看图片」）。
+盖在最上面的一层：点任意处、按 Esc、点右上角的 × 都能关。
+放在 .照片跨页 外面 —— 这样翻页换 innerHTML 的时候它不会被换掉。
+{% endcomment %}
+<div class="大图层" id="大图层" hidden>
+  <img class="大图图" id="大图图" src="" alt="">
+  <button class="大图关" id="大图关" type="button" aria-label="关掉">×</button>
+  <p class="大图注" id="大图注"></p>
+  <p class="大图提示">双击照片就能放大 · 点任意处关掉</p>
+</div>
+
+{% comment %}竖屏手机上提醒一句「把手机横过来」{% endcomment %}
+<div class="横屏提示"><span>↻ 把手机横过来看，字和照片才清楚</span></div>
+{% endblock %}
+
+{% block 脚本 %}
+<script data-页面脚本 src="{% 版本 '脚本/照片跨页.js' %}"></script>
+{% comment %}
+翻页动画：点折角时真的把纸翻过去。
+必须放在 照片跨页.js 后面 —— 它要用画布的缩放倍率来对齐动画层。
+{% endcomment %}
+<script data-页面脚本 src="{% 版本 '脚本/照片翻页.js' %}"></script>
+{% endblock %}

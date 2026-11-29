@@ -1,4 +1,4 @@
-{% extends "后台基页.html" %}
+﻿{% extends "后台基页.html" %}
 {% load 版本 %}
 {% block 标题 %}撰写文章{% endblock %}
 {% load static %}
@@ -85,6 +85,30 @@
                 aria-checked="{% if 文章.已发布 or not 文章 %}true{% else %}false{% endif %}"></button>
         <input type="hidden" name="已发布" id="藏-发布"
                value="{% if 文章.已发布 or not 文章 %}1{% else %}0{% endif %}">
+      </div>
+
+      {% comment %}
+      可见范围（2026-11-25）：三档权限。
+        公开     —— 和以前完全一样，谁都能看
+        一级     —— 只有站长和「用户等级」里授权的一级用户能看
+        仅自己   —— 只有自己（和站长）能看
+      为什么用下拉而不是再加三个开关：三档是互斥的，开关容易摆出
+      「既公开又仅自己」这种自相矛盾的状态。
+      用 select 还能让服务端只认这三种值，越界值自动落回公开。
+      注意：这一栏只在「立即发布」打开时才有意义，草稿永远只有自己和站长能看 ——
+      下面配了一句说明，免得有人以为草稿选「公开」就会公开。
+      {% endcomment %}
+      <div class="表单行" style="margin-top:14px">
+        <label class="表单标" for="选-可见">谁能看</label>
+        <select class="下拉" name="可见范围" id="选-可见">
+          <option value="公开"{% if 文章.可见范围 == '公开' or not 文章.可见范围 %} selected{% endif %}>公开 —— 所有人都能看</option>
+          <option value="一级"{% if 文章.可见范围 == '一级' %} selected{% endif %}>只给站长和一级用户看</option>
+          <option value="仅自己"{% if 文章.可见范围 == '仅自己' %} selected{% endif %}>仅自己可看</option>
+        </select>
+        <p class="说明" id="可见说明">
+          草稿（关掉「立即发布」）永远只有你和站长能看，这一栏不生效。
+          非公开的文章不会出现在列表、分类、搜索和 sitemap 里。
+        </p>
       </div>
 
       <div class="开关行">
@@ -197,14 +221,14 @@
 <script src="{% static '编辑器/addon/active-line.js' %}"></script>
 <script src="{% static '编辑器/addon/closebrackets.js' %}"></script>
 <script src="{% static '编辑器/addon/matchbrackets.js' %}"></script>
-<script src="{% static '脚本/编辑器启动.js' %}?v=3"></script>
-<script src="{% static '脚本/写作工具.js' %}?v=3"></script>
-<script src="{% static '脚本/分类折叠.js' %}?v=3"></script>
-<script src="{% static '脚本/自动保存.js' %}?v=2"></script>
+<script src="{% 版本 '脚本/编辑器启动.js' %}"></script>
+<script src="{% 版本 '脚本/写作工具.js' %}"></script>
+<script src="{% 版本 '脚本/分类折叠.js' %}"></script>
+<script src="{% 版本 '脚本/自动保存.js' %}"></script>
 <script>
   // 实时预览的接口地址：用模板标签生成，子路径部署（/zisheng/）也不会拼错。
   window.预览地址 = "{% url '预览正文' %}";
   window.预览令牌 = "{{ csrf_token }}";
 </script>
-<script src="{% static '脚本/实时预览.js' %}?v=2"></script>
+<script src="{% 版本 '脚本/实时预览.js' %}"></script>
 {% endblock %}

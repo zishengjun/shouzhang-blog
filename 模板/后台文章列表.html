@@ -1,5 +1,5 @@
-{% extends "后台基页.html" %}
-{% load static %}
+﻿{% extends "后台基页.html" %}
+{% load static %}{% load 版本 %}
 {% block 标题 %}内容管理{% endblock %}
 
 {% block 主区 %}
@@ -86,6 +86,19 @@
 
       <span class="工具隔"></span>
 
+      {% comment %}
+      按可见范围筛（2026-11-25）：文章多了以后，「哪些只给了自己」必须能一眼捞出来 ——
+      不然想回头公开某一篇只能一篇篇点进去看。
+      {% endcomment %}
+      <a class="小签钮{% if 状态 == '仅公开' %} 选中{% endif %}"
+         href="{% url '后台文章' %}{{ 筛选串 }}{% if 筛选串 %}&{% else %}?{% endif %}状态=仅公开">公开</a>
+      <a class="小签钮{% if 状态 == '一级' %} 选中{% endif %}"
+         href="{% url '后台文章' %}{{ 筛选串 }}{% if 筛选串 %}&{% else %}?{% endif %}状态=一级">一级可看</a>
+      <a class="小签钮{% if 状态 == '仅自己' %} 选中{% endif %}"
+         href="{% url '后台文章' %}{{ 筛选串 }}{% if 筛选串 %}&{% else %}?{% endif %}状态=仅自己">仅自己</a>
+
+      <span class="工具隔"></span>
+
       <div class="搜索" style="flex:0 1 220px;height:34px">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
@@ -119,6 +132,7 @@
             <th>标题</th>
             <th style="width:110px">分类</th>
             <th style="width:76px">状态</th>
+            <th style="width:118px">谁能看</th>
             <th style="width:150px"></th>
           </tr>
         </thead>
@@ -138,6 +152,22 @@
                       style="padding:3px 10px;font-size:12px{% if 一.已发布 %};background:#eafaf3;border-color:#c6efdd;color:#1a7f5a{% endif %}">
                 {% if 一.已发布 %}已发布{% else %}草稿{% endif %}
               </button>
+            </td>
+            {% comment %}
+            可见范围（2026-11-25）：点一下换一档，循环 公开 → 一级可看 → 仅自己 → 公开。
+            为什么用按钮不用下拉：一行一个的下拉在手机上难点，
+            还要处理「点外面关掉」；循环点击最省事，轮一圈还能转回来。
+            草稿状态下这一栏不生效，所以做成灰的点不动 —— 免得以为点了就公开。
+            {% endcomment %}
+            <td>
+              {% if 一.已发布 %}
+              <button class="小签钮 切换可见" type="button" data-编号="{{ 一.pk }}"
+                      data-当前="{{ 一.可见范围|default:'公开' }}"
+                      title="点一下换下一档：公开 → 一级可看 → 仅自己"
+                      style="padding:3px 9px;font-size:12px;{% if 一.可见范围 == '一级' %}background:#eaf2fb;border-color:#c6dcf5;color:#1f6fb2{% elif 一.可见范围 == '仅自己' %}background:#fff6e5;border-color:#ffe3b3;color:#a86a00{% else %}background:#eafaf3;border-color:#c6efdd;color:#1a7f5a{% endif %}">{% if 一.可见范围 == '一级' %}一级可看{% elif 一.可见范围 == '仅自己' %}仅自己{% else %}公开{% endif %}</button>
+              {% else %}
+              <span style="font-size:12px;color:#a9bccb" title="草稿永远只有你和站长能看">—</span>
+              {% endif %}
             </td>
             <td style="text-align:right">
               <a class="小签钮" href="{% url '写文章改' 一.pk %}" style="padding:3px 10px;font-size:12px">编辑</a>
@@ -181,5 +211,5 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script src="{% static '脚本/分类折叠.js' %}?v=3"></script>
+<script src="{% 版本 '脚本/分类折叠.js' %}"></script>
 {% endblock %}

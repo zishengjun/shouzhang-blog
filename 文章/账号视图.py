@@ -294,7 +294,12 @@ def 点赞按钮(请求, 别名):
             status=401,
         )
 
-    对象 = get_object_or_404(文章, 别名=别名, 已发布=True)
+    # 只能给「自己看得到」的文章点赞（2026-11-25）。
+    # 原来只卡 已发布=True，于是拼个地址就能给别人的「仅自己」文章刷赞 ——
+    # 而点赞数会显示在那篇文章上，等于绕过可见范围。
+    对象 = get_object_or_404(文章, 别名=别名)
+    if not 对象.能看吗(请求.user):
+        return JsonResponse({"ok": False, "说": "这篇文章你看不到"}, status=403)
     已有 = 点赞.objects.filter(文章=对象, 用户=请求.user).first()
     if 已有:
         已有.delete()

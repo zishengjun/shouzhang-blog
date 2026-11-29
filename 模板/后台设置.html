@@ -1,4 +1,5 @@
 {% extends "后台基页.html" %}
+{% load static %}{% load 版本 %}
 {% block 标题 %}网站设置{% endblock %}
 
 {% block 主区 %}
@@ -75,6 +76,95 @@
   </div>
 
   {% comment %}
+  首页封面：聚焦点调节。
+  为什么要两个分开的框：电脑横屏按宽度铺满（裁上下），手机竖屏按高度铺满（裁左右），
+  同一张图在两种比例下「裁掉的是不同方向」，一个参数管不了。
+  预览框里那张图画了十字线，拖十字中心就是在选「图片的哪个点对准屏幕中心」。
+  {% endcomment %}
+  <div class="白卡" style="grid-column:1 / -1;margin-top:16px">
+    <h3 class="白卡题">首页封面</h3>
+    <p class="说明" style="margin:-4px 0 14px">
+      首页那张大图，在电脑（横屏）和手机（竖屏）上裁切的方向不一样 ——
+      <b>横屏裁上下，竖屏裁左右</b>，所以要分开调。
+      在下面的图上拖动那个圈，就能决定「图片的哪个位置对准屏幕中间」，觉得对了点保存。
+    </p>
+
+    <div class="焦点双栏">
+      <div class="焦点块">
+        <div class="焦点标题">电脑 / 横屏 <small>裁上下，左右不动</small></div>
+        <div class="焦点预览 焦点预览-横" id="预览横">
+          <img src="{% static '图/背景.jpg' %}" alt="">
+          <span class="焦点十字"></span>
+          <span class="焦点圈"></span>
+        </div>
+        <div class="焦点读数">
+          左右 <b id="读横横">{{ 焦点横屏.0 }}</b>% ・ 上下 <b id="读横纵">{{ 焦点横屏.1 }}</b>%
+          <button class="焦点复位" type="button" data-复位="横">恢复默认</button>
+        </div>
+        <input type="hidden" name="焦点横屏横" id="值横横" value="{{ 焦点横屏.0 }}">
+        <input type="hidden" name="焦点横屏纵" id="值横纵" value="{{ 焦点横屏.1 }}">
+      </div>
+
+      <div class="焦点块">
+        <div class="焦点标题">手机 / 竖屏 <small>裁左右，上下不动</small></div>
+        <div class="焦点预览 焦点预览-竖" id="预览竖">
+          <img src="{% static '图/背景.jpg' %}" alt="">
+          <span class="焦点十字"></span>
+          <span class="焦点圈"></span>
+        </div>
+        <div class="焦点读数">
+          左右 <b id="读竖横">{{ 焦点竖屏.0 }}</b>% ・ 上下 <b id="读竖纵">{{ 焦点竖屏.1 }}</b>%
+          <button class="焦点复位" type="button" data-复位="竖">恢复默认</button>
+        </div>
+        <input type="hidden" name="焦点竖屏横" id="值竖横" value="{{ 焦点竖屏.0 }}">
+        <input type="hidden" name="焦点竖屏纵" id="值竖纵" value="{{ 焦点竖屏.1 }}">
+      </div>
+    </div>
+
+    <p class="说明" style="margin-top:12px">
+      拖动预览里的小圆点即可；也能用键盘：选中圆点后按方向键微调（按住 Shift 一次走 5%）。
+      想回到最初的样子，点读数旁边的「恢复默认」（改完记得点最上面的「保存设置」）。
+    </p>
+  </div>
+
+  {% comment %}
+  前台侧栏：顺序 + 改名。
+  为什么用「上下移」按钮而不是拖拽：拖拽在手机上很难点准，而且这套后台本来就要照顾触屏；
+  按钮任何时候都点得到，键盘也能用。
+  {% endcomment %}
+  <div class="白卡" style="grid-column:1 / -1;margin-top:16px">
+    <h3 class="白卡题">前台侧栏</h3>
+    <p class="说明" style="margin:-4px 0 14px">
+      前台左边那条导航的顺序和名字。用 ↑ ↓ 调顺序，右边输入框改名字（<b>留空就用默认名</b>）。
+      名字改了不影响地址，点进去还是原来那一页。
+    </p>
+
+    <div class="侧栏编排" id="侧栏编排">
+      {% for 项 in 侧栏项们 %}
+      <div class="编排行" data-键="{{ 项.键 }}">
+        <span class="编排柄" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/></svg>
+        </span>
+        <input type="hidden" name="侧栏键" value="{{ 项.键 }}">
+        <span class="编排键" title="内部键名，不能改">{{ 项.键 }}</span>
+        <input class="输入 编排名" type="text" name="侧栏名_{{ 项.键 }}"
+               value="{% if 项.名 %}{{ 项.名 }}{% endif %}"
+               placeholder="{{ 项.名 }}" data-原="{{ 项.名 }}">
+        <div class="编排钮们">
+          <button class="编排钮" type="button" data-动="上" title="往上移" aria-label="把 {{ 项.名 }} 往上移">↑</button>
+          <button class="编排钮" type="button" data-动="下" title="往下移" aria-label="把 {{ 项.名 }} 往下移">↓</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <p class="说明">
+      说明：每个入口的「内部键名」是代码认身份用的（当前页高亮、排序、记忆都靠它），所以不能改；
+      你改的是显示出来的那个名字。
+    </p>
+  </div>
+
+  {% comment %}
   关于这个站：跨两列铺满宽度。放在右栏（320px）里正文框太窄，根本没法写长文。
   {% endcomment %}
   <div class="白卡" style="grid-column:1 / -1;margin-top:16px">
@@ -101,4 +191,8 @@
     </div>
   </div>
 </form>
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% 版本 '脚本/后台设置.js' %}"></script>
 {% endblock %}

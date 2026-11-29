@@ -27,7 +27,15 @@
   其余后台页仍然只有站长能进。收回授权后立刻回到普通二级用户。
 </p>
 
-<div class="双栏 分组双栏">
+{% comment %}
+为什么不用 .分组双栏（2026-11-25 修）：
+  那个类是「左边建 / 右边列表」用的，把左栏钉死 340px。
+  这一页左边那张表要装四样东西：账号、授权信息、备注输入框、收回按钮，
+  340px 里塞不下 —— 结果输入框被压到 28px、按钮和备注挤在同一行、
+  两栏还互相叠着（用户截图反馈）。
+  这里换成「左表按内容自适应 + 右表占剩下的」，宽度够用就不会挤。
+{% endcomment %}
+<div class="双栏 等级双栏">
 
   <div class="白卡">
     <h3 class="白卡题">已授权的一级用户</h3>
@@ -37,7 +45,7 @@
         <tr>
           <th>账号</th>
           <th class="窄藏">授权信息</th>
-          <th></th>
+          <th style="width:104px"></th>
         </tr>
       </thead>
       <tbody>
@@ -50,7 +58,14 @@
           <td class="窄藏 行信息">
             <span class="药丸 绿">一级</span>
             <span class="淡字">{{ 记录.授权时间|date:"Y.n.j" }}{% if 记录.授权人 %} · {{ 记录.授权人.username }} 授{% endif %}</span>
-            <form method="post" class="歌单改名" style="margin-top:6px">
+            {% comment %}
+            备注小表单（2026-11-25）。
+            原来这里套的是 .歌单改名 —— 那是给歌单页那个窄栏做的网格
+            （输入框上下两行、按钮竖跨右侧），塞进这一页的表格里就挤成了一团：
+            输入框被压成一条、按钮跑到左边、字还竖着排。
+            现在用专门的 .备注行：一行排开，输入框占满、按钮在右。
+            {% endcomment %}
+            <form method="post" class="备注行">
               {% csrf_token %}
               <input type="hidden" name="动作" value="备注">
               <input type="hidden" name="编号" value="{{ 记录.用户_id }}">

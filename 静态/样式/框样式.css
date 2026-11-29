@@ -1,0 +1,383 @@
+/* ============================================================
+   图片框 / 文字框 —— 手账的「框」样式库（2026-11-27）
+
+   用户要求：「我上传图片不能选择图片框的吗，不是有超多个图片框吗」。
+
+   所以把「框」单独抽成一个文件，后台编辑器和前台照片墙**共用同一份**：
+     · 编辑器里看到什么，前面就显示什么 —— 不会出现「后台好看、前台变样」
+     · 加一种新框只改这一个文件，两边一起生效
+
+   选择器为什么写两套（.块身 / .自块）：
+     编辑器里框内的那层叫 .块身，前台叫 .自块。
+     两个名字是同一种东西，写在一起就不用维护两份规则。
+
+   所有框都必须 box-sizing: border-box：
+     .块身/.自块 都是 width/height:100%，
+     边框要是往外长就会被外层的 overflow:hidden 裁掉一角，
+     看着像「框缺了个边」。
+   ============================================================ */
+
+.框-拍立得 .块身.块身, .框-拍立得 .自块.自块,
+.框-拍立得窄 .块身.块身, .框-拍立得窄 .自块.自块,
+.框-无框 .块身.块身, .框-无框 .自块.自块,
+.框-撕边 .块身.块身, .框-撕边 .自块.自块,
+.框-圆角 .块身.块身, .框-圆角 .自块.自块,
+.框-圆形 .块身.块身, .框-圆形 .自块.自块,
+.框-双线 .块身.块身, .框-双线 .自块.自块,
+.框-胶卷 .块身.块身, .框-胶卷 .自块.自块,
+.框-木框 .块身.块身, .框-木框 .自块.自块,
+.框-黑框 .块身.块身, .框-黑框 .自块.自块,
+.框-卡其衬 .块身.块身, .框-卡其衬 .自块.自块,
+.框-卡其贴 .块身.块身, .框-卡其贴 .自块.自块,
+.框-角贴 .块身.块身, .框-角贴 .自块.自块,
+.框-白衬 .块身.块身, .框-白衬 .自块.自块,
+.框-邮票 .块身.块身, .框-邮票 .自块.自块,
+.框-竖排 .块身.块身, .框-竖排 .自块.自块,
+.框-便签 .块身.块身, .框-便签 .自块.自块,
+.框-卡片 .块身.块身, .框-卡片 .自块.自块,
+.框-手写纸 .块身.块身, .框-手写纸 .自块.自块 {
+  box-sizing: border-box;
+}
+
+/* ---------------------------------------------------------- 拍立得：白边，下沿更宽 */
+.框-拍立得 .块身.块身, .框-拍立得 .自块.自块 {
+  padding: 8px 8px 34px;
+  background: #FCFAF4;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .18),
+              0 9px 20px -9px rgba(70, 55, 35, .36);
+}
+
+/* 拍立得·窄：四周一样细的白边（小相纸那种） */
+.框-拍立得窄 .块身.块身, .框-拍立得窄 .自块.自块 {
+  padding: 7px;
+  background: #FCFAF4;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .16),
+              0 8px 16px -8px rgba(70, 55, 35, .32);
+}
+
+/* ---------------------------------------------------------- 无框：直接贴，只留一点浮影 */
+.框-无框 .块身.块身, .框-无框 .自块.自块 {
+  padding: 0;
+  background: transparent;
+  box-shadow: 0 3px 10px -4px rgba(70, 55, 35, .38);
+}
+
+/* ---------------------------------------------------------- 撕边：上下毛边的纸片 */
+.框-撕边 .块身.块身, .框-撕边 .自块.自块 {
+  padding: 9px 9px 10px;
+  background: #FCFAF6;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .14),
+              0 4px 10px -5px rgba(70, 55, 35, .24);
+  clip-path: polygon(
+    0% 0%, 4% 3.2%, 8% 0%, 12% 3.6%, 16% 0%, 20% 3.2%, 24% 0%, 28% 3.6%,
+    32% 0%, 36% 3.2%, 40% 0%, 44% 3.6%, 48% 0%, 52% 3.2%, 56% 0%, 60% 3.6%,
+    64% 0%, 68% 3.2%, 72% 0%, 76% 3.6%, 80% 0%, 84% 3.2%, 88% 0%, 92% 3.6%,
+    96% 0%, 100% 3.2%,
+    100% 100%, 96% 96.4%, 92% 100%, 88% 96.8%, 84% 100%, 80% 96.4%,
+    76% 100%, 72% 96.8%, 68% 100%, 64% 96.4%, 60% 100%, 56% 96.8%,
+    52% 100%, 48% 96.4%, 44% 100%, 40% 96.8%, 36% 100%, 32% 96.4%,
+    28% 100%, 24% 96.8%, 20% 100%, 16% 96.4%, 12% 100%, 8% 96.8%,
+    4% 100%, 0% 96.4%);
+}
+
+/* ---------------------------------------------------------- 圆角：常见的那种圆角照片 */
+.框-圆角 .块身.块身, .框-圆角 .自块.自块 {
+  padding: 5px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 4px rgba(70, 55, 35, .16),
+              0 10px 20px -10px rgba(70, 55, 35, .34);
+}
+
+.框-圆角 .块身 img, .框-圆角 .自块 img {
+  border-radius: 8px;
+}
+
+/* ---------------------------------------------------------- 圆形：像一枚圆形相章 */
+.框-圆形 .块身.块身, .框-圆形 .自块.自块 {
+  padding: 0;
+  background: #fff;
+  border-radius: 50%;
+  /* 白圈用 box-shadow 画，不占尺寸 */
+  box-shadow: 0 0 0 6px #FFFDF6,
+              0 4px 12px -3px rgba(70, 55, 35, .38);
+}
+
+.框-圆形 .块身 img, .框-圆形 .自块 img {
+  border-radius: 50%;
+}
+
+/* ---------------------------------------------------------- 双线：细细两道线，旧相册常见 */
+.框-双线 .块身.块身, .框-双线 .自块.自块 {
+  padding: 8px;
+  background: #FFFDF7;
+  border: 1px solid rgba(120, 100, 72, .5);
+  box-shadow: inset 0 0 0 3px #FFFDF7,
+              inset 0 0 0 4px rgba(120, 100, 72, .28),
+              0 3px 10px -5px rgba(70, 55, 35, .3);
+}
+
+/* ---------------------------------------------------------- 胶卷：上下黑边 + 齿孔 */
+.框-胶卷 .块身.块身, .框-胶卷 .自块.自块 {
+  padding: 17px 6px;
+  background:
+    repeating-linear-gradient(90deg,
+      transparent 0 4px, #F3ECDC 4px 10px, transparent 10px 15px)
+      top left / 100% 9px no-repeat,
+    repeating-linear-gradient(90deg,
+      transparent 0 4px, #F3ECDC 4px 10px, transparent 10px 15px)
+      bottom left / 100% 9px no-repeat,
+    #1C1B19;
+  box-shadow: 0 3px 9px -3px rgba(40, 33, 25, .5);
+}
+
+/* ---------------------------------------------------------- 木框：深木色厚边 */
+.框-木框 .块身.块身, .框-木框 .自块.自块 {
+  padding: 12px;
+  background:
+    repeating-linear-gradient(92deg,
+      rgba(255, 235, 205, .07) 0 1px, transparent 1px 4px),
+    linear-gradient(145deg, #8B5F3B, #6B452A);
+  box-shadow: inset 0 0 0 2px rgba(40, 26, 14, .35),
+              inset 0 0 0 3px rgba(255, 225, 190, .18),
+              0 4px 12px -4px rgba(50, 34, 18, .55);
+}
+
+/* ---------------------------------------------------------- 黑框：黑色窄框 + 白卡纸 */
+.框-黑框 .块身.块身, .框-黑框 .自块.自块 {
+  padding: 16px;
+  background: #FFFDF7;
+  border: 8px solid #201F1D;
+  box-shadow: 0 3px 12px -5px rgba(30, 25, 18, .55);
+}
+
+/* ---------------------------------------------------------- 卡其衬：照片底下垫一张牛皮纸
+   ★ 这是老排版里那种「下面还垫着东西」的样子：
+     一张卡其色衬纸从照片背后露出边角、还略微歪一点，
+     照片本身还是拍立得白边，压在上面。
+
+   做法：衬纸用 ::before 画，往外探一圈（inset 负值）、反着歪 1.4 度，
+   z-index:-1 让它落在照片后面。
+   为什么要 z-index:-1 而不是干脆放在前面：.自定/.编块 上有 transform，
+   已经是一个层叠上下文，负 z-index 的子元素正好画在「宿主自己背景」的后面、
+   又在宿主父亲背景的前面 —— 一句话：正好垫在照片下面，不遮照片。
+
+   还必须把 overflow 打开：基础规则里 .自块 是 overflow:hidden，
+   不打开的话探出去的那一圈衬纸会被自己裁掉（踩过）。 */
+.框-卡其衬 .块身.块身, .框-卡其衬 .自块.自块 {
+  position: relative;
+  overflow: visible;
+  padding: 8px 8px 30px;
+  background: #FCFAF4;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .18),
+              0 9px 20px -9px rgba(70, 55, 35, .36);
+}
+
+.框-卡其衬 .块身::before, .框-卡其衬 .自块::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  /* 四个方向探出去的量不一样：右下探得多一点，像随手垫歪了 */
+  top: -9px;
+  right: -12px;
+  bottom: -14px;
+  left: -9px;
+  background:
+    repeating-linear-gradient(92deg,
+      rgba(255, 255, 255, .10) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(4deg,
+      rgba(120, 92, 52, .07) 0 1px, transparent 1px 4px),
+    #D8B98F;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .18),
+              0 8px 16px -8px rgba(70, 55, 35, .34);
+  transform: rotate(-1.4deg);
+}
+
+/* ---------------------------------------------------------- 卡其贴：牛皮纸衬底 + 左侧小方贴压边
+   用户指着老排版说：「这种有遮挡一点点的也要也可以选」——
+   就是照片左边压着两块小牛皮纸方贴，遮住照片一点点边。
+
+   三层的活法（一个框把三样东西都画出来，不用额外元素）：
+     ::before  衬纸   z-index:-1  垫在照片下面、探出一圈
+     图片本身          z-index:auto
+     ::after   小方贴 z-index:3   压在照片边上，这就是「遮挡一点点」
+
+   为什么两个小方贴能放在同一个 ::after 里：
+     一个伪元素可以带多层背景，两层各画一个方块、放在不同高度即可；
+     代价是它们不能各自旋转 —— 但这么小的方块歪不歪看不出来。
+   为什么必须 overflow:visible：
+     基础规则里 .自块 是 overflow:hidden，小方贴有一半在框外，
+     不打开就会被自己裁掉。 */
+.框-卡其贴 .块身.块身, .框-卡其贴 .自块.自块 {
+  position: relative;
+  overflow: visible;
+  padding: 8px 8px 30px;
+  background: #FCFAF4;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .18),
+              0 9px 20px -9px rgba(70, 55, 35, .36);
+}
+
+.框-卡其贴 .块身::before, .框-卡其贴 .自块::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -9px;
+  right: -12px;
+  bottom: -14px;
+  left: -9px;
+  background:
+    repeating-linear-gradient(92deg,
+      rgba(255, 255, 255, .10) 0 1px, transparent 1px 3px),
+    #D8B98F;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .18),
+              0 8px 16px -8px rgba(70, 55, 35, .34);
+  transform: rotate(-1.4deg);
+}
+
+.框-卡其贴 .块身::after, .框-卡其贴 .自块::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#D9BB92, #D9BB92),
+    linear-gradient(#C9A472, #C9A472);
+  background-size: 30px 28px, 26px 25px;
+  background-position: -13px 32%, -11px 56%;
+  background-repeat: no-repeat;
+}
+
+/* ---------------------------------------------------------- 角贴：四角各一小块方贴
+   老相册那种把照片四角插进小相角里的做法（这里用四块小方贴表示）。 */
+.框-角贴 .块身.块身, .框-角贴 .自块.自块 {
+  position: relative;
+  overflow: visible;
+  padding: 8px;
+  background: #FCFAF4;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .18),
+              0 9px 20px -9px rgba(70, 55, 35, .34);
+}
+
+.框-角贴 .块身::before, .框-角贴 .自块::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#D8B98F, #D8B98F),
+    linear-gradient(#C9A472, #C9A472);
+  background-size: 26px 24px, 26px 24px;
+  /* 左上、右下各一块 */
+  background-position: -8px -7px, calc(100% + 8px) calc(100% + 7px);
+  background-repeat: no-repeat;
+}
+
+.框-角贴 .块身::after, .框-角贴 .自块::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#D8B98F, #D8B98F),
+    linear-gradient(#C9A472, #C9A472);
+  background-size: 26px 24px, 26px 24px;
+  /* 右上、左下各一块 */
+  background-position: calc(100% + 8px) -7px, -8px calc(100% + 7px);
+  background-repeat: no-repeat;
+}
+.框-白衬 .块身.块身, .框-白衬 .自块.自块 {
+  position: relative;
+  overflow: visible;
+  padding: 7px 7px 26px;
+  background: #FCFAF4;
+  box-shadow: 0 2px 3px rgba(70, 55, 35, .16),
+              0 8px 18px -9px rgba(70, 55, 35, .32);
+}
+
+.框-白衬 .块身::before, .框-白衬 .自块::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -8px;
+  right: -13px;
+  bottom: -11px;
+  left: -7px;
+  background: #FDFBF6;
+  box-shadow: 0 2px 4px rgba(70, 55, 35, .16),
+              0 9px 20px -10px rgba(70, 55, 35, .3);
+  transform: rotate(1.8deg);
+}
+
+/* ---------------------------------------------------------- 邮票：白边 + 齿孔边
+   齿孔用遮罩挖出来：四条边各一层「每 18px 挖一个圆」的径向渐变。
+
+   ★ 必须写 mask-composite: intersect（外加 -webkit- 的 source-in）。
+     踩过 —— 多层遮罩默认是「并集」：第一层在边上挖了孔，
+     第二层在同一位置是不透明的，一合并孔就被填平了，
+     结果看起来就是一个普通白框，齿孔完全不见。
+     改成交集（intersect）之后，每一层的孔都要保留，才真的是齿孔。 */
+.框-邮票 .块身.块身, .框-邮票 .自块.自块 {
+  padding: 10px;
+  background: #FFFDF8;
+  -webkit-mask:
+    radial-gradient(circle 4px at 9px 0, transparent 97%, #000) 0 0 / 18px 100% repeat-x,
+    radial-gradient(circle 4px at 9px 100%, transparent 97%, #000) 0 0 / 18px 100% repeat-x,
+    radial-gradient(circle 4px at 0 9px, transparent 97%, #000) 0 0 / 100% 18px repeat-y,
+    radial-gradient(circle 4px at 100% 9px, transparent 97%, #000) 0 0 / 100% 18px repeat-y;
+  -webkit-mask-composite: source-in;
+          mask:
+    radial-gradient(circle 4px at 9px 0, transparent 97%, #000) 0 0 / 18px 100% repeat-x,
+    radial-gradient(circle 4px at 9px 100%, transparent 97%, #000) 0 0 / 18px 100% repeat-x,
+    radial-gradient(circle 4px at 0 9px, transparent 97%, #000) 0 0 / 100% 18px repeat-y,
+    radial-gradient(circle 4px at 100% 9px, transparent 97%, #000) 0 0 / 100% 18px repeat-y;
+          mask-composite: intersect;
+}
+
+/* ---------------------------------------------------------- 竖排纸签：字竖着排
+   左边缘那条「春雨初歇」在老排版里是竖排的。
+   不用这个框的话，字会按横排折成「春雨初 / 歇」两行，一眼就看出不对。 */
+.框-竖排 .块身.块身, .框-竖排 .自块.自块 {
+  padding: 7px 3px;
+  background: #FDFBF6;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .16),
+              0 4px 10px -5px rgba(70, 55, 35, .26);
+}
+
+.框-竖排 .块身 .块字, .框-竖排 .自块 .自字 {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: .06em;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------- 便签 / 卡片 / 手写纸：写字用的 */
+.框-便签 .块身.块身, .框-便签 .自块.自块 {
+  padding: 8px 10px;
+  background: #F6F1E4;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .14),
+              0 4px 10px -5px rgba(70, 55, 35, .24);
+}
+
+.框-卡片 .块身.块身, .框-卡片 .自块.自块 {
+  padding: 6px;
+  background: #FCFAF4;
+  box-shadow: 0 1px 2px rgba(70, 55, 35, .16),
+              0 3px 7px -3px rgba(70, 55, 35, .26);
+}
+
+.框-手写纸 .块身.块身, .框-手写纸 .自块.自块 {
+  padding: 8px 10px;
+  background: #FFFDF6;
+  box-shadow: 0 2px 4px -1px rgba(70, 55, 35, .16),
+              0 10px 20px -10px rgba(70, 55, 35, .3);
+  transform: rotate(-.7deg);
+}
+/* ---------------------------------------------------------- 不套框（只有字） */
+.框-素字 .块身.块身, .框-素字 .自块.自块 {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}

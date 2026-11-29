@@ -1,0 +1,815 @@
+/* ============================================================
+   留言簿（2026-11-26 第五版：照成品设计稿 1:1 复刻）
+
+   设计稿：D:\wb\2026-11-26-10-29-15\留言簿.html（1920 x 1080）
+   用户原话：「搞成这样」。
+
+   原则：**不改设计**。
+     · 画布固定 1920 x 1080，所有 left / top / width / height / 字号 / 角度
+       全部沿用设计稿的像素值，一个都不重算
+     · 适配靠 留言簿缩放.js 整体 transform:scale，不改任何坐标
+     · 变量名、类名全部中文（这是站里统一的规矩）
+
+   和前四版的关系：
+     前四版是「一面墙 + 流式拼贴」，靠 JS 算位置让便签互相压住。
+     这一版不要那套了 —— 设计稿已经把每一张的位置定死，直接照抄更准。
+     旧的 留言板拼贴.js 已经删掉，别再加回来。
+
+   为什么不能用 grid / flex 重排：
+     设计稿是「错落拼贴」—— 纸片互相遮挡、大小不一、各自歪一点。
+     流式布局不许元素重叠，做出来只能是规整的卡片墙，用户明确否过。
+   ============================================================ */
+
+/* ---------------------------------------------------------- 调色板（照搬设计稿） */
+.留言簿 {
+  --桌面: #f0e4c9;          /* 桌垫米黄 */
+  --纸张: #faf7f0;          /* 奶油白大纸 */
+  --墨色: #2b2b2b;
+  --棕: #5b3a22;
+  --牛皮纸: #c9a374;
+  --浅黄: #f7e9a8;
+  --米黄格: #f7ebc0;
+  --淡粉: #f8d9dc;
+  --淡蓝: #cde4e8;
+  --灰: #a9a49b;
+  --横线: #dcd8ce;
+  --手写体: "STXingkai", "华文行楷", "KaiTi", "楷体", "STKaiti",
+             "Kaiti SC", "FangSong", "Noto Serif SC", serif;
+  --投影: 0 6px 15px rgba(95, 75, 50, .15), 0 1px 3px rgba(95, 75, 50, .10);
+
+  /* 外套：撑满主区，画布在里面居中 */
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--桌面);
+}
+
+/* 主区不滚 —— 整张是一张画，滚了会露出画布外面的空白 */
+body.留言簿页 .主区 { overflow: hidden; background: #f0e4c9; }
+
+/* 外套：只负责居中，画布的尺寸由脚本算 */
+.簿外 {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* 画布：设计稿的原始尺寸，缩放交给 transform */
+.簿画布 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background-color: var(--桌面);
+  /* 桌垫的点阵编织纹：两层错位的小圆点 */
+  background-image:
+    radial-gradient(rgba(178, 152, 108, .28) 1.1px, transparent 1.2px),
+    radial-gradient(rgba(255, 255, 255, .55) 1px, transparent 1.1px);
+  background-size: 9px 9px, 13px 13px;
+  background-position: 0 0, 4px 5px;
+}
+
+/* ---------------------------------------------------------- 奶油白大纸 */
+.底纸 {
+  position: absolute;
+  left: 36px; top: 42px; right: 36px; bottom: 34px;
+  background: var(--纸张);
+  box-shadow: 0 3px 5px rgba(120, 100, 70, .10),
+              0 14px 30px rgba(120, 100, 70, .13);
+  border: 1px solid rgba(214, 202, 180, .55);
+}
+
+/* 右下角卷边 */
+.底纸::after {
+  content: "";
+  position: absolute;
+  right: -1px; bottom: -1px;
+  width: 64px; height: 64px;
+  background: linear-gradient(135deg, transparent 49%, #efe9db 50%, #e3dbc9 100%);
+  box-shadow: -4px -4px 10px rgba(120, 100, 70, .10);
+}
+
+/* 内框细线 */
+.底纸::before {
+  content: "";
+  position: absolute;
+  left: 22px; right: 22px; top: 20px; bottom: 20px;
+  border: 1px solid rgba(220, 210, 192, .28);
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------- 标题区 */
+.标题 {
+  position: absolute;
+  left: 112px; top: 84px;
+  color: var(--棕);
+  font-family: var(--手写体);
+  white-space: nowrap;
+  z-index: 940;
+}
+
+.标题 .大字 { font-size: 76px; font-weight: 700; letter-spacing: 3px; }
+.标题 .间隔点 { font-size: 44px; vertical-align: 18px; margin: 0 8px 0 12px; opacity: .85; }
+.标题 .副题 { font-size: 46px; letter-spacing: 1px; vertical-align: 6px; }
+
+/* 圆形邮戳 */
+.圆邮戳 {
+  position: absolute;
+  left: 790px; top: 54px;
+  width: 118px; height: 118px;
+  border-radius: 50%;
+  border: 2px solid rgba(146, 124, 96, .48);
+  transform: rotate(-9deg);
+  z-index: 941;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: .82;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .5), transparent 60%);
+}
+
+.圆邮戳::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(146, 124, 96, .42);
+  border-radius: 50%;
+}
+
+.圆邮戳 span {
+  font-family: Georgia, serif;
+  font-size: 14px;
+  line-height: 1.28;
+  letter-spacing: 2px;
+  color: #8a7458;
+  text-align: center;
+}
+
+/* 红色小方章 —— 全画面唯一的鲜色块 */
+.红印章 {
+  position: absolute;
+  left: 852px; top: 143px;
+  width: 38px; height: 38px;
+  background: #c8402f;
+  border-radius: 5px;
+  color: #fff;
+  font-family: var(--手写体);
+  font-size: 24px;
+  line-height: 38px;
+  text-align: center;
+  transform: rotate(-7deg);
+  box-shadow: 0 2px 4px rgba(120, 40, 30, .22);
+  z-index: 942;
+}
+
+/* ---------------------------------------------------------- 装饰件 */
+.星 { width: 26px; height: 26px; color: #f2c94c; position: absolute; z-index: 30; }
+.星 use { fill: currentColor; }
+
+.银回形针 {
+  position: absolute;
+  z-index: 42;
+  filter: drop-shadow(2px 3px 2px rgba(80, 70, 55, .22));
+}
+
+.波浪线 { position: absolute; z-index: 5; }
+
+.线稿回形针 {
+  position: absolute;
+  left: 1298px; top: 52px;
+  width: 130px; height: 70px;
+  z-index: 6;
+  transform: rotate(-48deg);
+}
+
+.双联邮票 {
+  position: absolute;
+  left: 1784px; top: 42px;
+  width: 112px; height: 96px;
+  z-index: 8;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .16));
+}
+
+/* ---------------------------------------------------------- 纸片（一张留言） */
+.纸片 {
+  position: absolute;
+  background: var(--纸张);
+  border-radius: 2px;
+  box-shadow: var(--投影);
+  /* 超长的留言会被裁掉 —— 由 留言簿缩放.js 先把字号缩到放得下，
+     缩到下限还放不下的才裁。设计稿本身就是 overflow:hidden。 */
+  overflow: hidden;
+  /* 可以按住拖动（设计稿的交互）：抓手光标 + 关掉浏览器自带的触摸滚动，
+     否则手机上往下拉会被页面滚动抢走手势。 */
+  cursor: grab;
+  touch-action: none;
+}
+
+/* 正被抓着的那一张：光标变成「抓取中」，阴影加重，看着像被拎起来 */
+.纸片.抓取中 {
+  cursor: grabbing;
+  box-shadow: 0 18px 36px rgba(95, 75, 50, .28),
+              0 4px 10px rgba(95, 75, 50, .16);
+}
+
+/* ============================================================
+   垫下：垫在当前这一层下面的**真纸条**（2026-11-27 第三版）
+
+   用户的话：「每张纸下面压着的都是另一张真实的纸条。而且是堆叠在一起
+   可以遮住字，而不是整整齐齐的排放」。
+
+   所以这些不是空白纸边，是真正的留言（署名/日期/邮箱/正文都有），
+   只是位置错开四五十像素、各自歪一点，被上面那张盖住大半，
+   从边上露出半个卡头和第一行字。
+
+   错位和角度由视图算好写在内联 style 里（位置用纸条 id 当种子，
+   刷新不会变）。这里只管「看起来在下面」这件事：
+   深一层就暗一点，越往下越像压在底下的旧纸。
+   ============================================================ */
+.垫下 {
+  filter: brightness(calc(1 - var(--深) * .045));
+}
+
+/* ★ 垫在下面的那些**要能拖**（2026-11-27 改）。
+   一开始我把它们设成 pointer-events:none，理由是「它们是下面一层，不该动」——
+   这个判断是错的：用户看到的就是一张露出半截的真纸条，当然会去拉，
+   拉不动只会以为坏了（「靠后的便签我拉不动」）。
+   现在它们和顶层一样有抓取光标、一样能拖、双击一样能复位。 */
+
+/* 抓起来的那张，不管原来在哪一层，都提到最上面一句「我刚动了它」。
+   （层级由 留言簿缩放.js 从 1000 起往上发，一定高于画布上任何一层。） */
+
+/* 卡头：用户名 + 日期（两行）
+   ★ 2026-11-26 去掉头像（用户：「把头像去掉不需要头像」）。
+     原来那张 46px 的方形头像撑起了卡头的高度（13 + 46 + 5 = 64px），
+     去掉之后卡头矮了约 1px（署名 23.1 + 缝 3 + 日期 18.7 = 44.8，加内边距 ≈ 63），
+     差这一像素对下面正文和星标的位置没有可见影响，所以坐标一个都不动。 */
+.卡头 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 15px 5px;
+  position: relative;
+  z-index: 2;
+}
+
+.卡头 .资料 { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+.用户名 {
+  font-family: var(--手写体);
+  font-size: 21px;
+  letter-spacing: 1.5px;
+  color: #c98a3c;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.日期 {
+  font-family: var(--手写体);
+  font-size: 17px;
+  letter-spacing: 2.2px;
+  color: var(--灰);
+  line-height: 1.1;
+}
+
+/* 用户名换色（照设计稿：绿 / 蓝 / 粉 / 灰 / 棕 / 橙） */
+.绿 { color: #79a86a; }
+.蓝 { color: #7ba8bd; }
+.粉 { color: #dd8b9c; }
+.灰 { color: #9aa39b; }
+.棕 { color: #c98a3c; }
+.橙 { color: #d08a5e; }
+
+/* 正文：手写体，略左斜（skewX 是设计稿里「像手写」的关键） */
+.正文 {
+  font-family: var(--手写体);
+  font-size: 25px;
+  line-height: 1.72;
+  letter-spacing: 1.4px;
+  color: var(--墨色);
+  padding: 8px 20px 20px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  transform: skewX(-1.5deg);
+  position: relative;
+  z-index: 2;
+}
+
+/* 段首符号：黑色实心五角星。
+   它必须是正文里的**行内元素**（不是绝对定位），
+   否则永远对不准第一行的基线 —— 字号一缩、行一折，就飘到字上面去了。
+   模板里写成 <svg class="行首星"> 紧跟正文，中间不能换行
+   （正文是 white-space:pre-line，换行会变成真的折行）。 */
+.行首星 {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  fill: #3a3833;
+  vertical-align: -1px;
+  margin-right: 7px;
+}
+
+/* 横线纸：浅灰细横线，从卡头下面开始 */
+.横线纸::after {
+  content: "";
+  position: absolute;
+  left: 16px; right: 16px; top: 82px; bottom: 14px;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0 45px, var(--横线) 45px 46px);
+  z-index: 1;
+}
+
+/* 浅黄方格纸 / 米黄方格纸 */
+.黄格纸 {
+  background-color: var(--浅黄);
+  background-image:
+    linear-gradient(rgba(198, 168, 84, .30) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(198, 168, 84, .30) 1px, transparent 1px);
+  background-size: 27px 27px;
+}
+
+.米格纸 {
+  background-color: var(--米黄格);
+  background-image:
+    linear-gradient(rgba(198, 178, 108, .26) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(198, 178, 108, .26) 1px, transparent 1px);
+  background-size: 27px 27px;
+}
+
+/* 撕边：右边缘切成锯齿（锯的是右侧，和设计稿一致） */
+.撕边 {
+  clip-path: polygon(0% 0%, 100% 0%, 98.4% 4%, 100% 9%, 97.8% 15%, 100% 21%,
+    98.2% 28%, 100% 35%, 97.6% 43%, 100% 51%, 98.3% 59%, 100% 67%,
+    97.7% 75%, 100% 83%, 98.4% 91%, 100% 100%, 0% 100%);
+}
+
+/* 落款：右下角手写一行 */
+.落款 {
+  position: absolute;
+  right: 22px; bottom: 14px;
+  font-family: var(--手写体);
+  font-size: 20px;
+  color: #4a4740;
+  transform: rotate(-2deg);
+  z-index: 3;
+}
+
+/* 邮箱（2026-11-27 替掉落款）。
+   ★ 为什么不放在原来的「落款」位置（卡片右下角）：
+     那个位置在好多张卡上被上一层纸片压住了 —— 卡9 的右下被卡10 盖住、
+     卡8 被卡9/卡10 盖住、卡6 右下被卡9 盖住。
+     放那儿会出现「明明填了邮箱，墙上却看不见」。
+     所以挪进卡头，跟署名、日期排成一列：卡头在每张卡的最上面，
+     永远是露着的。字小一号 + 超长省略，不让它把卡头顶宽。 */
+.邮箱 {
+  font-family: var(--手写体);
+  font-size: 13px;
+  letter-spacing: .4px;
+  line-height: 1.3;
+  color: #8f8778;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 卡3 没有卡头，邮箱钉在它的左下角 */
+.卡3 .邮箱 {
+  position: absolute;
+  left: 24px;
+  bottom: 16px;
+  max-width: 180px;
+  z-index: 3;
+}
+
+/* 半透明和纸胶带 */
+.胶带 {
+  position: absolute;
+  background: rgba(236, 220, 192, .60);
+  z-index: 40;
+  background-image: repeating-linear-gradient(92deg, rgba(255, 255, 255, .20) 0 2px, transparent 2px 5px);
+  box-shadow: 0 1px 3px rgba(90, 70, 45, .10);
+  clip-path: polygon(1% 4%, 99% 0, 100% 8%, 99% 94%, 96% 100%, 3% 98%, 0 92%);
+}
+
+.胶带.粉胶带 { background: rgba(243, 201, 191, .80); }
+
+/* 审核状态角标（作者自己 / 站长才看得见的那张） */
+.状态角标 {
+  position: absolute;
+  top: 6px; right: 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #f6b26b;
+  color: #5a3a10;
+  font-family: var(--手写体);
+  font-size: 15px;
+  line-height: 22px;
+  box-shadow: 0 2px 5px -2px rgba(70, 50, 20, .5);
+  transform: rotate(4deg);
+  z-index: 5;
+}
+
+/* ============================================================
+   10 个位置：坐标全部照设计稿，一个不改
+   ============================================================ */
+
+/* ① 被压住的窄纸片（纯装饰） */
+.卡1 { left: 77px; top: 356px; width: 42px; height: 378px; background: #f7f0dc; z-index: 2; box-shadow: 0 3px 8px rgba(95, 75, 50, .12); }
+/* 卡1 是纯装饰（被压住只露一条的窄纸片），不可拖 —— 光标别做成抓取手势 */
+.卡1 { cursor: default; }
+/* 卡1 的小星是 svg 元素本身（不是包在 svg 里的 path），
+   所以 fill 要直接给这个元素 —— 写成 `.小星 svg` 会一条都不生效，
+   星星就变成浏览器默认的黑色（踩过）。 */
+.卡1 .小星 { position: absolute; fill: currentColor; }
+.卡1 .迷你邮票 {
+  position: absolute; left: 6px; top: 224px;
+  width: 30px; height: 38px;
+  background: #e9b478;
+  border: 3px dashed rgba(255, 255, 255, .75);
+  border-radius: 2px;
+  color: #fff;
+  font-family: var(--手写体);
+  font-size: 17px;
+  text-align: center;
+  line-height: 30px;
+}
+
+/* ② 左侧白长卡：上半 + 内嵌撕边便签 */
+.卡2 { left: 115px; top: 280px; width: 326px; height: 702px; z-index: 10; transform: rotate(-.5deg); }
+
+/* 卡2 的上半区：从卡顶到内嵌便签上沿（top:302px）之间，只有这么高。
+   为什么要单独套一层限高：
+     卡2 整张 702 高，而正文只占上面 302px ——
+     直接让正文在整张卡里排，长留言会一直排到撕边便签底下被压住，
+     而自动缩字号的脚本量的是整张卡（702 高），判不出「压到便签了」。
+   套一层 height:302 + overflow:hidden，缩字号就有正确的参照了。 */
+.卡2顶 {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 302px;
+  overflow: hidden;
+}
+
+.卡2 .正文 { font-size: 23px; line-height: 1.72; padding: 12px 20px 10px; }
+/* 留出落款那一行的位置，免得正文最后一行被落款压住 */
+.卡2 .卡2顶 .正文 { padding-bottom: 32px; }
+.卡2 .卡2顶 .落款 { bottom: 10px; }
+
+.卡2 .撕边便签 {
+  position: absolute;
+  left: 10px; right: 8px; top: 302px; height: 386px;
+  background: #f8f3e5;
+  box-shadow: 0 3px 9px rgba(95, 75, 50, .16);
+  z-index: 4;
+  overflow: hidden;
+}
+
+.卡2 .撕边便签 .卡头 { padding: 12px 12px 4px; }
+.卡2 .撕边便签 .正文 { font-size: 19px; line-height: 1.62; padding: 6px 16px 12px; letter-spacing: .8px; }
+.卡2 .撕边便签 .落款 { font-size: 18px; right: 16px; bottom: 26px; }
+.卡2 .左下星 { left: 22px; top: 70px; width: 26px; height: 26px; }
+.卡2 .左下星2 { left: 56px; top: 74px; width: 15px; height: 15px; color: #b9c6c8; }
+
+/* ③ 卡其棕卡：唯一没有卡头（署名/日期）、没有横线的卡 */
+.卡3 { left: 422px; top: 270px; width: 230px; height: 280px; background: var(--牛皮纸); z-index: 8; transform: rotate(.6deg); }
+.卡3 .正文 { font-size: 26px; line-height: 1.85; padding: 76px 24px 0; text-align: left; letter-spacing: 2px; }
+
+/* ④ 米白便签 */
+.卡4 { left: 653px; top: 270px; width: 307px; height: 280px; background: #faf6ec; z-index: 9; transform: rotate(-.4deg); }
+.卡4 .正文 { font-size: 20px; line-height: 1.72; padding: 12px 18px; }
+.卡4 .落款 { font-size: 18px; bottom: 36px; }
+.卡4 .细横线 { position: absolute; left: 18px; right: 18px; top: 76px; height: 1px; background: var(--横线); }
+.卡4 .小线稿 { position: absolute; left: 148px; top: 226px; width: 78px; height: 42px; z-index: 12; transform: rotate(26deg); }
+
+/* ⑤ 中部白色大卡 */
+.卡5 { left: 461px; top: 475px; width: 346px; height: 507px; z-index: 14; transform: rotate(-.7deg); }
+.卡5 .正文 { font-size: 20px; line-height: 1.63; letter-spacing: .6px; padding: 14px 20px; }
+.卡5 .蓝星 { left: 20px; bottom: 16px; width: 22px; height: 22px; }
+
+/* ⑥ 上方浅黄方格便签 */
+.卡6 { left: 960px; top: 259px; width: 403px; height: 238px; z-index: 16; transform: rotate(.5deg); }
+.卡6 .正文 { font-size: 22px; line-height: 1.68; padding: 16px 22px; }
+.卡6 .小邮票 { position: absolute; right: 6px; top: 118px; width: 46px; height: 46px; z-index: 20; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .15)); }
+
+/* ⑦ 中部米黄方格卡 */
+.卡7 { left: 806px; top: 529px; width: 346px; height: 227px; z-index: 18; transform: rotate(-.5deg); }
+.卡7 .正文 { font-size: 25px; line-height: 1.9; padding: 20px 22px; }
+
+/* ⑧ 中部下方粉色卡 */
+.卡8 { left: 806px; top: 734px; width: 326px; height: 227px; background: var(--淡粉); z-index: 20; transform: rotate(.6deg); }
+.卡8 .正文 { font-size: 21px; line-height: 1.72; padding: 14px 20px; }
+.卡8 .粉星 { right: 20px; bottom: 12px; width: 28px; height: 28px; }
+
+/* ⑨ 右中粉色卡 */
+.卡9 { left: 1114px; top: 443px; width: 326px; height: 227px; background: var(--淡粉); z-index: 24; transform: rotate(-.8deg); }
+.卡9 .正文 { font-size: 26px; line-height: 1.9; padding: 18px 22px; }
+.卡9 .落款 { font-size: 19px; bottom: 18px; right: 24px; }
+
+/* ⑩ 右下浅蓝卡：右组最上层 */
+.卡10 { left: 1133px; top: 626px; width: 326px; height: 356px; background: var(--淡蓝); z-index: 28; transform: rotate(.7deg); }
+.卡10 .正文 { font-size: 20px; line-height: 1.62; letter-spacing: .5px; padding: 12px 18px; }
+
+/* ---------------------------------------------------------- 空墙提示 */
+.空墙 {
+  position: absolute;
+  left: 120px; top: 430px;
+  width: 700px;
+  font-family: var(--手写体);
+  font-size: 34px;
+  line-height: 1.9;
+  letter-spacing: 3px;
+  color: #a89a80;
+  transform: rotate(-1.2deg);
+  z-index: 5;
+}
+
+.空墙 p { margin: 0; }
+
+/* ============================================================
+   右侧书写纸（最上层，压住淡蓝卡右缘）
+   ============================================================ */
+.书写纸 {
+  position: absolute;
+  left: 1459px; top: 259px; width: 384px; height: 734px;
+  background: #fdfbf6;
+  box-shadow: var(--投影);
+  border: 1px solid rgba(220, 210, 192, .6);
+  /* ★ 900：必须在所有纸片之上。纸片的层级是 200+（顶层）/ 100+（垫一层）/ 原值，
+     垫在下面的那张往右错开时会伸到这张信纸上 —— 不抬高就会被它压住。 */
+  z-index: 900;
+  /* 顶部那条淡粉和纸胶带由 .胶带 单独贴在画布上，所以这里不画 */
+}
+
+.书写标题 {
+  position: absolute;
+  left: 36px; top: 52px;
+  font-family: var(--手写体);
+  font-size: 38px;
+  color: #33312c;
+  letter-spacing: 3px;
+}
+
+/* 留言输入框：做成横线信纸的样子。
+   线画在 textarea 自己的 background 上（不是外层），这样滚动时光标和线永远对得上；
+   line-height 必须等于线的间距 48px。 */
+.留言输入 {
+  position: absolute;
+  left: 32px; right: 32px; top: 126px; bottom: 152px;
+  display: block;
+  width: auto;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  font-family: var(--手写体);
+  font-size: 26px;
+  line-height: 48px;
+  letter-spacing: 1px;
+  color: #33312c;
+  background: repeating-linear-gradient(to bottom, transparent 0 47px, var(--横线) 47px 48px);
+  background-position: 0 4px;
+}
+
+.留言输入::placeholder { color: #c9c2b4; }
+
+/* 署名 / 邮箱：写在信纸最下面那一小条上。
+   ★ 2026-11-27：落款换成邮箱之后改成**上下两行** ——
+     邮箱比「某年某月」长得多，并排两栏会被挤到看不全。
+     位置算过：「贴上纸条」按钮占 x232~364 / y670~714，
+     所以邮箱框到 x228 就打住，不和按钮打架。 */
+.小签 {
+  position: absolute;
+  left: 32px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--手写体);
+}
+
+.小签.署名签 { bottom: 92px; }
+.小签.邮箱签 { bottom: 62px; }
+
+.小签标 { font-size: 16px; color: #a99f8d; letter-spacing: 1px; }
+
+.小签框 {
+  width: 120px;
+  padding: 0 2px 2px;
+  border: 0;
+  border-bottom: 1px dashed rgba(150, 130, 100, .45);
+  background: transparent;
+  font-family: var(--手写体);
+  font-size: 19px;
+  color: #33312c;
+  outline: none;
+}
+
+/* 邮箱框宽一点：abc@example.com 这种长度要能看全 */
+.小签框.邮箱框 { width: 160px; }
+
+.小签框::placeholder { color: #c9c2b4; }
+.小签框:focus { border-bottom-color: #96b8d8; }
+
+/* 字数 */
+.写字数 {
+  position: absolute;
+  left: 32px;
+  bottom: 38px;
+  font-family: var(--手写体);
+  font-size: 15px;
+  color: #b0a189;
+  letter-spacing: 1px;
+}
+
+.写字数[data-满="1"] { color: #c05a4a; }
+
+/* 「贴上纸条」：粉色撕边小纸片 */
+.贴上按钮 {
+  position: absolute;
+  right: 20px; bottom: 20px;
+  width: 132px; height: 44px;
+  border: 0;
+  cursor: pointer;
+  background: rgba(243, 201, 191, .88);
+  color: #3a3732;
+  font-family: var(--手写体);
+  font-size: 23px;
+  letter-spacing: 2px;
+  text-align: center;
+  line-height: 44px;
+  text-decoration: none;
+  clip-path: polygon(1% 6%, 99% 0, 100% 92%, 97% 100%, 3% 97%, 0 90%);
+  box-shadow: 0 2px 5px rgba(120, 90, 70, .14);
+  transition: transform .15s;
+}
+
+.贴上按钮:hover { transform: translateY(-2px) rotate(-1deg); }
+.贴上按钮:active { transform: translateY(1px); }
+.贴上按钮[data-忙="1"] { opacity: .7; cursor: default; }
+
+/* 没登录时的信纸 */
+.未登录纸 .登录提示 {
+  position: absolute;
+  left: 36px; right: 36px; top: 150px;
+  font-family: var(--手写体);
+  font-size: 22px;
+  line-height: 1.9;
+  letter-spacing: 1px;
+  color: #6b6255;
+}
+
+.未登录纸 .登录提示 p { margin: 0; }
+.未登录纸 .贴上按钮 { display: block; }
+
+/* ---------------------------------------------------------- 翻页
+   位置：x950~1290 / y92~200 —— 整张纸上唯一没人用的空白
+   （左边到标题和邮戳、右边到线稿回形针、上下都没有纸片）。
+   写成两行而不是一行：一行要 36 个手写字，宽 780px，塞不进这 340px 的缝。 */
+.翻页 {
+  position: absolute;
+  left: 950px; top: 92px;
+  width: 340px;
+  z-index: 930;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--手写体);
+  color: #a1885f;
+  text-align: center;
+}
+
+.翻页行 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+
+.翻页钮 {
+  color: #8a7458;
+  text-decoration: none;
+  padding: 0 3px 1px;
+  border-bottom: 1px dashed rgba(161, 136, 95, .55);
+  transition: color .15s, border-color .15s;
+}
+
+.翻页钮:hover { color: #5b3a22; border-bottom-color: #5b3a22; }
+
+/* 到头了：这一边点不动，画淡一点 */
+.翻页钮.灰 {
+  color: #d2c9b8;
+  border-bottom-color: transparent;
+  cursor: default;
+}
+
+.翻页数 {
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: #b3a891;
+}
+
+/* ---------------------------------------------------------- 页脚提示 */
+.页脚提示 {
+  position: absolute;
+  left: 112px; bottom: 6px;
+  z-index: 950;
+  font-family: var(--手写体);
+  font-size: 19px;
+  letter-spacing: 2px;
+  color: #a1885f;
+}
+
+/* 「全部复位」：页脚右边那个小按钮。
+   注意它**不能**进下面那张 pointer-events:none 的名单 ——
+   进了就点不动了（页脚提示可以不吃鼠标，这个必须吃）。 */
+.复位按钮 {
+  position: absolute;
+  right: 74px; bottom: 4px;
+  z-index: 951;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--手写体);
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: #a1885f;
+  border-bottom: 1px dashed rgba(161, 136, 95, .6);
+  padding: 0 2px 2px;
+}
+
+.复位按钮:hover { color: #7a5c34; border-bottom-color: #7a5c34; }
+
+/* ---------------------------------------------------------- 提示条
+   投递成功 / 被字数限制拦下 / 未登录 —— 这些消息都走 Django 的 messages，
+   而基页.html 没有渲染 messages 的区块（见模板里的注释），所以在这里自己画。
+   钉在画布外面、窗口底部居中：画布是等比缩放的，钉在里面会跟着缩小看不清。 */
+.簿提示 {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+  transition: opacity .45s ease;
+}
+
+/* 淡出时由脚本加这个类 */
+.簿提示[data-淡出="1"] { opacity: 0; }
+
+.簿提示条 {
+  margin: 0;
+  padding: 11px 26px;
+  border-radius: 2px;
+  background: #faf7f0;
+  border: 1px solid rgba(214, 202, 180, .9);
+  box-shadow: 0 6px 18px rgba(95, 75, 50, .20);
+  font-family: var(--手写体);
+  font-size: 21px;
+  letter-spacing: 2px;
+  color: var(--棕);
+  white-space: nowrap;
+}
+
+/* 成功 / 警告 / 出错，只换字色，不换底色 —— 底色一换就跳出纸张的调子 */
+.簿提示条.success { color: #4a7a3e; }
+.簿提示条.warning { color: #a8722a; }
+.簿提示条.error   { color: #a8402f; }
+
+/* ---------------------------------------------------------- 装饰不吃鼠标 */
+.簿画布 > .胶带,
+.簿画布 > .星,
+.簿画布 > .银回形针,
+.簿画布 > .波浪线,
+.簿画布 > .线稿回形针,
+.簿画布 > .双联邮票,
+.圆邮戳,
+.红印章,
+.标题,
+.页脚提示 {
+  pointer-events: none;
+}
+
+/* 窄到一定程度，画布再怎么缩也看不清了：
+   给一个最小倍率，允许横向滚动 —— 总比缩成邮票好。
+   这个倍率由脚本读 --最小倍 决定。 */
+@media (max-width: 760px) {
+  .簿外 { overflow: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .贴上按钮 { transition: none; }
+}

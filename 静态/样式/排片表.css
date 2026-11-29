@@ -799,3 +799,63 @@
   .场次.撕票 { animation: none; }
   .场次, .票章, .票印 { transition: none; }
 }
+
+/* ============================================================ 随机播放（2026-11-25）
+   放映室排片表表头里的「随机开映」那一块，以及 emo 的「随便抽一封听」。
+   设计意图：它是「不用挑」的入口，所以做得轻、不抢排片表的戏，
+   但要一眼看出能点 —— 用虚线框 + 胶带色，和手帐纸上的按钮同一族。 */
+.随机盒 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.随机标签 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+}
+
+.随机选 {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px dashed rgba(110, 90, 60, .45);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .72);
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--帐墨浅);
+  cursor: pointer;
+  max-width: 130px;
+}
+
+.随机选:focus-visible { outline: 2px solid var(--帐红); outline-offset: 1px; }
+
+.随机钮 {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--帐红);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .82);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--帐红);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s, color .16s, transform .16s;
+}
+
+.随机钮:hover { background: var(--帐红); color: #fff; transform: translateY(-1px); }
+.随机钮:disabled { opacity: .55; cursor: progress; transform: none; }
+.随机钮:focus-visible { outline: 2px solid var(--帐红); outline-offset: 2px; }
+
+/* 窄屏：表头本来就挤，随机盒换到下一行铺满 */
+@media (max-width: 860px) {
+  .随机盒 { margin-left: 0; width: 100%; }
+  .随机选 { flex: 1 1 auto; max-width: none; }
+}

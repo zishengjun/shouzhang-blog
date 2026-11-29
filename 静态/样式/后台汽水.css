@@ -16,9 +16,18 @@ body.后台 {
   background-attachment: fixed;
 }
 
+/* 顶栏（2026-11-25 性能）。
+   原来是 sticky + backdrop-filter: blur(10px) —— 顶栏下面滚过去的内容
+   每一帧都要重新做一次 10px 高斯模糊，这是滚动卡顿最典型的原因之一
+   （实测内容管理页滚动 54fps、最慢帧 117ms）。
+   现在改成「几乎不透明的实色 + 极淡的模糊」：
+     · 它本来就盖在页面上方，用户看不出差别
+     · 模糊半径 10px → 0，直接省掉每帧的模糊计算
+   真要毛玻璃质感时，靠下面那条 rgba 白已经够了。 */
 .顶栏 {
-  background: rgba(255, 255, 255, .86);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, .96);
+  /* 关键：不要 backdrop-filter。改成不透明底，观感几乎一样但不重算模糊。
+     留着这条注释是提醒后来的人别又加回去 —— 加了会明显掉帧。 */
   border-bottom-color: rgba(31, 134, 199, .1);
 }
 
@@ -33,6 +42,10 @@ body.后台 {
   background: rgba(255, 255, 255, .78);
   box-shadow: var(--阴影);
   top: 78px;
+  /* 这里必须同时给 height：后台.css 里写的是 calc(100vh - 62px)，
+     但本文件把 top 改成了 78px、上下各留 16px 外边距，
+     跟着 62px 算会多出 32px，卡片底部被视口切掉一截。 */
+  height: calc(100vh - 94px);
   max-height: calc(100vh - 94px);
 }
 
@@ -132,6 +145,146 @@ body.后台 {
 .媒体表 td:last-child { border-radius: 0 18px 18px 0; text-align: right; white-space: nowrap; }
 .媒体表 tr.下架 td { background: #f6fafc; color: var(--字很浅); }
 .媒体表 tr.下架 .媒体缩略 { filter: grayscale(.7); opacity: .7; }
+
+/* ============================================================ 拖拽排序（2026-11-25）
+   配套 静态/脚本/后台拖排序.js。歌单 / 片单 / 分类 / 安利分类 几页共用。
+
+   为什么手柄只做一小块（⋮⋮）而不是「整行都能拖」：
+     这些行里全是输入框和按钮 —— 整行可拖的话，点一下改名输入框
+     就会变成「开始拖动」，框里根本点不进去。 */
+
+.拖列 {
+  width: 34px;
+  padding-left: 4px !important;
+  padding-right: 2px !important;
+  text-align: center;
+}
+
+.拖把 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 34px;
+  border-radius: 9px;
+  color: #b9c6d1;
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: -2px;
+  cursor: grab;
+  user-select: none;
+  /* 手机上按住拖动时不要触发系统的「长按选中/滚动」 */
+  touch-action: none;
+  transition: background .15s, color .15s;
+}
+
+.拖把:hover { background: #eef4f9; color: #6f8ea8; }
+.拖把:focus-visible { outline: 2px solid #8fc0e8; outline-offset: 1px; color: #4a7fb5; }
+
+/* 正在拖的那一行（2026-11-26 第二版）：
+   为什么不再给 td 刷背景色：td 之间有 10px 的 border-spacing，
+   一行里的几个格子各刷各的，中间断开，看着碎成一块块（用户反馈「拖动有问题」）。
+   现在改成「整行拎起来」的感觉：
+     · 整行抬起来一点（transform 由脚本按手的位移给）
+     · 加一个明显的阴影 + 轻微放大，看起来是浮在其他行上面
+     · 内容不透明度保留，但底色统一压成浅黄，靠 box-shadow 连成一整块 */
+tr.正在拖 {
+  position: relative;
+  z-index: 5;
+  /* 关键：让这一行自己撑出一个完整的「卡片」，盖住格子之间的缝 */
+  box-shadow: 0 14px 30px -14px rgba(30, 60, 90, .55);
+  filter: brightness(1.02);
+  cursor: grabbing;
+}
+
+tr.正在拖 td {
+  background: #fffdf3 !important;
+  /* td 之间虽然有空隙，但给每个格子加上左右无缝的过渡色，
+     视觉上就连成一条了 */
+  box-shadow: inset 0 0 0 1px rgba(230, 214, 170, .55);
+}
+
+tr.正在拖 td:first-child { box-shadow: inset 1px 0 0 rgba(230, 214, 170, .55); }
+tr.正在拖 td:last-child { box-shadow: inset -1px 0 0 rgba(230, 214, 170, .55); }
+
+tr.正在拖 .拖把 { cursor: grabbing; color: #4a7fb5; }
+
+/* 分类卡片被拖时（卡片本身就是一整块，直接用阴影浮起） */
+.分类块.正在拖 {
+  z-index: 5;
+  box-shadow: 0 16px 32px -14px rgba(30, 60, 90, .55);
+  background: #fffdf3;
+}
+
+/* 拖动过程中禁掉文字选择 —— 否则拖过表格会把整页文字刷蓝 */
+body.拖排序中 { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+
+/* 插入位置的提示线（2026-11-26）：
+   拖动时告诉用户「松手会落在这一条线这里」。
+   以前没有这个，只能凭感觉猜，松手发现落错位置就很不爽。 */
+.拖插入线 {
+  position: fixed;
+  z-index: 9998;
+  height: 0;
+  border-top: 2px dashed #4a7fb5;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s;
+  /* 两端放个小圆点，像手帐里划的一道 */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .8);
+}
+
+.拖插入线.显 { opacity: 1; }
+
+.拖插入线::before,
+.拖插入线::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4a7fb5;
+}
+
+.拖插入线::before { left: -3px; }
+.拖插入线::after { right: -3px; }
+
+/* 分类页的卡片把手：卡片是格子布局，把手浮在左上角 */
+.分类块 { position: relative; }
+.卡拖把 {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, .82);
+  border-radius: 7px;
+}
+.分类块:hover .卡拖把 { color: #6f8ea8; }
+
+/* 保存结果的提示条 */
+.拖拽提示 {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 9999;
+  transform: translate(-50%, 14px);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #3f5b70;
+  color: #fff;
+  font-size: 13.5px;
+  box-shadow: 0 12px 26px -12px rgba(20, 40, 60, .7);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s, transform .2s;
+}
+
+.拖拽提示.显 { opacity: 1; transform: translate(-50%, 0); }
+.拖拽提示[data-态="坏"] { background: #b5453c; }
 
 .媒体缩略 {
   width: 54px;
@@ -876,6 +1029,53 @@ body.后台 {
 .歌单改名 .输入:nth-of-type(2) { grid-column: 1; font-size: 12.5px; }
 .歌单改名 .按钮 { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 
+/* 「备注」小表单（2026-11-25）。
+   用户等级页原来直接套用了 .歌单改名 —— 那是给歌单编辑页那个窄栏做的
+   上下两行 + 右侧竖跨按钮的网格；放进这一页的表格里，输入框被压成一条，
+   按钮挤到左边、文字竖着排，整行糊成一团（用户截图反馈）。
+   这里单独写一条：输入框占满剩余宽度，按钮紧跟右边，一行排开。 */
+.备注行 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+/* min-width:0 必须给：flex 子项默认 min-width:auto，
+   输入框会按默认宽度把整行撑开，右边按钮被挤出格子。 */
+.备注行 .输入 {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  font-size: 12.5px;
+}
+
+.备注行 .按钮 {
+  flex: 0 0 auto;
+  height: 32px;
+  /* 最小宽度给够：「存」只有一个字，光靠 padding 会缩成一个小方块，
+     和右边那个 32px 宽的输入框挤在一起看着像按钮坏了。 */
+  min-width: 56px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* 用户等级页的两栏（2026-11-25）。
+   左表要装「账号 / 授权信息（含备注框）/ 收回按钮」三列，
+   340px 的固定窄栏装不下 —— 换成 1fr : 1fr 均分，两边都够用。
+   窄屏时 .双栏 本来就会收成一栏（见 后台.css 的媒体查询），这里不用管。 */
+.等级双栏 {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+/* 备注那一列给它一个像样的最小宽度，别让输入框被挤成一条缝。
+   min-width 放在 td 上而不是 input 上：表格布局里是列在分配空间，
+   input 自己设 min-width 只会溢出格子，不会把列撑开。 */
+.等级双栏 .媒体表 td.行信息 { min-width: 190px; }
+
 /* ============================================================ 窄屏 */
 @media (max-width: 1180px) {
 /* 窄屏收成一栏。
@@ -887,7 +1087,20 @@ body.后台 {
 }
 
 @media (max-width: 860px) {
-  .后侧栏 { margin: 0; border-radius: 0 20px 20px 0; top: 0; max-height: none; background: #fff; }
+  /* height 必须一起改回 100%（2026-11-24）。
+     本文件顶部那条 .后侧栏 写的是 calc(100vh - 94px)，它排在
+     后台.css 的手机段之后，会把那边的 height:100% 盖掉 ——
+     手机抽屉（position:fixed; top:0; bottom:0）于是底下短一截，
+     露出后面的页面内容。max-height 之前就盖了，height 是这次新加的，
+     漏了同一个坑。 */
+  .后侧栏 {
+    margin: 0;
+    border-radius: 0 20px 20px 0;
+    top: 0;
+    height: 100%;
+    max-height: none;
+    background: #fff;
+  }
   .后导航项 small { display: inline; }
   .表单格 { grid-template-columns: minmax(0, 1fr); }
 
@@ -1493,4 +1706,202 @@ body.后台 {
     gap: 6px;
   }
   .媒体分类项 { border: 1px solid var(--线); }
+}
+
+/* ============================================================ 设置页：首页封面聚焦点 */
+/* 两张预览图：横屏那张按 16:9，竖屏那张按 9:16，各自模拟真实屏幕上「会裁掉哪一边」。
+   图用 object-fit:none + 手动定位不划算，这里直接铺满预览框，
+   和首页一样用 background-size:cover 的效果，靠 img 的 object-fit:cover 近似即可。 */
+.焦点双栏 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+  gap: 16px;
+  align-items: start;
+}
+
+.焦点块 { min-width: 0; }
+
+.焦点标题 {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--字);
+  margin-bottom: 8px;
+}
+
+.焦点标题 small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--字很浅);
+  margin-left: 6px;
+}
+
+.焦点预览 {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #dfeaf3;
+  cursor: crosshair;
+  touch-action: none;       /* 手机上拖动别触发页面滚动 */
+  user-select: none;
+  box-shadow: inset 0 0 0 1px var(--线);
+}
+
+/* 横屏：16:9；竖屏：9:16（跟真实手机上看到的比例接近） */
+.焦点预览-横 { aspect-ratio: 16 / 9; }
+.焦点预览-竖 { aspect-ratio: 9 / 16; max-width: 260px; }
+
+.焦点预览 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  pointer-events: none;     /* 拖的是框，不是图 */
+  filter: saturate(.92);
+}
+
+/* 十字线：帮眼睛对齐「屏幕中心在哪」。
+   用 ::before / ::after 各画一条 1px 线，比在一条规则里堆两层渐变清楚得多
+   （渐变版实测在深色图上几乎看不见，还被圆点盖住）。 */
+.焦点十字 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.焦点十字::before,
+.焦点十字::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 255, 255, .7);
+  box-shadow: 0 0 3px rgba(0, 0, 0, .45);
+}
+
+/* 竖线：跟着 --x 走 */
+.焦点十字::before {
+  left: var(--x, 50%);
+  top: 0;
+  width: 1px;
+  height: 100%;
+  transform: translateX(-.5px);
+}
+
+/* 横线：跟着 --y 走 */
+.焦点十字::after {
+  top: var(--y, 50%);
+  left: 0;
+  height: 1px;
+  width: 100%;
+  transform: translateY(-.5px);
+}
+
+/* 小圆点：可拖、可聚焦 */
+.焦点圈 {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;   /* 让圆心正好落在坐标点上 */
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  background: rgba(56, 168, 232, .55);
+  box-shadow: 0 2px 10px rgba(10, 40, 70, .45);
+  cursor: grab;
+  pointer-events: none;      /* 事件交给预览框，圆点只负责显示 */
+}
+
+.焦点圈:focus-visible {
+  outline: 3px solid var(--主);
+  outline-offset: 2px;
+}
+
+.焦点预览:active .焦点圈 { cursor: grabbing; background: rgba(56, 168, 232, .8); }
+
+.焦点读数 {
+  font-size: 12.5px;
+  color: var(--字浅);
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.焦点读数 b { color: var(--主深); font-variant-numeric: tabular-nums; }
+
+/* 「恢复默认」小按钮：跟着读数走，不抢眼但要能点到 */
+.焦点复位 {
+  margin-left: auto;
+  padding: 4px 11px;
+  border: 1px solid var(--线);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--字浅);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .16s, color .16s, background .16s;
+}
+
+.焦点复位:hover { border-color: var(--主); color: var(--主深); background: var(--主淡); }
+
+/* ============================================================ 设置页：前台侧栏编排 */
+.侧栏编排 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.编排行 {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--线);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.编排柄 { color: var(--字很浅); display: flex; }
+
+/* 内部键名：小灰字，提示这东西不能改 */
+.编排键 {
+  font-size: 11px;
+  color: var(--字很浅);
+  background: var(--主淡);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+.编排名 { height: 34px; font-size: 13.5px; }
+
+.编排钮们 { display: flex; gap: 4px; }
+
+.编排钮 {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--线);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--字浅);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color .16s, color .16s, background .16s;
+}
+
+.编排钮:hover:not(:disabled) { border-color: var(--主); color: var(--主深); background: var(--主淡); }
+
+.编排钮:disabled { opacity: .3; cursor: not-allowed; }
+
+/* 窄屏：竖屏预览挪到旁边会挤，改成上下排 */
+@media (max-width: 860px) {
+  .焦点双栏 { grid-template-columns: minmax(0, 1fr); }
+  .焦点预览-竖 { max-width: 200px; }
+  .编排行 { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .编排柄 { display: none; }        /* 手机上来点地方给名字输入框 */
+  .编排键 { display: none; }        /* 键名是给站长看门道的，手机上先让位 */
 }

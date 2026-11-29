@@ -11,7 +11,7 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '脚本/手帐.js' %}?v=10"></script>
+<script data-页面脚本 src="{% 版本 '脚本/手帐.js' %}"></script>
 {% endblock %}
 
 {% block 主区 %}
@@ -254,6 +254,7 @@
       撑得很长，收起来只留一级更清爽。折叠状态记在 localStorage（见 手帐.js）。
       {% endcomment %}
       <section class="帐卡 帐目录" id="帐目录卡">
+        <span class="帐卡便签 目录便签" aria-hidden="true"></span>
         <span class="帐胶带 薄荷"></span>
         <h2 class="帐卡题">
           目录 <small>contents</small>
@@ -278,7 +279,10 @@
       </section>
 
       {% if 标签们 %}
-      <section class="帐卡">
+      <section class="帐卡 帐贴纸卡">
+        <span class="帐卡便签 贴纸便签米" aria-hidden="true"></span>
+        <span class="帐卡便签 贴纸便签蓝" aria-hidden="true"></span>
+        <span class="帐卡便签 贴纸便签叠" aria-hidden="true"></span>
         <span class="帐胶带 樱粉"></span>
         <h2 class="帐卡题">贴纸 <small>tags</small></h2>
         <div class="帐贴纸们">
@@ -290,7 +294,7 @@
       {% endif %}
 
       {% if 年份计数 %}
-      <section class="帐卡">
+      <section class="帐卡 帐归档卡">
         <span class="帐胶带 杏橙"></span>
         <h2 class="帐卡题">归档 <small>archive</small></h2>
         {% for 年, 数 in 年份计数 %}

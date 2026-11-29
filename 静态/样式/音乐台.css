@@ -122,6 +122,121 @@
   color: var(--帐墨淡);
 }
 
+/* ---- 歌单卡折叠（2026-11-25，配套 索引折叠.js）----
+   为什么要这个：
+     分隔卡是 flex-wrap 的。实测塞到 26 张时，这排卡从 51px 长到 378px（8 行），
+     把下面的信插（歌单列表）从 485px 压到 158px —— 列表只剩一首能看见。
+     分类只会越加越多，不能让它把内容挤没。
+   做法和视频页的索引贴一致：只露前几张 + 一张「更多 N」。
+
+   「更多」这张卡长什么样：
+     沿用 .台分隔 的形状（下沿插进信插里），但用虚线边框 + 压深的纸色，
+     一眼能看出「这是开关，不是歌单」。 */
+.台分隔更多 {
+  font: inherit;          /* 它是个 <button>，先清掉浏览器的默认字体 */
+  cursor: pointer;
+  --卡: #e6dbc4;
+  border: 0;
+  /* 虚线感：用 inset 阴影画一圈短划，配合圆角不明显的位置画不出来，
+     所以直接用 outline 的 dashed 更省事，且不占布局空间 */
+  outline: 2px dashed rgba(90, 74, 50, .38);
+  outline-offset: -3px;
+}
+
+.台分隔更多:hover { transform: translateY(1px); }
+
+/* 收起区：装的是那些藏起来的歌单卡。
+   它被放进了下面的 .台分隔浮层 里（不是直接待在这一排里）。 */
+.台分隔余 {
+  display: contents;
+}
+
+/* ---- 浮层（2026-11-25）----
+   用户要的：「展开不要有第二行」。
+   所以点开「更多」不在那排里铺开，而是在下面浮起一块纸片：
+     · position: absolute → **不占布局**，信插一点都不会被推动
+     · 默认隐藏，容器带上「已展开」类才出来
+     · 纸片用和信插同一套牛皮纸语言（同色、同圆角、同阴影），
+       像从歌单卡底下抽出来的一张便签 */
+.台分隔浮层 {
+  display: none;
+  position: absolute;
+  z-index: 6;
+  /* 让它贴在这一排卡的下沿往右铺开；left 跟着容器的 padding 走 */
+  top: 100%;
+  left: 18px;
+  /* 宽度要够铺开多列。
+     踩过：只写 max-width 时，paper 会被内容压成一列窄条，
+     21 张卡竖着排了 960px 长，盖住整个歌单列表，看着很乱。
+     给一个明确的宽度（可视宽度的一半起，最多 560px），让它横着摊开。 */
+  width: min(560px, calc(100% - 36px));
+  max-height: 60vh;
+  overflow-y: auto;
+  margin-top: -6px;          /* 往上一提，压住一点缝，看着像连在一起的 */
+  padding: 12px 14px 14px;
+  /* 纸片要够实：透明度低了会透出底下的歌单，看着像糊在一起 */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 60%),
+    #f6eeda;
+  border: 2px solid rgba(120, 98, 66, .55);
+  border-radius: 12px;
+  box-shadow:
+    0 16px 34px -14px rgba(70, 50, 20, .6),
+    0 2px 0 rgba(255, 255, 255, .7) inset;
+}
+
+.台分隔们.已展开 { z-index: 7; }
+
+.台分隔们.已展开 .台分隔浮层 { display: block; }
+
+/* 浮层里的卡：从「横排挤在信插上沿」改成「一片片平铺的纸签」，
+   因为它们现在浮在纸片上，不需要再像卡在信插边缘那样往下压。
+   用 grid 平铺，列数自适应 —— 歌单再多也只是这块纸片变高/变宽。 */
+.台分隔浮层 .台分隔余 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 7px;
+}
+
+.台分隔浮层 .台分隔 {
+  /* 盖掉行内那套「下沿插进信插」的形状：transform、超大下内边距都归零 */
+  transform: none;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  justify-content: center;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset,
+              0 2px 5px -3px rgba(70, 50, 20, .5);
+  animation: 台签淡入 .18s ease-out both;
+}
+
+.台分隔浮层 .台分隔:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset,
+              0 4px 9px -4px rgba(70, 50, 20, .55);
+}
+
+@keyframes 台签淡入 {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 减少动画偏好：别飘 */
+@media (prefers-reduced-motion: reduce) {
+  .台分隔浮层 .台分隔 { animation: none; }
+}
+
+/* 窄屏：浮层贴满宽度，别超出屏幕 */
+@media (max-width: 860px) {
+  .台分隔浮层 {
+    left: 6px;
+    max-width: calc(100% - 12px);
+  }
+  .台分隔浮层 .台分隔余 {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
+}
+
 /* ---- 信插本体：一块牛皮纸板，四周一圈缝线 */
 .台信插 {
   position: relative;
@@ -662,14 +777,32 @@
   color: var(--帐墨淡);
 }
 
+/* ---- 连着听 / 随便抽一封听：信插底下并排的一行小书签（2026-11-25）
+   原来两枚按钮各自 margin:8px 0 2px、靠 align-self:center 居中，
+   实际渲染成上下两行、宽窄还不同，看着像没对齐。
+   现在包一层 flex 行：同一行、居中对齐，外观（胶囊 / 虚线 / 字号）一点没动。
+
+   为什么按钮用 flex:0 1 auto 而不是 1 1 0（等宽）：
+     第一版写成等宽，按钮被拉成两个大色块 —— 它们本来就是「小书签」，
+     该按文字长短自己定宽，等宽反而显得臃肿。 */
+.台连听行 {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0 2px;
+  flex-wrap: wrap;
+}
+
 /* ---- 连着听：信插底下一枚小书签，点了这一单从头连放到尾 */
 .台连听 {
-  flex: 0 0 auto;
-  align-self: center;
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  margin: 8px 0 2px;
+  margin: 0;
   padding: 6px 14px 6px 11px;
   border: 1.5px dashed rgba(207, 79, 57, .5);
   border-radius: 999px;
@@ -1181,4 +1314,32 @@
   .台戳.已盖 { animation: none; opacity: .78; transform: rotate(-14deg); }
   .台词行.当前 .台词原 { animation: none; background-size: 100% 1.6px; }
   .台词滚 { scroll-behavior: auto; }
+}
+
+/* 随机收听（2026-11-25）：和「连着听」并排的第二枚按钮。
+   为什么和它长得像又不完全一样：两个都是「不用挑」的入口，成对出现；
+   随机那个用虚线圆点图标区分，免得两个都带三角看着重复。 */
+.台连听.随机 {
+  border-color: rgba(120, 90, 50, .5);
+  color: var(--帐墨浅);
+}
+
+.台连听.随机:hover {
+  background: var(--帐卡纸);
+  color: var(--帐墨);
+}
+
+.台连听.随机:disabled { opacity: .55; cursor: progress; transform: none; }
+
+.台随机图 {
+  font-size: 14px;
+  line-height: 1;
+  opacity: .8;
+}
+
+/* 窄屏：一行放不下时（文字长、屏幕窄）自动折成两行，各占满宽更好点，
+   不放不下就硬挤着折字 */
+@media (max-width: 860px) {
+  .台连听行 { flex-wrap: wrap; }
+  .台连听 { flex: 1 1 100%; }
 }

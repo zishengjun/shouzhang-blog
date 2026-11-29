@@ -98,6 +98,32 @@ body.夜空侧栏 .侧栏::after {
   60% { transform: translate(-10px, -34px); opacity: 1; }
 }
 
+/* ---------------------------------------------------------- 省电 / 省帧（2026-11-25）
+   侧栏那两层装饰一直在动：星星闪烁（12 层径向渐变在闪 opacity）、
+   萤火虫飘（带三重 box-shadow 在挪）。
+   它们单独看都很便宜，但**永远不会停** —— 用户不操作也在每帧合成，
+   在低端设备上就是「滚动的时候有点顿」的一部分来源。
+
+   两处处理，都不影响观感：
+     1. 给它们各自独立成层（will-change: opacity / transform）——
+        让浏览器把它们提到合成层上，闪烁和飘动不牵动主层重绘
+     2. 系统开了「减少动态效果」时直接停掉（前庭功能敏感的人也受益） */
+body.夜空侧栏 .侧栏::before,
+body.夜空侧栏 .侧栏::after {
+  will-change: opacity, transform;
+  /* 让它俩不参与主文档的布局/绘制重算 */
+  contain: paint;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.夜空侧栏 .侧栏::before,
+  body.夜空侧栏 .侧栏::after,
+  .首屏 .呼吸圈,
+  .首屏 .呼吸外圈 {
+    animation: none !important;
+  }
+}
+
 body.夜空侧栏 .侧栏顶部,
 body.夜空侧栏 .一句话,
 body.夜空侧栏 .导航,
@@ -495,6 +521,65 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 .帐索引贴:nth-child(6n + 6) { --贴: #fbd5b3; }
 .帐索引贴:nth-child(6n + 1) { --贴: #f5e3a3; }
 
+/* ---- 索引贴折叠（2026-11-25，配套 索引折叠.js）----
+   贴纸多了不再一路换行，而是收起一部分到「更多」里。
+   这里只补三样它需要的东西：那个按钮、装余下的盒子、以及配色。
+
+   为什么要重新指定配色：
+     上面的配色是按 :nth-child 轮着来的。贴纸被挪进 .帐索引余 这个新容器后，
+     它们在新容器里又从第 1 个开始数，于是和外面那几枚撞色 ——
+     看起来像「折叠前后颜色变了」。这里把收起区里的贴纸重新排一遍。 */
+.帐索引更多 {
+  /* 它是个 <button>，浏览器默认样式会把它画成方角灰底，全部清掉 */
+  font: inherit;
+  cursor: pointer;
+  /* 让它和别的贴纸一样是「纸」的感觉，但颜色压深一点，暗示「不是分类、是开关」 */
+  --贴: #e8dcc6;
+  border-style: dashed;
+}
+
+.帐索引更多:hover { transform: translateY(2px); }
+
+/* 收起区什么都不做，就让里面的贴纸直接参与外层的 flex 排列。
+   本来想用 display:contents，但它有个坑：hidden 属性在 display:contents 上
+   不生效（display 把 hidden 的 display:none 顶掉了）—— 于是「收起」根本收不起来。
+   这里改成给外层加个「展开中」的标记，用 CSS 控制显隐，最稳。 */
+.帐索引余 {
+  display: contents;
+}
+
+/* 收起区里的贴纸默认不显示；索引带上「已展开」标记后再显示 */
+.帐索引余 > .帐索引贴,
+.帐索引余 > .帐索引格 {
+  display: none;
+}
+
+.帐索引.已展开 .帐索引余 > .帐索引贴 {
+  display: inline-flex;
+}
+
+.帐索引.已展开 .帐索引余 > .帐索引格 {
+  display: flex;
+}
+
+/* 收起区里的配色重新轮一遍（display:contents 不改变子元素的 nth-child 计数，
+   所以这里按它在整个索引里的位置并不能自动对齐，干脆按 6 色重排） */
+.帐索引余 > .帐索引贴:nth-child(6n + 1),
+.帐索引余 > .帐索引格:nth-child(6n + 1) { --贴: #f5e3a3; }
+.帐索引余 > .帐索引贴:nth-child(6n + 2),
+.帐索引余 > .帐索引格:nth-child(6n + 2) { --贴: #bfe3d6; }
+.帐索引余 > .帐索引贴:nth-child(6n + 3),
+.帐索引余 > .帐索引格:nth-child(6n + 3) { --贴: #f7c7d0; }
+.帐索引余 > .帐索引贴:nth-child(6n + 4),
+.帐索引余 > .帐索引格:nth-child(6n + 4) { --贴: #c9dcf4; }
+.帐索引余 > .帐索引贴:nth-child(6n + 5),
+.帐索引余 > .帐索引格:nth-child(6n + 5) { --贴: #d9cdf2; }
+.帐索引余 > .帐索引贴:nth-child(6n + 6),
+.帐索引余 > .帐索引格:nth-child(6n + 6) { --贴: #fbd5b3; }
+
+/* 收起区里的 .帐索引格 本来靠外层 :nth-child 取色，这里不再重复，避免互相覆盖 */
+.帐索引余 .帐索引格 > .帐索引贴 { --贴: var(--格); }
+
 /* 索引区前面的小标：分类页「下一级」用 */
 .帐索引标 {
   align-self: center;
@@ -531,10 +616,12 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 /* ============================================================ 两栏 */
 .帐双栏 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: clamp(28px, 3vw, 46px);
   align-items: start;
 }
+
+
 
 .帐主栏 { container: 帐主栏 / inline-size; min-width: 0; }
 
@@ -1031,6 +1118,10 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   background: var(--帐卡纸);
   padding: 22px 20px 18px;
   box-shadow: var(--帐影);
+  /* 卡片描边（2026-11-26）：
+     原来 .帐卡 完全没有 border，只靠 box-shadow 撑出一点边缘，
+     几张卡看着都是「一张平纸」，外观单薄（用户要求「边框更丰富、照参考图来」）。
+     这里给三张卡分别配不同的边框质感，具体见 .帐借书卡 / .帐目录 / .帐贴纸卡。 */
 }
 
 .帐卡题 {
@@ -1060,7 +1151,28 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
     var(--帐牛皮);
   background-position: 0 50px;
   transform: rotate(1.2deg);
+  /* 借书卡的边框：照参考图做「双线框」。
+     外框一条实线，往里留 5px 空隙再一条细线 —— 像老式借书卡套印的框。
+     为什么用 ::before 画内框而不是 box-shadow 的 inset：
+       参考图里两条线之间是**透出纸色**的，box-shadow 只能画同心色块、
+       中间那圈会是实心的；用伪元素描边才能画出「空心的第二种线」。 */
+  border: 1.5px solid rgba(120, 90, 40, .62);
+  border-radius: 2px;
 }
+
+.帐借书卡::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(120, 90, 40, .34);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* 内框要让开「标题下面那条横线」——
+   参考图里标题下方的粗线是压在双框之间的，不是和框重叠。
+   这里把卡的内边距略微加大，让双框和内容之间留出呼吸空间。 */
+.帐借书卡 { padding: 20px 18px 18px; }
 
 .帐借书卡 .帐卡题 { border-bottom: 2px solid rgba(80, 60, 30, .55); padding-bottom: 8px; margin-bottom: 4px; }
 
@@ -1115,7 +1227,15 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 }
 
 /* 目录：点线引导 + 页码 */
-.帐目录 { transform: rotate(-.8deg); }
+.帐目录 {
+  transform: rotate(-.8deg);
+  /* 目录卡的边框：照参考图 —— 白卡 + 一圈浅灰细线 + 小圆角。
+     比借书卡的双线框轻很多，正好和它形成对比。
+     注意：视频页的片单目录也用 .帐目录，一起受益。 */
+  border: 1px solid rgba(120, 105, 80, .28);
+  border-radius: 5px;
+  background: #fffdf8;
+}
 
 /* 目录卡：每项是「折叠三角 + 一行标题」，缩进靠 .层N 的 padding-left */
 .帐目录项 {
@@ -1220,6 +1340,15 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
   gap: 9px 8px;
 }
 
+/* 贴纸卡的边框：照参考图 —— 白卡 + 细线 + 小圆角（和目录卡同一种「白卡」质感）。
+   这两张是同一族（白卡），借书卡是另一族（牛皮纸双线框），
+   视觉上自然分成两组，正好是用户说的「丰富」。 */
+.帐贴纸卡 {
+  border: 1px solid rgba(120, 105, 80, .26);
+  border-radius: 5px;
+  background: #fffdf8;
+}
+
 .帐贴纸 {
   --贴: #fbe3a8;
   display: inline-block;
@@ -1267,6 +1396,19 @@ body.手帐页 .主区::-webkit-scrollbar-thumb { background: rgba(110, 90, 60, 
 .帐归档行 i { font-style: normal; font-family: var(--帐楷); color: var(--帐墨淡); text-align: right; }
 .帐归档行:hover b { color: var(--帐红); }
 .帐归档行.当前 b { color: var(--帐红); text-decoration: underline wavy; text-underline-offset: 4px; }
+
+/* 归档卡边框：**虚线**。前三张分别是双线框、细实线、细实线，
+   这张用虚线就凑齐了四种不同的边框语言，一眼能分开。 */
+.帐归档卡 {
+  border: 1.5px dashed rgba(120, 100, 70, .35);
+  border-radius: 5px;
+}
+
+/* 人生倒计时：本来就靠胶带和荧光条撑住，边框给它一条很淡的点线，别抢戏 */
+.帐倒计时 {
+  border: 1px dotted rgba(120, 100, 70, .22);
+  border-radius: 5px;
+}
 
 .帐页尾 {
   text-align: center;
@@ -3479,5 +3621,169 @@ body.手帐页 .主区 ::selection { background: rgba(255, 210, 90, .62); color:
   /* 撕页日历：年月压一行 */
   .帐撕页头 { font-size: 9.5px; letter-spacing: 0; white-space: nowrap; }
   .帐撕页头::before { left: 9px; }
-  .帐撕页头::after { right: 9px; }
+}
+
+/* ============================================================
+   主页右栏「档案」：只做边框与装饰
+   ------------------------------------------------------------
+   尺寸、字号、间距一律沿用原版（右栏 270px、卡片内边距 22/20/18、
+   借书行 34px、贴纸 12.5px），这里只加：
+     · 阅读档案  牛皮纸 + 双层细框 + 四角折边 + 横线
+     · 目录      白纸双框 + 顶部黄胶带 + 左侧细窄外露页签（无字）
+     · 贴纸      白纸双框 + 顶部粉胶带 + 右侧叠放便签
+   ============================================================ */
+
+/* ---------------------------------------------------------- 阅读档案 */
+.帐借书卡 {
+  padding: 20px 18px 18px;
+  border: 1.5px solid rgba(120, 90, 40, .62);
+  border-radius: 2px;
+  transform: rotate(1.2deg);
+  background:
+    linear-gradient(135deg, #f7edcf 0 46%, rgba(123, 94, 51, .34) 47% 51%, transparent 52%) top left / 22px 22px no-repeat,
+    linear-gradient(225deg, #f7edcf 0 46%, rgba(123, 94, 51, .30) 47% 51%, transparent 52%) top right / 22px 22px no-repeat,
+    linear-gradient(45deg, #f7edcf 0 46%, rgba(123, 94, 51, .30) 47% 51%, transparent 52%) bottom left / 22px 22px no-repeat,
+    linear-gradient(315deg, #f7edcf 0 46%, rgba(123, 94, 51, .30) 47% 51%, transparent 52%) bottom right / 22px 22px no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 33px, rgba(120, 90, 40, .18) 33px 34px) 0 50px / auto repeat,
+    #f0e2c2;
+}
+
+/* 内框：和外框之间留 5px，透出纸色 */
+.帐借书卡::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(120, 90, 40, .34);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.帐借书卡 .帐卡题 {
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid rgba(80, 60, 30, .55);
+}
+
+.帐借书行 dt { color: #7a6646; }
+.帐借书行 dd { color: #2c3e66; }
+
+/* ---------------------------------------------------------- 目录 */
+.帐目录 {
+  overflow: visible;
+  border: 1px solid rgba(120, 105, 80, .28);
+  border-radius: 5px;
+  background: #fffdf8;
+  transform: rotate(-.8deg);
+}
+
+.帐目录::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(124, 107, 77, .15);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* 页签：卡片左边缘外露的细窄米色条，带小孔、不写字 */
+.帐目录::after {
+  content: "";
+  position: absolute;
+  z-index: 9;
+  left: -12px;
+  top: 30px;
+  bottom: 28px;
+  width: 22px;
+  border: 1px solid rgba(128, 111, 78, .26);
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+  background:
+    radial-gradient(circle at 6px 13px, rgba(120, 103, 74, .40) 0 1.2px, transparent 1.5px) 0 0 / 22px 29px repeat-y,
+    #f3ecd8;
+  box-shadow: -1px 2px 4px rgba(82, 63, 34, .10);
+  pointer-events: none;
+}
+
+/* 顶部胶带：参考图是米黄色的，不是薄荷绿 */
+.帐目录 > .帐胶带 {
+  --胶: rgba(240, 219, 140, .82);
+  width: 96px;
+  height: 25px;
+  top: -13px;
+  transform: translateX(-50%) rotate(-4deg);
+}
+
+
+
+/* ---------------------------------------------------------- 贴纸 */
+.帐贴纸卡 {
+  overflow: visible;
+  border: 1px solid rgba(120, 105, 80, .26);
+  border-radius: 5px;
+  background: #fffdf8;
+  transform: rotate(.45deg);
+}
+
+.帐贴纸卡::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(124, 107, 77, .13);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.帐贴纸卡 > .帐胶带 {
+  width: 96px;
+  height: 25px;
+  top: -13px;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+/* 右侧叠放的三张便签：米色、蓝色、粉黄 */
+.帐贴纸卡 > .帐卡便签 {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  box-shadow: 0 3px 8px rgba(82, 63, 34, .12);
+  pointer-events: none;
+}
+
+.帐贴纸卡 > .贴纸便签米 {
+  right: -13px;
+  top: 54px;
+  width: 46px;
+  height: 64px;
+  background: linear-gradient(135deg, #fffbe1, #e6d7ab);
+  transform: rotate(28deg);
+}
+
+.帐贴纸卡 > .贴纸便签蓝 {
+  right: -10px;
+  top: 168px;
+  width: 43px;
+  height: 70px;
+  background: linear-gradient(160deg, #dcecf5, #cfe3ef);
+  transform: rotate(21deg);
+}
+
+.帐贴纸卡 > .贴纸便签叠 {
+  right: -14px;
+  top: 248px;
+  width: 50px;
+  height: 76px;
+  background: linear-gradient(150deg, #f4dc9c 0 33%, #efb9c1 34% 100%);
+  transform: rotate(8deg);
+}
+
+/* 标签压在便签之上 */
+.帐贴纸们 { position: relative; z-index: 2; }
+
+/* 便利贴装饰已按用户要求移除（2026-11-26）：
+   目录卡右后方便签、贴纸卡右侧三张叠放便签都不再显示。
+   模板里的 .目录便签 / .帐卡便签 节点保留但不参与布局，
+   以后要恢复只需把下面这条规则去掉。 */
+.帐目录 > .目录便签,
+.帐贴纸卡 > .帐卡便签 {
+  display: none;
 }

@@ -1,34 +1,89 @@
-/* 全站手机横屏引导：方向锁定必须由用户点击触发，桌面端不显示。 */
-.全站横屏提示 {
-  position: fixed;
-  z-index: 2147483000;
-  inset: 0;
+/* ============================================================
+   手机竖屏：把整页转 90°（2026-11-28）
+
+   用户说：「照片墙在留言板在手机上浏览出现问题，能不能检测到手机，
+             我们里面的这个页面选择 90°呢」。
+
+   为什么要转：
+     照片墙是一张 1500x900 的跨页（5:3），留言板是一张固定尺寸的信纸。
+     竖屏手机只有 390 宽 —— 等比缩完，书只有 390x234：照片糊成一团、
+     字更看不清，下面还空出 600px 的白。
+     转 90° 之后可用区从 390x844 变成 844x390（横着的），
+     同样这张书能放大到 650x390，大将近 1.7 倍，而且一点都不用滚。
+
+   为什么是 translateX(100vw) rotate(90deg)：
+     绕 (0,0) 顺时针转 90°，原来占 [0,W]x[0,H] 的盒子会跑到 [-H,0]x[0,W]，
+     往右推一个视口宽度正好落回屏幕。两个都用视口单位，不用算 px，转多少屏都对。
+
+   为什么只在竖屏 + 窄屏生效：
+     平板横着、桌面浏览器都不该被转 —— 它们本来就有地方放。
+   ============================================================ */
+@media (orientation: portrait) and (max-width: 900px) {
+  html.横过来 {
+    overflow: hidden;
+    /* 转完以后页面「底下」在屏幕左边，这一块颜色会露在书页之外 */
+    background: #EAF2F8;
+  }
+
+  html.横过来 body {
+    /* ★ 宽高对调：用视口的高当宽、视口的宽当高 */
+    width: 100vh;
+    height: 100vw;
+    margin: 0;
+    transform-origin: 0 0;
+    transform: translateX(100vw) rotate(90deg);
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 整页转过来以后，那条「装订线圈」变成横躺在屏幕右边，
+     平白占掉一条，还把纸页挤窄了 —— 用户直接说「把这个给弄掉」。
+     它是纯装饰，转屏时藏了不影响任何东西。 */
+  html.横过来 body.夜空侧栏 .整页::after,
+  html.横过来 .活页 {
+    display: none !important;
+  }
+}
+
+/* ---------------------------------------------------------- 「把手机横过来」提示
+   转完页面是歪的，得告诉人一声。
+   4 秒后自己淡出，不挡事；用户横过来之后这个提示就不再显示（媒体查询不匹配了）。 */
+.横屏提示 {
   display: none;
-  place-items: center;
-  padding: 24px;
-  background: radial-gradient(circle at 50% 20%, #354d62, #111820 72%);
 }
-.全站横屏提示.显示 { display: grid; }
-.全站横屏提示内 {
-  width: min(100%, 380px);
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 28px 22px;
-  border: 1px solid rgba(255,255,255,.2);
-  border-radius: 20px;
-  background: rgba(20, 28, 36, .94);
-  box-shadow: 0 20px 60px rgba(0,0,0,.42);
-  color: #f4f7fb;
-  text-align: center;
+
+@media (orientation: portrait) and (max-width: 900px) {
+  html.横过来 .横屏提示 {
+    position: fixed;
+    z-index: 99999;
+    /* 整页已经转了 90°，所以「居中」还得按转后的坐标系算 */
+    left: 50%;
+    top: 50%;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    /* ★ 把这一层反向转回来：页面是歪的，但这句话得让人竖着拿手机就能读。
+       放在正中间，不贴边 —— 贴边的话转完会跑到屏幕边缘外面去（踩过）。 */
+    transform: translate(-50%, -50%) rotate(-90deg);
+  }
+
+  html.横过来 .横屏提示 span {
+    padding: 9px 18px 10px;
+    border-radius: 20px;
+    background: rgba(40, 34, 26, .88);
+    color: #FFF6E8;
+    font-size: 13px;
+    line-height: 1.4;
+    letter-spacing: .04em;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .65);
+    animation: 横屏提示闪 4.2s ease-out forwards;
+  }
 }
-.全站横屏图标 { font-size: 48px; line-height: 1; transform: rotate(90deg); }
-.全站横屏标题 { margin: 0; font-size: 23px; }
-.全站横屏说明 { margin: 0; color: #b9c7d4; line-height: 1.7; }
-.全站横屏按钮, .全站横屏稍后 { width: 100%; min-height: 46px; border-radius: 10px; cursor: pointer; font: inherit; }
-.全站横屏按钮 { border: 0; background: #8fc4f2; color: #172638; font-weight: 700; }
-.全站横屏稍后 { border: 1px solid #506274; background: #263746; color: #d8e4ee; }
-.全站横屏状态 { min-height: 1.5em; margin: 0; color: #ffd99a; font-size: 12px; }
-@media (orientation: landscape), (min-width: 761px) {
-  .全站横屏提示 { display: none !important; }
+
+@keyframes 横屏提示闪 {
+  0%   { opacity: 0; transform: translateY(10px); }
+  8%   { opacity: 1; transform: none; }
+  82%  { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(6px); }
 }

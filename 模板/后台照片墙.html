@@ -1,0 +1,302 @@
+{% extends "后台基页.html" %}
+{% load 版本 %}
+{% block 标题 %}照片墙{% endblock %}
+
+{% block 头部 %}
+{% comment %}
+这一页 2026-11-27 重做过。
+
+用户看了上一版（一张一行的大表格）说：
+  「图二这种信息密度太低了，也不能批量上传排序，也没有默认模板整理」
+
+所以改成：
+  · 上面一条能多选 / 拖进来的上传条
+  · 下面按相册分组，一相册一片缩略图网格，一屏能看三十张
+  · 勾一堆能批量改分类 / 换框 / 删
+  · 卡片左上角有拖把，同相册内拖着换顺序
+  · 角标写着「P1·3」= 这张最后会落在第 1 页第 3 格
+
+为什么角标要写页和格：
+  一页 8 张，顺序决定翻开来长什么样。不写出来的话，
+  站长排完顺序还得自己数「这是第几张、翻到第几页才看得见」。
+{% endcomment %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/后台照片墙.css' %}">
+{% endblock %}
+
+{% block 主区 %}
+<div class="区块">
+  <span class="区块圆 青">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-4 4 3 3-3 6 5"/>
+    </svg>
+  </span>
+  照片墙
+  <span class="区块数">墙上有 <b>{{ 总数 }}</b> 张 · {{ 组们|length }} 个相册</span>
+</div>
+
+<p class="说明" style="margin:-6px 0 14px">
+  这里传的照片会直接贴到 <a href="{% url '照片墙' %}" target="_blank">照片墙</a> 上（前台所有人都能看，但只有你能传）。
+</p>
+
+{# ------------------------------------------------ 上传条 #}
+{% comment %}
+多选 + 拖拽：原来一次只能挑一个文件，传 20 张要点 20 次。
+现在 input 带 multiple，外面整块是投放区，文件拖进来直接传。
+{% endcomment %}
+<form class="传条" method="post" enctype="multipart/form-data" id="传表">
+  {% csrf_token %}
+  <input type="hidden" name="动作" value="批量传">
+
+  <label class="投放" id="投放">
+    <input type="file" name="图片们" id="图片们" accept="image/*" multiple>
+    <span class="投放标">＋ 丢照片进来</span>
+    <span class="投放副">可以一次选几十张，也可以从这里整个拖进来</span>
+  </label>
+
+  <div class="传设">
+    <label class="传设行">
+      <span class="传设标">分类签</span>
+      <input class="输入" type="text" name="分类" maxlength="20" list="照片分类们"
+             placeholder="选一本，或填个新名字">
+      <datalist id="照片分类们">
+        {% for 类 in 类们 %}<option value="{{ 类 }}">{% endfor %}
+      </datalist>
+      <span class="传小">填没见过的名字 = 顺手新建一本相册</span>
+    </label>
+
+    <label class="传设行">
+      <span class="传设标">框样式</span>
+      <select class="输入" name="框">
+        <option value="">照「拍立得」勾选自动</option>
+        {% for 值, 名 in 框选项 %}<option value="{{ 值 }}">{{ 名 }}</option>{% endfor %}
+      </select>
+    </label>
+
+    {% comment %}
+    用户：「我这里上传31张，不能给我选择模板吗」。
+    所以传之前就能选一套摆法 —— 传完直接按它铺到书页上，
+    不用「回列表 → 找到这一册 → 再点一键铺开」绕一圈。
+    选「先不摆」就只进库，位置回头自己拖。
+    {% endcomment %}
+    <label class="传设行 传摆">
+      <span class="传设标">传完怎么摆</span>
+      <span class="版式行">
+        <select class="输入" name="版式">
+          <option value="">先不摆，之后自己拖</option>
+          {% for 式 in 版式们 %}
+          <option value="{{ forloop.counter0 }}" title="{{ 式.说明 }}">{{ 式.名 }}</option>
+          {% endfor %}
+        </select>
+        {% comment %}选哪套就画哪套的小示意图 —— 用户要的「预览图」{% endcomment %}
+        <span class="版式预览" id="传预览"></span>
+      </span>
+      <span class="传小">挑了就在传完之后自动按这套铺好</span>
+    </label>
+
+    <div class="传设行 传勾">
+      <label class="勾行"><input type="checkbox" name="拍立得" value="1" checked> 拍立得白边</label>
+      <label class="勾行"><input type="checkbox" name="大格" value="1"> 占大格</label>
+      <label class="勾行"><input type="checkbox" name="用文件名" value="1"> 用文件名当说明</label>
+    </div>
+
+    <button class="按钮 主 传按" type="submit">传上去</button>
+    <p class="说明 紧">支持 jpg / png / gif / webp / avif，每张 12MB 以内。</p>
+  </div>
+</form>
+
+{# 版式数据：给下面的 JS 画预览小图用 #}
+<script id="版式数据" type="application/json">{{ 版式JSON|safe }}</script>
+
+{# ------------------------------------------------ 工具条 #}
+<div class="工条">
+  <label class="勾行 全勾"><input type="checkbox" id="全选"> 全选</label>
+  <span class="工数" id="已选数">没勾选</span>
+
+  <span class="工右">
+    <form class="行内" method="post">
+      {% csrf_token %}
+      <button class="按钮 次 小" type="submit" name="动作" value="整理"
+              title="把所有照片的排序重写成 0、1、2……，按上传时间从早到晚">按时间整理 ↑</button>
+    </form>
+    <form class="行内" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="方向" value="倒">
+      <button class="按钮 次 小" type="submit" name="动作" value="整理"
+              title="同上，但从晚到早">按时间整理 ↓</button>
+    </form>
+  </span>
+</div>
+
+{% comment %}
+批量条：平时淡着，勾了东西才亮。
+勾选框用 form="批表" 挂到这条表单上 ——
+这样每张卡片里的「改说明」小表单（也是 form）和批量勾选互不干扰。
+{% endcomment %}
+<form class="批条" method="post" id="批表">
+  {% csrf_token %}
+  <span class="批标">批量处理勾选的</span>
+
+  <label class="批块">
+    <span class="批名">分类</span>
+    <input class="输入 批入" type="text" name="分类" maxlength="20" list="照片分类们2"
+           placeholder="不改">
+    <datalist id="照片分类们2">
+      {% for 类 in 类们 %}<option value="{{ 类 }}">{% endfor %}
+    </datalist>
+  </label>
+
+  <label class="批块">
+    <span class="批名">框</span>
+    <select class="输入 批入" name="框">
+      <option value="">不改</option>
+      <option value="清">清掉，按拍立得自动</option>
+      {% for 值, 名 in 框选项 %}<option value="{{ 值 }}">{{ 名 }}</option>{% endfor %}
+    </select>
+  </label>
+
+  <label class="批块">
+    <span class="批名">拍立得</span>
+    <select class="输入 批小" name="拍立得">
+      <option value="">不改</option><option value="1">要</option><option value="0">不要</option>
+    </select>
+  </label>
+
+  <label class="批块">
+    <span class="批名">大格</span>
+    <select class="输入 批小" name="大格">
+      <option value="">不改</option><option value="1">要</option><option value="0">不要</option>
+    </select>
+  </label>
+
+  <span class="批右">
+    <button class="按钮 主 小" type="submit" name="动作" value="批量改">应用到勾选的</button>
+    <button class="按钮 险 小" type="submit" name="动作" value="批量删"
+            onclick="return confirm('删掉勾选的这些照片？\n文件也会一起删掉，找不回来。')">删掉勾选的</button>
+  </span>
+</form>
+
+{# ------------------------------------------------ 按相册分组的网格 #}
+{% if 组们 %}
+{% for 组 in 组们 %}
+<section class="片组" data-组="{{ 组.原 }}">
+  <h3 class="组题">
+    {{ 组.名 }}
+    <span class="组数">
+      {% if 组.数 %}{{ 组.数 }} 张 · 共 {{ 组.页数 }} 页{% else %}空相册{% endif %}
+    </span>
+
+    {% comment %}
+    「一键铺开」：用户说「我批量上传照片就没有给我几套默认模板自动摆放吗，不然很丑的」。
+    传完照直接在这儿选一套版式，整册按 8 张一页铺到书页上，不用再进编辑器点一遍。
+    已经有排版的页默认跳过（老页面上有便签和手写字，重铺会抹掉），
+    想连老页一起重铺就勾下面那个小框。
+    {% endcomment %}
+    {% if 组.原 %}
+    <span class="组具">
+      <form class="行内 组套" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="册" value="{{ 组.原 }}">
+        <select class="组下拉" name="版式" title="选一套现成摆法">
+          {% for 式 in 版式们 %}
+          <option value="{{ forloop.counter0 }}" title="{{ 式.说明 }}">{{ 式.名 }}</option>
+          {% endfor %}
+        </select>
+        <span class="版式预览 组预览"></span>
+        <button class="组钮 主" type="submit" name="动作" value="套版式"
+                title="把这一册的照片按选中的版式铺到书页上（8 张一页）">一键铺开</button>
+        <label class="组勾" title="这一册里已经摆过的页，也会被这套版式覆盖掉">
+          <input type="checkbox" name="重铺" value="1">连老页一起
+        </label>
+      </form>
+
+      <a class="组去" href="{% url '后台手账' %}?册={{ 组.原|urlencode }}&页=1"
+         title="进手账排版手工微调">排版这一册 →</a>
+
+      <form class="行内" method="post"
+            onsubmit="return confirm('删掉相册「{{ 组.名 }}」？\n（里面还有照片的话删不掉，得先把照片改分类或删掉）')">
+        {% csrf_token %}
+        <input type="hidden" name="册" value="{{ 组.原 }}">
+        <button class="组钮 险" type="submit" name="动作" value="删相册">删掉这本</button>
+      </form>
+    </span>
+    {% endif %}
+  </h3>
+
+  {% if not 组.片们 %}
+  <p class="组空">这本相册还没有照片 —— 上面传照片时在「分类签」里填 <b>{{ 组.名 }}</b>，它们就会进来。</p>
+  {% endif %}
+
+  <div class="片网" data-组="{{ 组.原 }}">
+    {% for 片 in 组.片们 %}
+    <div class="片卡" data-号="{{ 片.pk }}">
+      <span class="片把" title="拖我换顺序" draggable="true">⠿</span>
+
+      <label class="片勾" title="勾上做批量操作">
+        <input type="checkbox" name="编号们" value="{{ 片.pk }}" form="批表" class="片选框">
+      </label>
+
+      <a class="片图框" href="{{ 片.图址 }}" target="_blank" title="点开看大图">
+        <img class="片图" src="{{ 片.图址 }}" alt="{{ 片.一句话 }}" loading="lazy">
+        <span class="片位" title="最后会落在第 {{ 片.格页 }} 页第 {{ 片.格号 }} 格">
+          P{{ 片.格页 }}·{{ 片.格号 }}
+        </span>
+      </a>
+
+      {% comment %}
+      卡片里的编辑表单：说明、拍立得、大格。
+      onchange 直接提交，不用再点「存」—— 改一个字就生效。
+      表单里必须把 分类 / 框 / 排序 带上，
+      否则「改」这个动作会把这几个字段一起清空（吃过这亏）。
+      {% endcomment %}
+      <form class="片改" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="动作" value="改">
+        <input type="hidden" name="编号" value="{{ 片.pk }}">
+        <input type="hidden" name="分类" value="{{ 片.分类 }}">
+        <input type="hidden" name="框" value="{{ 片.框 }}">
+        <input type="hidden" name="排序" value="{{ 片.排序 }}">
+
+        <input class="片话" type="text" name="一句话" value="{{ 片.一句话 }}"
+               maxlength="60" placeholder="写一句…（回车存）" onchange="this.form.submit()">
+
+        <span class="片标们">
+          <label class="片标{% if 片.拍立得 %} 亮{% endif %}" title="拍立得白边">
+            <input type="checkbox" name="拍立得" value="1" {% if 片.拍立得 %}checked{% endif %}
+                   onchange="this.form.submit()">拍
+          </label>
+          <label class="片标{% if 片.大格 %} 亮{% endif %}" title="墙上占两格宽，当视觉重点">
+            <input type="checkbox" name="大格" value="1" {% if 片.大格 %}checked{% endif %}
+                   onchange="this.form.submit()">大
+          </label>
+          {% comment %}
+          这儿原来显示的是 排序 的原始数字，但老数据里排序是 0、1、5、101、114 这种跳号
+          （早年一张张手填留下的），看着像坏了，其实不影响位置。
+          现在改成「这个相册里的第几张」，从 1 排到底，和图片上的 P1·2 角标对得上。
+          真有框的话（后台传图时挑过）就显示框名 —— 那个更想知道。
+          真实排序数字塞进 title，鼠标停一下就看见。
+          {% endcomment %}
+          <span class="片序" title="排序号 {{ 片.排序 }}">{{ 片.框|default:forloop.counter }}</span>
+        </span>
+      </form>
+
+      <form class="片删" method="post"
+            onsubmit="return confirm('删掉这张照片？\n文件也会一起删掉，找不回来。')">
+        {% csrf_token %}
+        <input type="hidden" name="动作" value="删除">
+        <input type="hidden" name="编号" value="{{ 片.pk }}">
+        <button class="片删钮" type="submit" title="删掉这张">×</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% else %}
+<div class="空行">墙上还没有照片，上面传第一张吧。</div>
+{% endif %}
+{% endblock %}
+
+{% block 脚本 %}
+<script data-页面脚本 src="{% 版本 '脚本/版式预览.js' %}"></script>
+<script data-页面脚本 src="{% 版本 '脚本/后台照片墙.js' %}"></script>
+{% endblock %}

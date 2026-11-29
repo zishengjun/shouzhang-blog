@@ -1484,8 +1484,19 @@
 
   function 挂官方播放器(片, 容器) {
     var 播放器 = document.createElement("iframe");
-    播放器.src = "//player.bilibili.com/player.html?bvid=" + encodeURIComponent(片.B站号) + "&autoplay=1&danmaku=0&high_quality=1";
-    播放器.setAttribute("allowfullscreen", "true");
+    /* t= 是 B 站播放器的「从第几秒开始」参数，随机起播靠它。
+       为什么不用 JS 去控制 iframe 里的播放进度：跨域 iframe 读不到也改不了，
+       只能靠地址参数把起点带过去。 */
+    var 起 = Math.max(0, Math.floor(parseFloat(片.__起播秒 || 0)));
+    var 址 = "//player.bilibili.com/player.html?bvid="
+      + encodeURIComponent(片.B站号)
+      + "&autoplay=1&danmaku=0&high_quality=1";
+    if (起 > 0) 址 += "&t=" + 起;
+    片.__起播秒 = 0;   // 用过就清，避免「从头再看」又跳回老位置
+    播放器.src = 址;
+    // 不要写 allowfullscreen：它和下面那句 allow="… fullscreen …" 是同一件事，
+    // 同时写 Chrome 控制台会警告「Allow attribute will take precedence」。
+    // 现代浏览器只认 allow。
     播放器.setAttribute("allow", "autoplay; fullscreen; picture-in-picture");
     播放器.setAttribute("scrolling", "no");
     播放器.setAttribute("frameborder", "0");
@@ -1493,17 +1504,208 @@
     容器.appendChild(播放器);
   }
 
+  /* 外站直链（2026-11-25）：把 m3u8 / mp4 直链塞给 <video>。
+     流量全走资源站，我们一个视频字节都不发 —— 这正是用户要的「不用我们的宽带」。
+
+     ===== 2026-11-27：另一台电脑报 video error，查清了 =====
+     先排除了两个冤大头（都实测过）：
+       · 不是网络：资源站 m3u8 和 .ts 分片都 200
+       · 不是防盗链：m3u8 和分片都回 Access-Control-Allow-Origin: *，
+         带不带本站 Referer 都 200
+     真原因是「浏览器认不认识 m3u8」：
+       Safari / iOS 一直原生支持；Chromium 是最近几个版本才在桌面端支持
+       （本机 Edge 158 实测能直接播，1.3 秒出画面）；
+       而老内核的 Chrome / Edge、360 这类双核浏览器、Firefox 桌面版，
+       把 m3u8 交给 <video> 会立刻抛 error —— 就是用户看到的 video error。
+     注意 canPlayType('application/vnd.apple.mpegurl') 不能用来判断：
+       本机 Edge 158 对它返回 "maybe"，对 video/mp4 也返回 "maybe"，
+       它只检查 MIME 字符串长得对不对，不代表真能解码。所以别拿它做开关。
+
+     现在分两条路，按能力选，不是按浏览器名字猜：
+       · 能挂 hls.js（浏览器有 MSE）→ 用 hls.js
+         hls.js 自己拉 m3u8、拆 ts 分片、转封装成 fMP4 喂 MSE。
+         分片全部由**用户浏览器直连资源站**，我们不转发一个字节 ——
+         这跟原来「零我们的带宽」的要求一致，只是把「解析播放列表」这一步
+         从浏览器原生搬到 JS 里做，好让老内核也能播。
+       · 挂不了（iOS Safari 这类没有 MSE 的）→ 直接把地址给 <video>，
+         它原生会放。
+
+     为什么要回落：外站直链会失效（换域名、防盗链、下架）。
+     失效时如果直接黑屏，用户只会觉得「这站的放映机坏了」。
+     所以给它两条退路：
+       1. 直链挂了 → 换成「外站播放页」iframe（还是一样的零流量）
+       2. 连兜底都没有 → 在银幕上写清楚，别留一块黑。 */
+  var 在用的流 = null;   // 当前挂着的 Hls 实例，换片时必须销毁，否则它会在后台一直拉分片
+
+  function 收掉流() {
+    if (!在用的流) return;
+    try { 在用的流.destroy(); } catch (错) { /* 已经销毁过就算了 */ }
+    在用的流 = null;
+  }
+
+  function 是流地址(址) {
+    return /\.m3u8(\?|#|$)/i.test(String(址 || ""));
+  }
+
+  function 能挂流() {
+    return !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported());
+  }
+
+  function 播直链(片, 容器) {
+    var 本场播放器 = null;   // 这一场挂上去的 <video>，用来判断「银幕上还是不是它」
+    var 已回落 = false;
+
+    /* 这一场还在银幕上吗？
+       换片之后，上一场留下的 8 秒 / 25 秒定时器和 HLS 回调还会醒过来。
+       没有这道闸，它们就会把「刚换上的新片」清掉、换成上一场的兜底页 ——
+       表现是「点下一集，画面闪一下又跳回上一集的外站页」。 */
+    function 还是本场() {
+      return !!本场播放器 && 容器.querySelector("video") === 本场播放器;
+    }
+
+    function 回落(原因) {
+      if (已回落) return;
+      if (!还是本场()) return;   // 已经换场了，旧那场的失败不能去动新画面
+      已回落 = true;
+      if (window.console) console.info("外站直链放不出来，改用兜底：", 原因);
+      if (片.外站兜底) {
+        挂外站页(片, 容器, 片.外站兜底);
+      } else {
+        写银幕提示(容器, "这个外站源暂时放不了（可能换了地址），点「去原页」看原片。");
+      }
+    }
+
+    /* ---- 一、m3u8 且浏览器有 MSE：交给 hls.js ---- */
+    if (是流地址(片.放址) && 能挂流()) {
+      // 播放器先建好，但地址不设 —— 由下面的 hls 接管（MediaSource 自己塞 blob 地址）
+      var 播放器 = 装自家播放器(片, 容器, "");
+      本场播放器 = 播放器;
+      var 流 = new window.Hls({
+        // 只调这一处：分片解析放 worker 里，4K 那种大分片不至于卡住主线程
+        enableWorker: true,
+      });
+      在用的流 = 流;
+      流.on(window.Hls.Events.ERROR, function (事, 数) {
+        // 单组分片 404 这类是非致命的，hls.js 自己会重试，别急着替用户放弃
+        if (!数 || !数.fatal) return;
+        if (在用的流 === 流) 收掉流(); else { try { 流.destroy(); } catch (错) { /* 忽略 */ } }
+        回落("HLS " + (数.type || "?") + " / " + (数.details || "?"));
+      });
+      流.on(window.Hls.Events.MANIFEST_PARSED, function () {
+        if (在用的流 !== 流) return;   // 已经换场，别去播一个已经被摘掉的播放器
+        var 放 = 播放器.play();
+        // 自动播放被浏览器策略拦下不算错误：用户点一下控制条上的播放键就行
+        if (放 && 放.catch) 放.catch(function () { /* 等用户点 */ });
+      });
+      播放器.addEventListener("error", function () { 回落("video error"); });
+      流.loadSource(片.放址);
+      流.attachMedia(播放器);
+      // 兜底判据：25 秒连一个画面都没出（m3u8 很小，正常两三秒就该有 canplay）
+      var 流计时 = setTimeout(function () {
+        if (!播放器.readyState) 回落("25 秒还没出一个画面");
+      }, 25000);
+      播放器.addEventListener("loadeddata", function () { clearTimeout(流计时); });
+      return;
+    }
+
+    /* ---- 二、mp4 直链，或浏览器自己就能吃 m3u8（Safari / iOS）---- */
+    var 本地播放器 = 装自家播放器(片, 容器, 片.放址);
+    本场播放器 = 本地播放器;
+    本地播放器.addEventListener("error", function () { 回落("video error"); });
+    // 8 秒还没起来也算失败 —— 直链被墙/超时的时候 error 不一定触发
+    var 计时 = setTimeout(function () {
+      if (!本地播放器.readyState) 回落("8 秒没加载出来");
+    }, 8000);
+    本地播放器.addEventListener("loadeddata", function () { clearTimeout(计时); });
+  }
+
+  /* 随机起播点（「像看电视」）：/视频/随机/ 抽中的片会带一个 起播秒。
+     本地视频能精确跳，用 loadedmetadata 之后设 currentTime ——
+     不能一挂上就设：元数据还没到，currentTime 会被浏览器忽略或弹回 0。
+     设完就清掉，免得「从头再看」时又跳到老位置。 */
+  function 挂起播点(播放器, 片) {
+    var 起 = parseFloat(片.__起播秒 || 0);
+    if (!(起 > 0.5)) return;
+    播放器.addEventListener("loadedmetadata", function () {
+      try { 播放器.currentTime = 起; } catch (错) { /* 超出范围就从头放 */ }
+      片.__起播秒 = 0;
+    }, { once: true });
+    播放器.addEventListener("canplay", function () {
+      if (片.__起播秒 && 播放器.duration && 起 < 播放器.duration) {
+        try { 播放器.currentTime = 起; } catch (错) { /* 同上 */ }
+      }
+      片.__起播秒 = 0;
+    }, { once: true });
+  }
+
+  /* 做一个「我们自己的」播放器：<video> + 站里那条放映机控制条。
+     为什么关掉 controls（2026-11-25 用户第二次反馈）：
+       浏览器原生那套黑灰控件和手帐纸完全不搭，而且没有倍速卡、没有纸飞机进度。
+       站里早就写好 装控制条() 了（B 站那条路径一直在用），
+       之前我把本地/外站直链写成 controls = true，等于绕过了自家控制条 ——
+       所以用户看到的还是「默认的框」。
+     现在三条路径（本地 / 外站直链 / B站高清）统一走 装控制条()。 */
+  function 装自家播放器(片, 容器, 址) {
+    var 播放器 = document.createElement("video");
+    播放器.controls = false;       // 用自家的，不要浏览器原生
+    播放器.autoplay = true;
+    播放器.setAttribute("playsinline", "");
+    // 有些资源站检查来源，不带 Referer 能少一类 403
+    播放器.setAttribute("referrerpolicy", "no-referrer");
+    if (片.封面) 播放器.poster = 片.封面;
+    容器.appendChild(播放器);
+
+    // 址 为空表示「这个地址由外面的 hls.js 接管」（它自己往 MediaSource 塞 blob 地址）。
+    // 这时绝不能设 src：设一个空串会让浏览器去请求当前页面本身，反而添乱。
+    if (址) 播放器.src = 址;
+    挂起播点(播放器, 片);
+
+    // 自家控制条：画质那套（MSE 才用得上）这里用不到，不传画质钩子
+    装控制条(播放器, 容器, {});
+    return 播放器;
+  }
+
+  function 挂外站页(片, 容器, 址) {
+    容器.innerHTML = "";
+    var 框 = document.createElement("iframe");
+    框.src = 址;
+    // 只写 allow（含 fullscreen），不写 allowfullscreen —— 两者同时出现会触发
+    // 「Allow attribute will take precedence over 'allowfullscreen'」警告
+    框.setAttribute("allow", "autoplay; fullscreen; picture-in-picture");
+    框.setAttribute("scrolling", "no");
+    框.setAttribute("frameborder", "0");
+    框.setAttribute("referrerpolicy", "no-referrer");
+    框.title = 片.标题;
+    容器.appendChild(框);
+  }
+
+  /* 银幕上写一句人话，别留一块黑屏让人猜。 */
+  function 写银幕提示(容器, 字) {
+    容器.innerHTML = "";
+    var 提 = document.createElement("p");
+    提.className = "院放不了";
+    提.textContent = 字;
+    容器.appendChild(提);
+  }
+
   function 开映() {
     var 片 = 清单[当前序];
+    // 换片前先把上一条 HLS 流拆掉：不拆的话它会继续在后台下载分片，
+    // 连着切几场就把带宽和内存都吞掉了
+    收掉流();
     画面.innerHTML = "";
     if (片.本地) {
-      var 播放器 = document.createElement("video");
-      播放器.src = 片.本地;
-      播放器.controls = true;
-      播放器.autoplay = true;
-      播放器.setAttribute("playsinline", "");
-      if (片.封面) 播放器.poster = 片.封面;
-      画面.appendChild(播放器);
+      /* 本地视频：同样用自家播放器。
+         之前这里写的是 controls = true（浏览器原生控件），
+         和手帐纸不搭，用户要的是「网站自带的那个框」—— 就是 装控制条() 那条。 */
+      装自家播放器(片, 画面, 片.本地);
+    } else if (片.方式 === "直链") {
+      /* 外站直链：浏览器直接拉资源站的 m3u8/mp4，零我们的带宽。
+         挂了会自动回落到 片.外站兜底（嵌对方播放页）。 */
+      播直链(片, 画面);
+    } else if (片.方式 === "嵌页") {
+      /* 只有播放页、没有直链：直接嵌。 */
+      挂外站页(片, 画面, 片.放址);
     } else if (片.B站号) {
       /* B 站的片：
          · 装了「梦夏手账」扩展 → 播高清（直连 B 站，本站零流量）
@@ -1763,4 +1965,79 @@
 
   // 进来先按浏览器里记的把「已映」章盖上
   画看过();
+
+  /* ==== 随机播放（2026-11-25）====
+     用户要的是「像看电视」：随便打开就有一段在演，而不是永远从片头。
+     所以抽中之后还带一个随机起播秒 —— 60 分钟的片子可能正好从第 23 分钟接上。
+
+     为什么走接口而不是在本地 清单 里抽：
+       清单 只在当前这一摞（一页 12 部）里，而随机应该覆盖全部；
+       起播秒也要按每部的真实时长算，那是后端才有的数据（时长秒）。
+
+     拿不到接口怎么办：退回普通链接 ?随机=1，由服务端抽 —— 不能点了没反应。 */
+  (function () {
+    var 钮 = document.getElementById("随机开映");
+    if (!钮) return;
+    var 选 = document.getElementById("随机片单");
+
+    function 跳服务端() {
+      var 址 = 钮.dataset.兜底 || "?随机=1";
+      if (选 && 选.value) 址 += "&片单=" + encodeURIComponent(选.value);
+      location.href = 址;
+    }
+
+    钮.addEventListener("click", function () {
+      钮.disabled = true;
+      var 址 = "/视频/随机/";
+      var 参 = [];
+      if (选 && 选.value) 参.push("片单=" + encodeURIComponent(选.value));
+      址 += 参.length ? "?" + 参.join("&") : "";
+
+      fetch(址, { credentials: "same-origin" })
+        .then(function (回) {
+          if (!回.ok) throw new Error("HTTP " + 回.status);
+          return 回.json();
+        })
+        .then(function(数据) {
+          if (!数据 || !数据.ok) throw new Error("没抽到片子");
+
+          // 1) 让票面和银幕切到这一部（和点票根走同一条路）
+          var 带 = null;
+          for (var 序 = 0; 序 < 录像带们.length; 序++) {
+            if (String(录像带们[序].dataset.编号) === String(数据.编号)) { 带 = 录像带们[序]; break; }
+          }
+          if (带) {
+            // 本页就有这一部的票：直接点它，走现成的换片流程
+            带.click();
+            // 起播点挂到当前清单项上，开映时会用它
+            var 项 = 清单[当前序];
+            if (项) 项.__起播秒 = 数据.起播秒 || 0;
+            if (院.dataset.状态 === "映") 开映();   // 已经在放就重开一次，才能跳到起播点
+          } else {
+            // 不在本页：整页跳到它的地址，把起播秒一起带过去（?起=）
+            var 跳 = "?部=" + encodeURIComponent(数据.编号);
+            if (数据.起播秒 > 0) 跳 += "&起=" + 数据.起播秒;
+            location.href = 跳;
+          }
+        })
+        .catch(function (错) {
+          if (window.console) console.info("随机接口不行，改用服务端抽：", 错 && 错.message);
+          跳服务端();
+        })
+        .finally(function () {
+          钮.disabled = false;
+        });
+    });
+  })();
+
+  /* ?起=N 进来时的起播点（服务端随机跳转 / 分享带过来的地址）。
+     和上面随机按钮的区别：那个是页面内直接开映，这个是**整页刚加载完**，
+     所以要在初始化时就把它塞进 清单，等用户点开映时才跳。 */
+  (function () {
+    var 问 = new URLSearchParams(location.search);
+    var 起 = parseFloat(问.get("起") || 0);
+    if (!(起 > 0.5)) return;
+    var 项 = 清单[当前序];
+    if (项) 项.__起播秒 = 起;
+  })();
 })();
