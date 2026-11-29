@@ -1,0 +1,1041 @@
+/* ============================================================
+   手帐 · 收尾
+   ------------------------------------------------------------
+   响应式 + 画龙点睛 + 手机竖屏 + 主页右栏档案。media query 命中 body 级类，几乎所有页都要，所以它永远排在最后。
+
+   为什么有这一份而不是一个大 手帐.css（2026-11-30）：
+     拆之前它是 116KB / 3789 行，被 15 个页面加载；可量下来
+     「空间 / 留言板 / 照片墙」这几页只用到里面 5~9 条规则。
+     按段切开之后，各页只引自己用得上的那几份。
+
+   ★ 引的时候必须按这个顺序：骨架 → 版式 → 动态/文章/安利 → 收尾
+     （原来是同一个文件里的先后顺序，改了顺序会让同权重规则换人赢）。
+   ============================================================ */
+/* ============================================================ 响应式 */
+/* 纸页宽度不够放右侧档案栏：档案栏挪到下面，横着排 */
+@container 帐纸 (max-width: 1000px) {
+  .帐双栏 { grid-template-columns: minmax(0, 1fr); }
+
+  .帐档案 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 30px 24px;
+    margin-top: 30px;
+  }
+
+  .帐页尾 { grid-column: 1 / -1; }
+  .帐粘住 { position: static; }
+
+  /* 文章页：目录挪到文末就没用了，直接收起；档案卡留着 */
+  .帐本篇目录, .帐回顶 { display: none; }
+}
+
+@container 帐纸 (max-width: 600px) {
+  .帐稿纸 {
+    padding: 30px 20px 28px 42px;
+    background:
+      linear-gradient(90deg, transparent 0 22px, rgba(207, 79, 57, .36) 22px 23.5px, transparent 23.5px 26px, rgba(207, 79, 57, .36) 26px 27.5px, transparent 27.5px),
+      var(--帐卡纸);
+  }
+  .帐稿头 { grid-template-columns: minmax(0, 1fr); }
+  .帐日期戳 { position: absolute; right: 14px; top: 14px; width: 72px; height: 72px; opacity: .6; }
+  .帐稿题 { padding-right: 60px; font-size: 26px; }
+  .帐正文 { font-size: 15px; }
+  .帐正文 h2 { font-size: 21px; }
+  .帐上下篇, .帐留言两列 { grid-template-columns: minmax(0, 1fr); }
+  .帐留言纸 { padding-left: 46px; }
+}
+
+@container 帐纸 (max-width: 720px) {
+  .帐页眉 { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 18px; }
+  .帐邮戳 { width: 86px; height: 86px; }
+
+  /* 便利贴压成一行：标签和输入框并排，矮的横屏手机上不占半屏 */
+  .帐便签搜 {
+    grid-column: 1 / -1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 14px;
+    transform: rotate(-.6deg);
+  }
+  .帐便签搜 label { margin: 0; white-space: nowrap; }
+  .帐便签搜行 { flex: 1 1 auto; }
+
+  .帐索引贴 { padding: 0 11px; font-size: 14px; }
+
+  /* 合计列不能 display:none —— 网格是按顺序填格子的，少一格整张表就串位（踩过） */
+  .帐足迹 { padding: 20px 16px 16px; }
+  .帐足迹表 { grid-template-columns: 38px repeat(12, minmax(0, 1fr)) 26px; gap: 3px; }
+  .帐足迹表 .合计 { font-size: 11px; }
+  .帐足迹表 .合计 span { display: none; }
+  .帐足迹表 .月名 { font-size: 9.5px; }
+  .帐格 { height: 18px; }
+}
+
+@container 帐主栏 (max-width: 620px) {
+  .帐墙 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container 帐主栏 (max-width: 460px) {
+  .帐头条 { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container 帐主栏 (max-width: 640px) {
+  .帐头条 { gap: 22px; }
+  .帐头条题 { font-size: 24px; }
+  .帐头条摘 { -webkit-line-clamp: 3; font-size: 13.5px; }
+}
+
+@container 帐主栏 (max-width: 440px) {
+  .帐墙 { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+}
+
+@container 帐纸 (max-width: 560px) {
+  .帐剪报 { grid-template-columns: minmax(0, 1fr); }
+  .帐日记 { grid-template-columns: 62px minmax(0, 1fr); gap: 16px; }
+  .帐撕页 { width: 60px; }
+  .帐撕页日 { font-size: 26px; }
+  .帐时间线::before { left: 33px; }
+  .帐信纸 { padding-left: 40px; }
+}
+
+/* 侧栏收窄时线圈跟着走 */
+@media (max-width: 1100px) {
+  body.夜空侧栏 { --帐侧宽: 248px; }
+  body.夜空侧栏 .导航项.选中 { margin-right: -12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.夜空侧栏 .侧栏::before,
+  body.夜空侧栏 .侧栏::after { animation: none; }
+  .帐拍立得, .帐头条图, .帐信纸, .帐剪报 { transition: none; }
+}
+/* ============================================================ 画龙点睛（v13）
+   这一段都是后加的，没动上面的老规则：
+     · 二级菜单：有下级的索引贴悬停弹下拉便签；点进去，横线下面再垂一排二级索引
+     · 没配图的文章：不再是一块空白，换成写着摘要的横线便笺 + 分类邮戳；头条换成手写扉页
+     · 拍立得墙：按年份贴年份签分段，段内穿插横版 / 通栏，往下翻不再一个样
+     · 小物件：往下翻时拍立得一张张「贴上来」、回到扉页的红书签、荧光笔选中色
+   ============================================================ */
+
+/* ---------------------------------------------------------- 二级菜单：索引贴 + 下拉便签 */
+.帐索引格 { --格: #f5e3a3; position: relative; display: flex; align-items: flex-end; }
+.帐索引格:nth-child(6n + 2) { --格: #bfe3d6; }
+.帐索引格:nth-child(6n + 3) { --格: #f7c7d0; }
+.帐索引格:nth-child(6n + 4) { --格: #c9dcf4; }
+.帐索引格:nth-child(6n + 5) { --格: #d9cdf2; }
+.帐索引格:nth-child(6n + 6) { --格: #fbd5b3; }
+.帐索引格 > .帐索引贴 { --贴: var(--格); }
+
+.帐索引箭 {
+  margin-left: -1px;
+  font-size: 10px;
+  font-weight: 400;
+  opacity: .55;
+  transition: transform .3s var(--帐缓);
+}
+
+/* 下拉：鼠标移到索引贴上才展开（不点），移开就收起。
+   一次只展开一层 —— 顶级的下拉里只有二级，鼠标再移到某个二级上才展开三级。
+   层级收敛靠 JS 控制 data-层，这里只管显隐和动画。 */
+.帐索引格:hover .帐索引箭,
+.帐索引格:focus-within .帐索引箭 { transform: rotate(180deg); }
+
+/* padding-top 是一座看不见的桥：鼠标从索引贴挪到下拉上，中间不会断掉 */
+.帐下拉 {
+  position: absolute;
+  left: -4px;
+  top: 100%;
+  z-index: 30;
+  padding-top: 10px;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -8px;
+  transition: opacity .2s, translate .3s var(--帐缓), visibility 0s .3s;
+}
+
+.帐索引格:hover .帐下拉,
+.帐索引格:focus-within .帐下拉 {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition-delay: 0s;
+}
+
+/* 下拉里的每一行都可以再带一层「下一级」，鼠标移上去才展开。
+   位置上「压住」一级纸片的右边缘（padding-left 只留 4px），
+   让订书钉正好跨在两张纸的接缝上，而不是悬在中间。 */
+.帐下拉行.带子级 {
+  position: relative;
+}
+
+.帐下拉行.带子级 > .帐下标 {
+  position: absolute;
+  left: 100%;
+  top: -10px;
+  z-index: 31;
+  padding-left: 4px;
+  opacity: 0;
+  visibility: hidden;
+  translate: -3px 0;
+  transition: opacity .18s, translate .25s var(--帐缓), visibility 0s .25s;
+}
+
+.帐下拉行.带子级:hover > .帐下标,
+.帐下拉行.带子级:focus-within > .帐下标 {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition-delay: 0s;
+}
+
+/* 下一级的小纸片：从二级那一行的右侧「翻」出来。
+   这里不该用胶带 —— 胶带是「贴在某张纸的上边」用的，而这一级没有上边可贴，
+   随便飘一截胶带反而更像凭空浮出来的。
+   改用「订书钉」：跨在一级纸片的右边缘和这张纸的左边缘之间，
+   把两张纸钉在一起 —— 视觉上它就有了「从哪里来」，
+   再加上去掉阴影、消除位移，不再悬空。 */
+.帐下标纸 {
+  position: relative;
+  display: block;
+  min-width: 146px;
+  padding: 12px 14px 10px;
+  background: var(--帐卡纸);
+  border-top: 4px solid var(--格);
+  /* 只留一点压边的浅影，不再用 --帐影大 那种「飞起来」的投影 */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px rgba(110, 90, 60, .07);
+  /* 斜得比一级明显 —— 一边被钉住、另一边翘起来，才像「钉上去的纸」。
+     原点放在钉子的位置（左侧偏上），倾斜时钉子那端不动，纸往外散开。 */
+  transform: rotate(2.4deg);
+  transform-origin: 0 20px;
+}
+
+/* 订书钉：一根横跨两张纸接缝的金属丝。
+   小尺寸下要「像钉子」靠三件事，缺一个就像贴了颗胶囊：
+     ① 两端有压进去的暗点（纸被打穿的痕迹）
+     ② 下缘一道压痕（纸面被勒住）
+     ③ 金属是「一细条硬边高光」，不是圆润的渐变团
+   水平方向跨过接缝：一级纸里一半、这张纸里一半。 */
+.帐下标纸::before {
+  content: "";
+  position: absolute;
+  left: -11px;
+  top: 15px;
+  width: 22px;
+  height: 4.5px;
+  border-radius: 0;
+  background: linear-gradient(
+    180deg,
+    #e6e2d5 0%,
+    #e6e2d5 22%,      /* 上缘高光：一条硬边 */
+    #a9a294 24%,
+    #8b8475 62%,
+    #625c4e 88%,
+    #4d483d 100%
+  );
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .5),
+    0 1px 2px rgba(0, 0, 0, .3);
+  transform: rotate(-3.5deg);
+}
+
+/* ① 两端的穿孔 + ② 下缘压痕，一次画完 */
+.帐下标纸::after {
+  content: "";
+  position: absolute;
+  left: -11px;
+  top: 15px;
+  width: 22px;
+  height: 4.5px;
+  border-radius: 0;
+  transform: rotate(-3.5deg);
+  background:
+    /* 穿孔 */
+    radial-gradient(ellipse 1.6px 2px at 9% 50%, rgba(32, 26, 18, .78), transparent 72%),
+    radial-gradient(ellipse 1.6px 2px at 91% 50%, rgba(32, 26, 18, .78), transparent 72%),
+    /* 压痕：钉子下方一条淡影 */
+    linear-gradient(180deg, transparent 46%, rgba(0, 0, 0, .16) 100%);
+}
+
+/* 带下一级的那一行：右边加一个小三角提示「还有下级」 */
+.帐下拉行.带子级 > span::after {
+  content: "›";
+  order: 4;
+  margin-left: 6px;
+  color: var(--帐墨淡);
+  font-size: 13px;
+}
+
+.帐下拉纸 {
+  position: relative;
+  display: block;
+  min-width: 178px;
+  padding: 12px 14px 10px;
+  background: var(--帐卡纸);
+  border-top: 4px solid var(--格);
+  box-shadow: var(--帐影大);
+  transform: rotate(-1deg);
+}
+
+/* 便签上压一小截同色胶带 */
+.帐下拉纸::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 22px;
+  width: 46px;
+  height: 18px;
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px), var(--格);
+  opacity: .9;
+  transform: rotate(-6deg);
+  mix-blend-mode: multiply;
+}
+
+.帐下拉行 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 2px;
+  font-family: var(--帐楷);
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--帐墨);
+  white-space: nowrap;
+  transition: color .2s, padding .25s var(--帐缓);
+}
+
+.帐下拉行::after {
+  content: "";
+  order: 2;
+  flex: 1 1 auto;
+  min-width: 18px;
+  border-bottom: 1.5px dotted rgba(110, 90, 60, .4);
+  transform: translateY(-4px);
+}
+
+.帐下拉行 i { order: 3; font-family: var(--帐衬线); font-style: italic; font-size: 12.5px; color: var(--帐墨淡); }
+.帐下拉行:hover { color: var(--帐红); padding-left: 6px; }
+.帐下拉行.全部 { font-size: 13px; color: var(--帐墨淡); border-bottom: 1px dashed rgba(110, 90, 60, .3); margin-bottom: 4px; padding-bottom: 8px; }
+.帐下拉行.全部::after { display: none; }
+.帐下拉行.全部 i { margin-left: auto; }
+.帐下拉行.孙 { padding-left: 18px; font-size: 14px; color: var(--帐墨浅); }
+.帐下拉行.孙:hover { padding-left: 24px; }
+.帐下拉行.孙 span::before { content: "└ "; color: var(--帐墨淡); }
+
+/* 二级 / 三级索引：横线下面一张「分类路径」便签，每一级一行，圆角贴纸排开。
+   （第一版做成挂在横线上的小书签，层级一多就和上面的索引贴挤成一团，改了） */
+.帐索引:has(+ .帐子索引组) { margin-bottom: 16px; }
+
+.帐子索引组 {
+  position: relative;
+  margin: 0 0 clamp(22px, 3.4vh, 34px);
+  padding: 8px 18px;
+  background: var(--帐卡纸);
+  border: 1.5px dashed rgba(110, 90, 60, .3);
+  border-radius: 4px;
+  box-shadow: 0 6px 14px -12px rgba(70, 50, 20, .5);
+}
+
+.帐子索引 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 0;
+}
+
+/* 第三级：缩进，前面画一个拐角，和上一行之间一条虚线 */
+.帐子索引 + .帐子索引 {
+  padding-left: 26px;
+  border-top: 1px dashed rgba(110, 90, 60, .22);
+}
+
+.帐子索引 + .帐子索引 .帐子索引标::before { content: "└ "; color: var(--帐墨淡); }
+
+.帐子索引标 {
+  min-width: 5.5em;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: var(--帐墨淡);
+  white-space: nowrap;
+}
+
+.帐子索引标 b { color: var(--帐红); font-weight: 400; padding-left: 2px; }
+
+.帐子签 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 13px;
+  background: rgba(246, 240, 227, .7);
+  border: 1px solid rgba(110, 90, 60, .28);
+  border-radius: 14px;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: var(--帐墨浅);
+  white-space: nowrap;
+  transition: transform .25s var(--帐缓), color .2s, border-color .2s, background .2s;
+}
+
+.帐子签 i { font-style: normal; font-family: var(--帐衬线); font-size: 11px; opacity: .6; }
+.帐子签 b { font-weight: 400; color: var(--帐墨淡); }
+.帐子签:hover { transform: translateY(-1px); color: var(--帐红); border-color: rgba(207, 79, 57, .5); }
+
+.帐子签.当前 {
+  background: #fbe7a1;
+  border-color: rgba(47, 42, 37, .55);
+  color: var(--帐墨);
+  font-weight: 700;
+}
+/* 目录卡也按层缩进，和索引贴同一棵树。
+   缩进加在 .帐目录项（整行，含折叠三角）上，不是 .帐目录行 上 ——
+   加在里面的行上会让折叠三角跟着错位。 */
+.帐目录项.层1 { padding-left: 14px; }
+.帐目录项.层2 { padding-left: 28px; }
+.帐目录项.层3 { padding-left: 42px; }
+/* 悬停时整行轻轻右移，比只移文字自然 */
+.帐目录项.层0:hover { padding-left: 4px; }
+.帐目录项.层1:hover { padding-left: 18px; }
+.帐目录项.层2:hover { padding-left: 32px; }
+.帐目录项.层3:hover { padding-left: 46px; }
+.帐目录项.层0 { transition: padding .25s var(--帐缓); }
+.帐目录项.层1 span, .帐目录项.层2 span, .帐目录项.层3 span { font-size: 14px; color: var(--帐墨浅); }
+.帐目录项.层3 span { font-size: 13.5px; }
+/* 层级用拐角符号提示，折叠三角已经在最左边，这里不再重复画 */
+.帐目录项.层1 .帐目录行 span::before,
+.帐目录项.层2 .帐目录行 span::before,
+.帐目录项.层3 .帐目录行 span::before { content: "└ "; color: var(--帐墨淡); }
+.帐目录项.当前 .帐目录行 span { color: var(--帐红); }
+.帐目录项.当前 .帐目录行 span::before { content: "✎ "; color: var(--帐红); }
+
+/* ---------------------------------------------------------- 没配图：横线便笺 + 分类邮戳 */
+.帐拍立得, .帐剪报 { --信: #fdf5d6; --信线: rgba(150, 120, 50, .2); }
+[data-色="薄荷"] { --信: #e6f4ed; --信线: rgba(70, 140, 115, .22); }
+[data-色="樱粉"] { --信: #fcebee; --信线: rgba(190, 100, 120, .2); }
+[data-色="柠檬"] { --信: #fdf5d6; --信线: rgba(160, 130, 40, .22); }
+[data-色="天蓝"] { --信: #e9f1fb; --信线: rgba(80, 120, 180, .22); }
+[data-色="薰衣草"] { --信: #efebfa; --信线: rgba(120, 100, 180, .22); }
+[data-色="杏橙"] { --信: #fdeee0; --信线: rgba(190, 120, 60, .22); }
+
+.帐拍立得.无图 .帐相片 { position: relative; background: var(--信); }
+
+.帐便笺 {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 30px 18px 0 32px;
+  background:
+    linear-gradient(90deg, transparent 0 21px, rgba(207, 79, 57, .34) 21px 22.5px, transparent 22.5px),
+    repeating-linear-gradient(180deg, transparent 0 25px, var(--信线) 25px 26px);
+  background-position: 0 0, 0 26px;
+}
+
+/* 字压在横线上：行高 26 = 横线间距 */
+.帐便笺字 {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  line-height: 26px;
+  color: #51473c;
+}
+
+.帐便笺字::before { content: "✎ "; color: var(--帐红); opacity: .7; }
+
+.帐便笺戳 {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 2px solid var(--帐红);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--信), inset 0 0 0 4.2px var(--帐红);
+  font-family: var(--帐楷);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--帐红);
+  opacity: .62;
+  transform: rotate(-14deg);
+  mix-blend-mode: multiply;
+  transition: transform .5s var(--帐缓), opacity .3s;
+}
+
+.帐拍立得:hover .帐便笺戳 { transform: rotate(-4deg) scale(1.06); opacity: .8; }
+
+/* 头条没配图：一张手帐扉页 */
+.帐头条相.无图 { background: #fdf6dc; }
+
+.帐扉页 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 8% 11%;
+  text-align: center;
+  background: repeating-linear-gradient(180deg, transparent 0 33px, rgba(150, 120, 50, .16) 33px 34px);
+  box-shadow: inset 0 0 0 12px #fdf6dc, inset 0 0 0 13.5px rgba(110, 90, 60, .35), inset 0 0 0 17px #fdf6dc, inset 0 0 0 18px rgba(110, 90, 60, .2);
+}
+
+.帐扉页小 { font-family: var(--帐衬线); font-style: italic; font-size: 13px; letter-spacing: .14em; color: var(--帐墨淡); }
+
+.帐扉页题 {
+  margin: 14px 0 16px;
+  font-family: var(--帐楷);
+  font-size: clamp(24px, 2.5vw, 36px);
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--帐墨);
+  background: linear-gradient(176deg, transparent 0 58%, rgba(255, 210, 90, .7) 58% 88%, transparent 88%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.帐扉页尾 { font-family: var(--帐楷); font-size: 13px; color: var(--帐墨淡); }
+
+/* ---------------------------------------------------------- 拍立得墙：年份签 */
+.帐年签 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 50px 0 28px;
+  font-weight: 400;
+}
+
+.帐墙题 + .帐年签 { margin-top: 4px; }
+
+.帐年签::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: 1.5px dashed rgba(110, 90, 60, .3);
+}
+
+.帐年签纸 {
+  --胶: rgba(246, 218, 110, .88);
+  padding: 2px 20px 2px 16px;
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 5px, transparent 5px 10px), var(--胶);
+  clip-path: polygon(0 8%, 4% 0, 96% 0, 100% 10%, 97% 30%, 100% 50%, 97% 70%, 100% 90%, 96% 100%, 4% 100%, 0 90%, 3% 70%, 0 50%, 3% 30%);
+  transform: rotate(-2.4deg);
+  mix-blend-mode: multiply;
+}
+
+.帐年签:nth-of-type(3n + 2) .帐年签纸 { --胶: rgba(150, 194, 240, .85); transform: rotate(1.6deg); }
+.帐年签:nth-of-type(3n) .帐年签纸 { --胶: rgba(244, 172, 188, .85); transform: rotate(-1deg); }
+
+.帐年签纸 b { font-family: var(--帐衬线); font-style: italic; font-size: 23px; letter-spacing: .04em; color: var(--帐墨); }
+.帐年签 small { font-family: var(--帐楷); font-size: 14px; color: var(--帐墨淡); white-space: nowrap; }
+
+/* ---------------------------------------------------------- 拍立得墙：横版 / 通栏 */
+.帐拍立得.横版,
+.帐拍立得.通栏 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 0 20px;
+  padding: 10px;
+  grid-column: span 2;
+  /* 大张的歪得少一点，不然看着像要掉下来 */
+  transform: rotate(calc(var(--倾角) * .45));
+}
+
+.帐拍立得.通栏 { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 28px; }
+.帐拍立得.横版.反 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+.帐拍立得.横版.反 .帐相片 { order: 2; }
+.帐拍立得.横版:hover, .帐拍立得.通栏:hover { transform: rotate(0deg) translateY(-6px); }
+
+.横版 .帐相片, .通栏 .帐相片 { aspect-ratio: auto; height: 100%; min-height: 190px; }
+.通栏 .帐相片 { min-height: 236px; }
+
+.横版 .帐相注, .通栏 .帐相注 {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 8px 8px 0;
+}
+
+.横版.反 .帐相注 { padding: 10px 0 8px 8px; }
+.横版 .帐相题, .通栏 .帐相题 { font-size: 20px; min-height: 0; margin-bottom: 10px; }
+.通栏 .帐相题 { font-size: 23px; }
+
+.帐相摘 {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--帐墨浅);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.通栏 .帐相摘 { -webkit-line-clamp: 4; font-size: 13.5px; }
+.通栏 .帐便笺字 { -webkit-line-clamp: 7; font-size: 15px; }
+.横版 .帐便笺字 { -webkit-line-clamp: 6; }
+
+/* 照片在左时，编号挪到照片左下角，免得压住右边的日期 */
+.帐拍立得.横版:not(.反) .帐编号,
+.帐拍立得.通栏 .帐编号 { top: auto; right: auto; bottom: 18px; left: 18px; }
+
+/* 大张的右下角折一个角 */
+.帐拍立得.横版::after,
+.帐拍立得.通栏::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(315deg, var(--帐纸) 0 50%, #e6dbc2 50% 100%);
+  box-shadow: -2px -2px 4px rgba(70, 50, 20, .07);
+}
+
+/* ---------------------------------------------------------- 小物件 */
+/* 往下翻时一张张贴上来（只给首屏以下的，首屏不闪；没 JS / 减少动效时直接显示） */
+.帐拍立得.待贴, .帐年签.待贴 {
+  transition: opacity .6s var(--帐缓) var(--迟, 0s), translate .75s var(--帐缓) var(--迟, 0s),
+              transform .45s var(--帐缓), box-shadow .45s var(--帐缓);
+}
+
+.帐拍立得.待贴:not(.已贴), .帐年签.待贴:not(.已贴) { opacity: 0; translate: 0 26px; }
+
+/* 回到扉页：右下角一根红缎带书签，翻过一屏才露头 */
+.帐回扉页 {
+  position: fixed;
+  right: clamp(18px, 2.4vw, 34px);
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  place-items: start center;
+  width: 34px;
+  /* 底部有个 V 形缺口（clip-path 的尖点），文字要避开它：
+     4 个字 × 13px × 1.75 行距 ≈ 91px，再加 12px 上内边距和 20px 缺口余量 = 123px。
+     原来 108px 正好把最后一个字挤进缺口里，「页」的下半截被切掉了。 */
+  height: 124px;
+  padding-top: 12px;
+  padding-bottom: 22px;
+  background: var(--帐红);
+  color: #fff;
+  font-family: var(--帐楷);
+  font-size: 13px;
+  line-height: 1.75;
+  letter-spacing: .2em;
+  writing-mode: vertical-rl;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
+  box-shadow: 0 0 12px rgba(0, 0, 0, .2);
+  translate: 0 100%;
+  transition: translate .45s var(--帐缓);
+}
+
+.帐回扉页.显 { translate: 0 22px; }
+.帐回扉页:hover, .帐回扉页:focus-visible { translate: 0 6px; }
+
+/* 选中文字像荧光笔划过；键盘走到哪里，哪里画一圈虚线 */
+body.手帐页 .主区 ::selection { background: rgba(255, 210, 90, .62); color: inherit; }
+.帐纸 a:focus-visible { outline: 2px dashed var(--帐红); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------------------------------------------------------- 画龙点睛的响应式 */
+/* 两列时：横版退回普通竖拍立得，通栏保留横向；dense 把空格子补上 */
+@container 帐主栏 (max-width: 620px) {
+  .帐墙 { grid-auto-flow: row dense; }
+
+  .帐拍立得.横版 {
+    display: block;
+    grid-column: auto;
+    padding: 10px 10px 0;
+    transform: rotate(var(--倾角));
+  }
+
+  .横版 .帐相片 { aspect-ratio: 4 / 3; height: auto; min-height: 0; }
+  .横版 .帐相注, .横版.反 .帐相注 { display: block; padding: 12px 4px 16px; }
+  .横版 .帐相题 { font-size: 17.5px; min-height: 2.9em; margin-bottom: 8px; }
+  .横版 .帐相摘, .帐拍立得.横版::after { display: none; }
+  .横版 .帐便笺字 { -webkit-line-clamp: 5; }
+  .帐拍立得.横版:not(.反) .帐编号 { top: 18px; right: 18px; bottom: auto; left: auto; }
+}
+
+@container 帐主栏 (max-width: 440px) {
+  .帐拍立得.通栏 { display: block; padding: 10px 10px 0; }
+  .通栏 .帐相片 { aspect-ratio: 4 / 3; height: auto; min-height: 0; }
+  .通栏 .帐相注 { display: block; padding: 12px 4px 16px; }
+  .通栏 .帐相摘, .帐拍立得.通栏::after { display: none; }
+  .通栏 .帐便笺字 { -webkit-line-clamp: 5; font-size: 14px; }
+  .帐拍立得.通栏 .帐编号 { top: 18px; right: 18px; bottom: auto; left: auto; }
+}
+
+@container 帐纸 (max-width: 720px) {
+  .帐子签 { padding: 0 10px; font-size: 13px; }
+  .帐子索引组 { padding: 6px 12px; }
+  .帐子索引 + .帐子索引 { padding-left: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .帐下拉, .帐回扉页, .帐便笺戳 { transition: none; }
+}
+
+/* ---------------------------------------------------------- 我的动态：长文剪报没配图 → 田字格 */
+/* 缩略图只有一百多像素宽、右边已经有摘要了，所以不放便笺，只写一个大字 */
+/* 没配图的剪报：不留空图位，改成一枚贴在左上角的「分类书签」，
+   整张卡片变成纯文字排版 —— 比空着的图位自然。 */
+.帐剪报.无图 {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 76px;
+}
+
+/* 左边那条竖线是便笺的装订边 */
+.帐剪报.无图::before {
+  content: "";
+  position: absolute;
+  left: 58px;
+  top: 14px;
+  bottom: 14px;
+  width: 1.5px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(207, 79, 57, .35) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+/* 分类书签：一个符号 + 分类名，竖排在左侧 */
+.帐类签 {
+  position: absolute;
+  left: 12px;
+  top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 38px;
+}
+
+/* 只有图标、没有分类名时（本级和一级同名），图标往上提一点，垂直居中 */
+.帐类签.只图 { top: 22px; }
+
+.帐类签图 {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.4px solid rgba(207, 79, 57, .5);
+  border-radius: 50%;
+  background: var(--帐卡纸);
+  font-size: 17px;
+  line-height: 1;
+  color: var(--帐红);
+  transition: transform .4s var(--帐缓);
+}
+
+.帐类签名 {
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--帐墨淡);
+  word-break: break-all;
+}
+
+.帐剪报:hover .帐类签图 { transform: rotate(-8deg) scale(1.06); }
+
+/* 原来的图位在无图时直接不渲染，所以这条规则基本不会用到，
+   保留是为了兼容老 HTML。 */
+.帐剪报图.无图 {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  background: var(--信);
+}
+
+.帐字帖 {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 1.5px solid rgba(207, 79, 57, .55);
+  background:
+    repeating-linear-gradient(90deg, rgba(207, 79, 57, .38) 0 4px, transparent 4px 8px) center / 100% 1px no-repeat,
+    repeating-linear-gradient(0deg, rgba(207, 79, 57, .38) 0 4px, transparent 4px 8px) center / 1px 100% no-repeat,
+    var(--帐卡纸);
+  transform: rotate(3deg);
+  transition: transform .5s var(--帐缓);
+}
+
+.帐字帖 b { font-family: var(--帐楷); font-size: 46px; font-weight: 700; line-height: 1; color: var(--帐墨); }
+.帐剪报:hover .帐字帖 { transform: rotate(0) scale(1.05); }
+.帐字帖注 { font-family: var(--帐楷); font-size: 12.5px; color: var(--帐墨淡); white-space: nowrap; }
+
+/* ============================================================ 手机竖屏（v16）
+   侧栏在 布局.css 里变成了左边拉出的抽屉，平时只露一条 52px 顶条。这里把手帐的那几件跟着改：
+     · 顶条：夏夜配色，和抽屉里的封面一套
+     · 线圈：竖着压在纸中间很怪 → 横过来，钉在顶条和纸页之间，像一本上翻的手帐
+     · 抽屉里选中的书签不再往右插出去，收成一枚纸色圆角签
+     · 纸页的装订阴影从左边挪到上边；留白收窄
+     · 索引贴不换行，横着滑；下拉便签手机上用不了（没有悬停），点进去看二级索引
+   ============================================================ */
+@media (max-width: 760px) and (orientation: portrait) {
+  body.夜空侧栏 .顶条 {
+    background: linear-gradient(90deg, #151c38 0%, #1d2547 60%, #2a2d58 100%);
+    border-bottom: none;
+    color: #f3efe2;
+  }
+  body.夜空侧栏 .顶条名 { font-family: var(--帐楷); letter-spacing: .12em; }
+  body.夜空侧栏 .顶条签 { font-family: var(--帐楷); color: var(--帐金); opacity: 1; }
+  body.夜空侧栏 .顶条头像 { border-radius: 2px; border: 2px solid #fffdf7; transform: rotate(4deg); box-shadow: 0 4px 10px -2px rgba(0, 0, 0, .6); }
+
+  /* 上面 body.夜空侧栏 .侧栏 写了 position: relative，权重比 布局.css 的抽屉高，这里补回 fixed */
+  body.夜空侧栏 .侧栏 { position: fixed; }
+
+  body.夜空侧栏 .导航项.选中 { margin-right: 0; border-radius: 12px; }
+  body.夜空侧栏 .导航项:hover { transform: none; }
+
+  /* 线圈：每 30px 一节，上面的孔打在封面上，下面的孔打在纸上 */
+  body.夜空侧栏 .整页::after {
+    z-index: 55;                 /* 压在顶条（50）上面、抽屉罩（60）下面 */
+    top: 39px;
+    bottom: auto;
+    left: 14px;
+    right: 14px;
+    width: auto;
+    height: 26px;
+    background:
+      radial-gradient(circle at 15px 3px, #0e1328 0 2.6px, transparent 3.2px),
+      radial-gradient(circle at 15px 23px, rgba(80, 60, 30, .45) 0 2.6px, transparent 3.2px),
+      linear-gradient(90deg, transparent 0 11px, #6f7385 11px 12px, #e9ebf2 12px 14px, #b5b9c7 14px 17px, #6f7385 17px 18px, transparent 18px);
+    background-size: 30px 26px;
+    background-repeat: repeat-x;
+  }
+
+  /* 首页是满屏封面图，不是纸，不钉线圈 */
+  body.首屏页 .整页::after { display: none; }
+
+  body.手帐页 .主区 {
+    background-image:
+      radial-gradient(rgba(110, 90, 60, .17) 1px, transparent 1.3px),
+      linear-gradient(180deg, rgba(60, 40, 10, .13), transparent 22px);
+  }
+
+  .帐纸 { padding: 30px 16px 64px; }
+
+  /* 索引贴：一行横着滑，右边渐隐提示后面还有；底线画在背景上，没选中的贴各自补一截 */
+  .帐索引 {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 2px 0;
+    border-bottom: none;
+    background: linear-gradient(var(--帐墨), var(--帐墨)) 0 100% / 100% 2px no-repeat;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+  .帐索引::-webkit-scrollbar { display: none; }
+  .帐索引格 { flex: 0 0 auto; }
+  .帐索引贴 { flex: 0 0 auto; height: 32px; margin-bottom: 0; transform: none; box-shadow: inset 0 -2px 0 var(--帐墨); white-space: nowrap; }
+  .帐索引贴:hover, .分类索引 .帐索引贴:hover { transform: none; }
+  .帐索引贴.当前 { height: 38px; box-shadow: none; }
+  .帐索引贴.当前::after { display: none; }
+  .帐下拉 { display: none; }
+
+  /* 回到扉页的书签小一号，少压一点卡片。高度按「4 个字 + V 形缺口」算，
+     不能只缩比例，否则最后一个字又被切掉。 */
+  .帐回扉页 {
+    right: 10px;
+    width: 28px;
+    height: 112px;
+    padding-top: 10px;
+    padding-bottom: 20px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+}
+
+/* 纸页窄到手机竖屏的宽度：邮戳挪到右上角当水印，标题占满整行 */
+@container 帐纸 (max-width: 480px) {
+  .帐页眉 { grid-template-columns: minmax(0, 1fr); }
+  .帐页眉 > .帐邮戳 { position: absolute; right: -6px; top: -14px; width: 76px; height: 76px; opacity: .55; pointer-events: none; }
+  .帐副题 { font-size: 14.5px; line-height: 1.9; }
+
+  /* 二级索引：上级名字单独一行，贴纸在下面排开 */
+  .帐子索引标 { flex: 0 0 100%; min-width: 0; }
+  .帐子索引 + .帐子索引 { padding-left: 10px; }
+
+  /* 写作足迹：月份只写数字，不然「10月」挤成两行 */
+  .帐足迹表 .月名 small { display: none; }
+
+  /* 撕页日历：年月压一行 */
+  .帐撕页头 { font-size: 9.5px; letter-spacing: 0; white-space: nowrap; }
+  .帐撕页头::before { left: 9px; }
+}
+
+/* ============================================================
+   主页右栏「档案」：只做边框与装饰
+   ------------------------------------------------------------
+   尺寸、字号、间距一律沿用原版（右栏 270px、卡片内边距 22/20/18、
+   借书行 34px、贴纸 12.5px），这里只加：
+     · 阅读档案  牛皮纸 + 双层细框 + 四角折边 + 横线
+     · 目录      白纸双框 + 顶部黄胶带 + 左侧细窄外露页签（无字）
+     · 贴纸      白纸双框 + 顶部粉胶带 + 右侧叠放便签
+   ============================================================ */
+
+/* ---------------------------------------------------------- 阅读档案 */
+.帐借书卡 {
+  padding: 20px 18px 18px;
+  border: 1.5px solid rgba(120, 90, 40, .62);
+  border-radius: 2px;
+  transform: rotate(1.2deg);
+  background:
+    linear-gradient(135deg, #f7edcf 0 46%, rgba(123, 94, 51, .34) 47% 51%, transparent 52%) top left / 22px 22px no-repeat,
+    linear-gradient(225deg, #f7edcf 0 46%, rgba(123, 94, 51, .30) 47% 51%, transparent 52%) top right / 22px 22px no-repeat,
+    linear-gradient(45deg, #f7edcf 0 46%, rgba(123, 94, 51, .30) 47% 51%, transparent 52%) bottom left / 22px 22px no-repeat,
+    linear-gradient(315deg, #f7edcf 0 46%, rgba(123, 94, 51, .30) 47% 51%, transparent 52%) bottom right / 22px 22px no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 33px, rgba(120, 90, 40, .18) 33px 34px) 0 50px / auto repeat,
+    #f0e2c2;
+}
+
+/* 内框：和外框之间留 5px，透出纸色 */
+.帐借书卡::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(120, 90, 40, .34);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.帐借书卡 .帐卡题 {
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid rgba(80, 60, 30, .55);
+}
+
+.帐借书行 dt { color: #7a6646; }
+.帐借书行 dd { color: #2c3e66; }
+
+/* ---------------------------------------------------------- 目录 */
+.帐目录 {
+  overflow: visible;
+  border: 1px solid rgba(120, 105, 80, .28);
+  border-radius: 5px;
+  background: #fffdf8;
+  transform: rotate(-.8deg);
+}
+
+.帐目录::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(124, 107, 77, .15);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* 页签：卡片左边缘外露的细窄米色条，带小孔、不写字 */
+.帐目录::after {
+  content: "";
+  position: absolute;
+  z-index: 9;
+  left: -12px;
+  top: 30px;
+  bottom: 28px;
+  width: 22px;
+  border: 1px solid rgba(128, 111, 78, .26);
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+  background:
+    radial-gradient(circle at 6px 13px, rgba(120, 103, 74, .40) 0 1.2px, transparent 1.5px) 0 0 / 22px 29px repeat-y,
+    #f3ecd8;
+  box-shadow: -1px 2px 4px rgba(82, 63, 34, .10);
+  pointer-events: none;
+}
+
+/* 顶部胶带：参考图是米黄色的，不是薄荷绿 */
+.帐目录 > .帐胶带 {
+  --胶: rgba(240, 219, 140, .82);
+  width: 96px;
+  height: 25px;
+  top: -13px;
+  transform: translateX(-50%) rotate(-4deg);
+}
+
+
+
+/* ---------------------------------------------------------- 贴纸 */
+.帐贴纸卡 {
+  overflow: visible;
+  border: 1px solid rgba(120, 105, 80, .26);
+  border-radius: 5px;
+  background: #fffdf8;
+  transform: rotate(.45deg);
+}
+
+.帐贴纸卡::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(124, 107, 77, .13);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.帐贴纸卡 > .帐胶带 {
+  width: 96px;
+  height: 25px;
+  top: -13px;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+/* 右侧叠放的三张便签：米色、蓝色、粉黄 */
+.帐贴纸卡 > .帐卡便签 {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  box-shadow: 0 3px 8px rgba(82, 63, 34, .12);
+  pointer-events: none;
+}
+
+.帐贴纸卡 > .贴纸便签米 {
+  right: -13px;
+  top: 54px;
+  width: 46px;
+  height: 64px;
+  background: linear-gradient(135deg, #fffbe1, #e6d7ab);
+  transform: rotate(28deg);
+}
+
+.帐贴纸卡 > .贴纸便签蓝 {
+  right: -10px;
+  top: 168px;
+  width: 43px;
+  height: 70px;
+  background: linear-gradient(160deg, #dcecf5, #cfe3ef);
+  transform: rotate(21deg);
+}
+
+.帐贴纸卡 > .贴纸便签叠 {
+  right: -14px;
+  top: 248px;
+  width: 50px;
+  height: 76px;
+  background: linear-gradient(150deg, #f4dc9c 0 33%, #efb9c1 34% 100%);
+  transform: rotate(8deg);
+}
+
+/* 标签压在便签之上 */
+.帐贴纸们 { position: relative; z-index: 2; }
+
+/* 便利贴装饰已按用户要求移除（2026-11-26）：
+   目录卡右后方便签、贴纸卡右侧三张叠放便签都不再显示。
+   模板里的 .目录便签 / .帐卡便签 节点保留但不参与布局，
+   以后要恢复只需把下面这条规则去掉。 */
+.帐目录 > .目录便签,
+.帐贴纸卡 > .帐卡便签 {
+  display: none;
+}

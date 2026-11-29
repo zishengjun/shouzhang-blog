@@ -10,7 +10,11 @@
 预览区要和前台文章页长得一样，所以把前台那两套样式也引进来，
 但用 .预览纸 限定作用域（见 后台.css 里的说明），不影响后台自己的排版。
 {% endcomment %}
-<link rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+{# 手帐拆成了 骨架/版式/动态/文章/安利/收尾 六份（2026-11-30），本页只要这几份；顺序不能改 #}
+<link rel="stylesheet" href="{% 版本 '样式/手帐-骨架.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/手帐-版式.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/手帐-文章.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/手帐-收尾.css' %}">
 {% endblock %}
 
 {% block 主区 %}

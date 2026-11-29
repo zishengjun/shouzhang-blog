@@ -7,7 +7,9 @@
 
 {% block 头部 %}
 {% comment %}账号.css 用了手帐.css 里的变量（--帐红 等），必须先加载手帐.css{% endcomment %}
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+{# 手帐拆成了 骨架/版式/动态/文章/安利/收尾 六份（2026-11-30），本页只要这几份；顺序不能改 #}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-骨架.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-收尾.css' %}">
 <link data-页面样式 rel="stylesheet" href="{% 版本 '样式/账号.css' %}">
 {% endblock %}
 

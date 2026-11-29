@@ -7,7 +7,9 @@
 {% block 页面类型 %}留言簿页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+{# 手帐拆成了 骨架/版式/动态/文章/安利/收尾 六份（2026-11-30），本页只要这几份；顺序不能改 #}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-骨架.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-收尾.css' %}">
 <link data-页面样式 rel="stylesheet" href="{% 版本 '样式/留言板.css' %}">
 {% comment %}手机竖屏把整页转 90°（见 横屏.css 顶部说明）{% endcomment %}
 <link data-页面样式 rel="stylesheet" href="{% 版本 '样式/横屏.css' %}">

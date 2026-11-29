@@ -13,7 +13,10 @@
 
 {% block 头部 %}
 <!-- ?v= 是缓存版本号：改了样式就把它加一，否则浏览器一直用旧 CSS（踩过） -->
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+{# 手帐拆成了 骨架/版式/动态/文章/安利/收尾 六份（2026-11-30），本页只要这几份；顺序不能改 #}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-骨架.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-版式.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-收尾.css' %}">
 {% endblock %}
 
 {% block 脚本 %}
