@@ -1,0 +1,22 @@
+{
+  "name": "zisheng-frontend",
+  "private": true,
+  "description": "站点前端的 React 岛：源码在这里，构建产物进 静态/应用/（浏览器只碰产物）",
+  "type": "module",
+  "scripts": {
+    "build": "node 构建.mjs",
+    "watch": "node 构建.mjs --watch"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{% extends "基页.html" %}
+{% load 版本 %}
+{% comment %}
+================================================================ React 岛的自测页
+
+这个页面只给站长看（视图里判 is_staff），作用是把「岛」这条链路跑通、以后照抄：
+
+  ① 服务端照旧把它当普通 Django 页面渲染（SEO、首屏、表单都还是老样子）
+  ② 想要一块交互的地方，就放一个 <div data-岛="名字" data-数据="数据块id"></div>
+  ③ 数据用 json_script 塞进页面（和聊天页那套一样），岛启动时直接拿，不用再拉一次
+  ④ 页尾引一次 启动.js，它自己去扫 [data-岛]
+
+以后新页面要用岛，就把 ② ③ ④ 这三步搬过去；不想用了，把那个 div 删掉即可，
+不会有任何残留（岛是按需 import 的，页面上没有挂载点就一个字节都不下载）。
+================================================================
+{% endcomment %}
+
+{% block 标题 %}岛的样张 · {{ 站点名 }}{% endblock %}
+{% block 描述 %}React 岛的自测页，只有站长能打开。{% endblock %}
+
+{% block 主区 %}
+<div class="整页">
+  <main class="主区" style="padding:48px 24px">
+    <h1 style="font-size:22px;margin-bottom:8px">React 岛 · 样张</h1>
+    <p style="color:#5b6b78;font-size:14px;line-height:1.9;max-width:560px;margin-bottom:24px">
+      下面这块是 React 渲染的，上面这段仍然是 Django 模板直出的。
+      两套东西共存：内容照旧走服务端渲染，只有需要状态的地方才交给岛。
+    </p>
+
+    {% comment %} ② 挂载点：data-数据 指向下面那个 json_script 的 id {% endcomment %}
+    <div data-岛="岛示例" data-数据="岛示例数据"></div>
+  </main>
+</div>
+
+{% comment %} ③ 数据：服务端先算好，岛首帧就有内容，不会白一下再跳出来 {% endcomment %}
+{{ 岛示例数据|json_script:"岛示例数据" }}
+
+{% comment %} ④ 启动器：页面上没有 [data-岛] 时它什么都不做 {% endcomment %}
+<script type="module" src="{% 版本 '应用/启动.js' %}"></script>
+{% endblock %}

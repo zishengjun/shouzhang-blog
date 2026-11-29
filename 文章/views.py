@@ -2086,6 +2086,42 @@ def 聊天(请求):
     return render(请求, "空间聊天.html", 数据)
 
 
+def 岛测试(请求):
+    """React 岛的自测页 —— 只有站长能打开，作用是把「岛」这条链路跑通。
+
+    为什么单独开一页而不是直接往现成页面里塞：
+        岛还在试水阶段，先在一页没人访问的地方验证「服务端数据 → 挂载 → 交互 → 接口」，
+        出问题不影响任何真实页面。跑顺了再把挂载点搬进需要的页面。
+
+    这一页本身仍然是普通 Django 页面：标题、说明文字都是模板直出的，
+    只有下面那块小票是 React 渲染的 —— 「内容走服务端、交互才用岛」就是这个意思。
+    """
+    from django.http import Http404
+
+    from .models import 聊天消息
+
+    if not 请求.user.is_staff:
+        raise Http404
+
+    今天零点 = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    今日起点 = max(今天零点, _聊天截止())
+
+    数据 = 带通用数据(
+        请求,
+        {
+            "岛示例数据": {
+                "在线人数": _聊天在线人数(),
+                "今日条数": 聊天消息.objects.filter(时间__gte=今日起点).count(),
+                "全部条数": 聊天消息.objects.filter(时间__gte=_聊天截止()).count(),
+                # 岛里那个按钮要调的接口：直接复用聊天页那个 JSON 口子
+                "接口址": reverse("聊天消息"),
+            },
+        },
+    )
+    数据.update(今日手帐抬头())
+    return render(请求, "岛测试.html", 数据)
+
+
 def 聊天消息接口(请求):
     """拉一批消息（JSON）。GET 参数：
 
