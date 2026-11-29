@@ -5,6 +5,10 @@
 {% block 标题 %}{{ 站点名 }} · 欢迎来访{% endblock %}
 {% block 页面类型 %}首屏页 夜空侧栏{% endblock %}
 
+{% comment %}首屏.css 只有首页用得上（2026-11-30 从基页挪过来，量过其余页面 0 条生效）。
+放在「基页样式」块里是为了保持它原来的层叠顺序（原来排在 手帐.css 之前）。{% endcomment %}
+{% block 基页样式 %}<link rel="stylesheet" href="{% 版本 '样式/首屏.css' %}">{% endblock %}
+
 {% block 头部 %}
 <!-- 只借用手帐样式里的「夜空侧栏」，和我的主页同一套侧栏；封面大图不受影响 -->
 <link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">

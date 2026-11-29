@@ -6,15 +6,18 @@
 {% block 描述 %}{{ 文章.摘要 }}{% endblock %}
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
+{% comment %}
+文章里要能放 B 站视频（装了「梦夏手账」扩展时换成自播器），
+那条控制条**直接用放映室那一套 .院控**，样式在 文章.css 里。
+2026-11-30 第 1 层：媒体室.css（与 文章.css 逐字节相同）删了，
+文章.css 也从基页挪到这里自己引 —— 别的页面量下来 0 条生效。
+放在「基页样式」块里是为了保持原来的层叠顺序（原来排在 手帐.css 之前）。
+{% endcomment %}
+{% block 基页样式 %}<link rel="stylesheet" href="{% 版本 '样式/文章.css' %}">{% endblock %}
+
 {% block 头部 %}
 <link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
 <link data-页面样式 rel="stylesheet" href="{% 版本 '样式/账号.css' %}">
-{% comment %}
-文章里要能放 B 站视频（装了「梦夏手账」扩展时换成自播器），
-那条控制条**直接用放映室那一套 .院控**，样式在 文章.css 里
-（基页给每个页面都引了那一份）。2026-11-30 之前这里还多引了一份
-媒体室.css，内容与 文章.css 逐字节相同（MD5 一样），删掉。
-{% endcomment %}
 {% endblock %}
 
 {% block 主区 %}

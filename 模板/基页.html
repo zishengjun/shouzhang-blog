@@ -25,13 +25,29 @@
 {% endcomment %}
 <link rel="stylesheet" href="{% 版本 '样式/基础.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/布局.css' %}">
-<link rel="stylesheet" href="{% 版本 '样式/首屏.css' %}">
-<link rel="stylesheet" href="{% 版本 '样式/文章.css' %}">
+{% comment %}
+2026-11-30 第 1 层「按页拆」：首屏.css / 文章.css 从基页挪到真正用得上的模板里。
+为什么敢挪 —— 不是看类名猜的，是在浏览器里把每份 CSS 的每条选择器都拿去
+querySelector 走了一遍（工具见 截图对比.py 同一套 CDP 手法）：
+    首屏.css   首页 46/48 条生效，其余页面 0/48
+    文章.css   视频 49、emo 3、文章列表 1 条，首页/动态/安利/空间/留言板/照片墙/聊天 全 0
+挂在基页 = 每个页面白下 10KB + 28KB。
+
+★ 这个「基页样式」块的位置很关键：它夹在 布局.css 和 组件.css 中间，
+  为的是让插进来的样式表**保持原来的先后顺序**（原来是 首屏 → 文章 → 组件 → 书 …）。
+  要是写在页面自己的「头部」块里（那在所有这些之后），层叠顺序就变了 ——
+  文章列表页当场差了 0.28%，就是顺序变的锅，不是规则本身。
+{% endcomment %}
+{% block 基页样式 %}{% endblock %}
 <link rel="stylesheet" href="{% 版本 '样式/组件.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/书.css' %}">
 <link rel="stylesheet" href="{% 版本 '样式/鼠标.css' %}">
-{% comment %}全站播放条：样式小、每页都用得上，直接挂在基页。脚本在 body 末尾只加载一次。{% endcomment %}
-<link rel="stylesheet" href="{% 版本 '样式/播放条.css' %}">
+{% comment %}
+全站播放条：没嵌在空间里的页面都挂它。
+空间里那三个应用页（留言板 / 照片墙 / 聊天）是 iframe 嵌进去的，那里本来就画播放条，
+量下来 播放条.css 在这三页 0/105 条生效，所以按 内嵌 判断省掉这 24KB。
+{% endcomment %}
+{% if not 内嵌 %}<link rel="stylesheet" href="{% 版本 '样式/播放条.css' %}">{% endif %}
 {% comment %}横屏.css 只服务那个已删掉的全屏遮罩弹窗，不再加载（2026-11-25）{% endcomment %}
 {% comment %}书.js 必须在 head 里同步加载：翻页方向靠 pagereveal，它在第一次渲染前就触发{% endcomment %}
 <script src="{% 版本 '脚本/书.js' %}"></script>

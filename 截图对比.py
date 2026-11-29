@@ -178,15 +178,50 @@ def 拍(目录, 只=None):
           "emo-桌面.png"}
 
 
+def 算噪声底(甲目录, 乙目录, 输出):
+    """拿两遍「同一个状态」的截图，量出每页自己的噪声（装饰光点、时间文字、随机内容）。
+    存成 JSON 之后，比() 会按「这页自己的噪声 × 2.5」当门槛 ——
+    否则统一的 0.15% 会把空间页上那些会飘的小光点当成回归。"""
+    from PIL import Image, ImageChops
+
+    底 = {}
+    for 名 in sorted(os.listdir(甲目录)):
+        乙径 = os.path.join(乙目录, 名)
+        if not (名.endswith(".png") and not 名.startswith("差异-") and os.path.exists(乙径)):
+            continue
+        甲 = Image.open(os.path.join(甲目录, 名)).convert("RGB")
+        乙 = Image.open(乙径).convert("RGB")
+        if 甲.size != 乙.size:
+            底[名] = 1.0
+            continue
+        差 = ImageChops.difference(甲, 乙)
+        直方 = 差.point(lambda v: 255 if v else 0).convert("L").histogram()
+        底[名] = sum(直方[1:]) / (甲.size[0] * 甲.size[1])
+    with open(输出, "w", encoding="utf-8") as 文件:
+        json.dump(底, 文件, ensure_ascii=False, indent=1, sort_keys=True)
+    print("噪声底写好了:", 输出, "共 %d 页，最大 %.4f%%"
+          % (len(底), max(底.values(), default=0) * 100))
+
+
+def 读底(路径=None):
+    路径 = 路径 or os.path.join(根目录, "_基准", "噪声底.json")
+    if not os.path.exists(路径):
+        return {}
+    with open(路径, encoding="utf-8") as 文件:
+        return json.load(文件)
+
+
 def 比(甲目录, 乙目录, 阈值=0.0015, 只=None):
     """逐张比像素。阈值是"差异占比"：0.0015 ≈ 1440×900 里的 1900 个像素。
     实测噪声底：非随机页最坏 0.1%（页面角落的时间/计数会变），
     所以放到 0.15%；超过就当回事，把差异图存到 乙目录/差异-*.png。"""
     from PIL import Image, ImageChops
 
-    甲们 = sorted(f for f in os.listdir(甲目录) if f.endswith(".png"))
+    甲们 = sorted(f for f in os.listdir(甲目录)
+              if f.endswith(".png") and not f.startswith("差异-"))
     if 只:
         甲们 = [f for f in 甲们 if f.split("-")[0] in 只]
+    底 = 读底()
     问题 = 0
     跳过 = 0
     for 名 in 甲们:
@@ -216,15 +251,17 @@ def 比(甲目录, 乙目录, 阈值=0.0015, 只=None):
         直方 = 差.point(lambda v: 255 if v else 0).convert("L").histogram()
         变了 = sum(直方[1:])
         占比 = 变了 / (甲.size[0] * 甲.size[1])
-        标 = "❌" if 占比 > 阈值 else "✅"
-        if 占比 > 阈值:
+        本页阈值 = max(阈值, 底.get(名, 0) * 2.5)
+        标 = "❌" if 占比 > 本页阈值 else "✅"
+        if 占比 > 本页阈值:
             问题 += 1
             存 = os.path.join(乙目录, "差异-" + 名)
             差.point(lambda v: 255 if v else 0).convert("RGB").save(存)
-            print("%s %s  差异 %.4f%% 区域 %s  差异图 %s"
-                  % (标, 名, 占比 * 100, 框, os.path.basename(存)))
+            print("%s %s  差异 %.4f%%（本页门槛 %.4f%%）区域 %s  差异图 %s"
+                  % (标, 名, 占比 * 100, 本页阈值 * 100, 框, os.path.basename(存)))
         else:
-            print("%s %s  差异 %.4f%%（噪声级）区域 %s" % (标, 名, 占比 * 100, 框))
+            print("%s %s  差异 %.4f%%（噪声级，门槛 %.4f%%）区域 %s"
+                  % (标, 名, 占比 * 100, 本页阈值 * 100, 框))
     print("\n有问题的 %d 张 / 共 %d 张（跳过随机页 %d 张）" % (问题, len(甲们), 跳过))
     return 问题
 
@@ -236,6 +273,12 @@ def 主函数():
     for 参 in sys.argv[1:]:
         if 参.startswith("只="):
             只 = [x for x in 参[2:].split(",") if x]
+    if 命令 == "算底":
+        甲 = sys.argv[2]
+        乙 = sys.argv[3]
+        出 = sys.argv[4] if len(sys.argv) > 4 else os.path.join(根目录, "_基准", "噪声底.json")
+        算噪声底(甲, 乙, 出)
+        return 0
     if 命令 == "拍":
         目录 = sys.argv[2] if len(sys.argv) > 2 else "_基准/改前"
         return 0 if 拍(目录, 只) else 1
