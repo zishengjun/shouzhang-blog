@@ -1280,6 +1280,14 @@ class 空间应用(models.Model):
 
     类型选项 = [("静态", "静态（前端文件）"), ("服务", "服务（要跑进程）"), ("未做", "还没做")]
 
+    # 内置应用（2026-11-30 从 前台地址() 里那本局部字典提上来）：
+    # 留言板 / 照片墙 / 聊天 不是第三方文件，是站内的真页面 —— 要读写数据库、
+    # 要认人、要按 30 天清，纯前端包做不到。
+    # 字典是「键 → 路由名」，两个名字目前碰巧一样，但含义不同，还是分两栏。
+    # 为什么提到类上：#后台要认它们（只能下架不能删），前台要认它们（指向站内页面），
+    # 两处各写一份迟早对不上。
+    内置路由 = {"留言板": "留言板", "照片墙": "照片墙", "聊天": "聊天"}
+
     键 = models.CharField("应用键", max_length=40, unique=True,
                           help_text="唯一标识，创建后不要改：用户「已装」记录存的就是它")
     名 = models.CharField("名字", max_length=40)
@@ -1354,6 +1362,16 @@ class 空间应用(models.Model):
         """服务类应用的项目目录（frp-blog 体系的 -Dir）。"""
         return os.path.join("F:\\空间应用", self.键)
 
+    def 是内置(self):
+        """站内真页面撑起来的应用（见 内置路由）。
+
+        这类应用后台只许下架、不许删：删掉的是数据里这一行，而撑着它的
+        路由、模板都还在代码里，键一没，前台 内置路由 就对不上，
+        装过的人袋里那张纸也全断。下架已经能把商店里那张纸收走，
+        效果对外人看是一样的，所以没必要留一个只添乱的「删」。
+        """
+        return self.键 in self.内置路由
+
     def 前台地址(self):
         """iframe 该指向哪。空串 = 还没做（前台画白纸）。"""
         from django.conf import settings
@@ -1362,15 +1380,10 @@ class 空间应用(models.Model):
         if not self.上架:
             return ""
 
-        # 内置应用（2026-11-26）：留言板 / 照片墙不是第三方文件，
-        # 是站内的真页面。它们要读写数据库、要审核、要登录，
-        # 塞进静态文件里做不到，所以单独认一下键名。
-        # 为什么按「键」认而不是加一个新类型：
-        #   这两个应用已经在数据库里了（类型=未做），加类型要迁移 + 改后台下拉；
-        #   按键认一行就够了。以后再加内置应用，往这张表里加一条。
-        内置 = {"留言板": "留言板", "照片墙": "照片墙"}
-        if self.键 in 内置:
-            return reverse(内置[self.键])
+        # 内置应用：指向站内页面，不走静态文件/服务那两条路。
+        # 名单在类属性 内置路由 里，后台也读同一份（见 是内置）。
+        if self.是内置():
+            return reverse(self.内置路由[self.键])
 
         if self.类型 == "静态":
             if self.来源 == "包" and self.入口文件:
@@ -1762,6 +1775,231 @@ class 照片(models.Model):
 
     def 图址(self):
         return self.图片.url if self.图片 else ""
+
+
+# ================================================================ 网站空间：聊天（2026-11-29）
+#
+# 两样东西：谁此刻在线（心跳表），和所有说过的话（消息表）。
+#
+# 为什么只做一张消息表、用「接收者」区分大厅和私聊：
+#   大厅 = 接收者为空；私聊 = 接收者是某个人。一张表既能查大厅
+#   （接收者__isnull=True），也能查两个人之间的往来
+#   （(发送者=甲,接收者=乙) 或 (发送者=乙,接收者=甲)），
+#   不用再建「房间」表，也不会出现「房间还在、消息没了」的半截状态。
+#
+# 为什么只留 30 天（用户定的：聊天信息不是永久的）：
+#   聊天是即时的，旧消息留着只占地方。真正动手删的地方在视图里 ——
+#   每次来拉消息顺手清一次（用缓存节流，不会每条都删）；
+#   查询那一侧再按时间兜一层，就算清理没轮到，前台也看不到过期的。
+聊天保留天数 = 30
+
+
+class 聊天在线(models.Model):
+    """谁此刻在聊天里。
+
+    只有一行一个人：每拉一次消息就把心跳往前推，不追加记录。
+    「在线」的判定是「心跳在最近几分钟内」，不写死在表里 —— 人走了
+    不用谁去注销，时间一过自然就不算在线了。
+    """
+
+    账号 = models.OneToOneField(
+        User, on_delete=models.CASCADE, primary_key=True, verbose_name="账号")
+    心跳 = models.DateTimeField("最后活动", db_index=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "聊天在线"
+
+    def __str__(self):
+        return self.账号.username
+
+
+class 聊天消息(models.Model):
+    """聊天里的一句话（可以带一张图）。
+
+    接收者为空 = 公共大厅，登录的人都能看见；
+    有接收者 = 只在这两个人之间，别人既看不到也搜不到。
+    """
+
+    发送者 = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="发出的聊天",
+        verbose_name="发送者")
+    接收者 = models.ForeignKey(
+        User, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="收到的聊天", verbose_name="接收者",
+        help_text="留空 = 公共大厅；选了人 = 只给他一个人看的私聊")
+    内容 = models.TextField("内容", max_length=500, blank=True, default="")
+    # 加急（用户 2026-11-29 定的）：发的时候勾一下，这句话就在会话里**置顶**
+    # 显示，一直挂在消息流最上面，直到它自己过期或被取消。
+    加急 = models.BooleanField(
+        "加急", default=False,
+        help_text="勾上 = 这句话在会话里置顶（用户说的「加急发送就是置顶」）")
+    图片 = models.ImageField(
+        "图片", upload_to="聊天/%Y%m/", blank=True, null=True,
+        help_text="一条消息最多带一张图。只发图不写字也行")
+    时间 = models.DateTimeField("时间", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "聊天消息"
+        ordering = ["时间"]
+        indexes = [
+            models.Index(fields=("接收者", "时间"), name="聊天_接收_时间"),
+            models.Index(fields=("发送者", "时间"), name="聊天_发送_时间"),
+        ]
+
+    def __str__(self):
+        return "%s：%s" % (self.发送者.username, (self.内容 or "（图片）")[:20])
+
+    def 摘要(self):
+        """列表里那一行预览文字。只有图没写字时给一句「[图片]」。"""
+        if self.内容:
+            return self.内容
+        return "[图片]" if self.图片 else ""
+
+    def 给前台(self, 观看者):
+        """这条消息交给前端的样子。
+
+        时间由后端按站点时区算好再发：浏览器时区五花八门，
+        交给前端自己格式化的话，同一个消息在不同电脑上会显示成不同钟点。
+        """
+        return {
+            "id": self.pk,
+            "谁": self.发送者.username,
+            "谁id": self.发送者_id,
+            "是我": bool(观看者 and 观看者.is_authenticated
+                       and self.发送者_id == 观看者.pk),
+            "内容": self.内容 or "",
+            "图": self.图片.url if self.图片 else "",
+            "加急": bool(self.加急),
+            "时": self.时间.strftime("%H:%M"),
+            "日": self.时间.strftime("%Y-%m-%d"),
+            "摘要": self.摘要(),
+        }
+
+
+class 聊天存根(models.Model):
+    """我把某一句收藏起来了（用户说的「存根就是收藏这句话」）。
+
+    为什么直接指向消息、而不是存一份文字快照：
+        用户要求「存根也是 30 天内消失」—— 跟消息同一条命。
+        指向消息，消息被清掉时存根跟着级联删除，正好对上；
+        存快照反而会让它比消息活得久。
+
+    为什么一个人同一条只能存一次：
+        按钮是「存入 / 已存」两种状态来回切的，重复插会冒出重复的存根。
+    """
+
+    用户 = models.ForeignKey(User, on_delete=models.CASCADE,
+                             related_name="聊天存根", verbose_name="收藏的人")
+    消息 = models.ForeignKey(聊天消息, on_delete=models.CASCADE,
+                             related_name="存根们", verbose_name="被收藏的话")
+    时间 = models.DateTimeField("收藏时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "聊天存根"
+        ordering = ["-时间"]
+        constraints = [
+            models.UniqueConstraint(fields=["用户", "消息"], name="一人一条只存一次"),
+        ]
+
+    def __str__(self):
+        return "%s 存了 %d" % (self.用户.username, self.消息_id)
+
+
+class 聊天好友(models.Model):
+    """手动加进左栏的人（「加好友」那个 ＋ 按钮）。
+
+    为什么要有这张表：
+        「大厅」和「站长」是白给的；跟我单独说过话的人会自动冒出来。
+        剩下那些**还没聊过、但我想留着**的人（比如以后想找的某个账号），
+        没有这张表就只能等他先开口，等于加不了好友。
+
+    这里的「好友」不做双向确认 —— 个人站就几个人，能做到「我把他放进我的列表」
+    已经够用；对方那边不用知道我加了他（跟私聊一样，他收到消息自然看见）。
+    """
+
+    用户 = models.ForeignKey(User, on_delete=models.CASCADE,
+                             related_name="聊天好友们", verbose_name="我")
+    对方 = models.ForeignKey(User, on_delete=models.CASCADE,
+                             related_name="被加为聊天好友", verbose_name="好友")
+    时间 = models.DateTimeField("加好友的时间", auto_now_add=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "聊天好友"
+        ordering = ["时间"]
+        constraints = [
+            models.UniqueConstraint(fields=["用户", "对方"], name="一人只加一次好友"),
+        ]
+
+    def __str__(self):
+        return "%s ↔ %s" % (self.用户.username, self.对方.username)
+
+
+class 聊天好友申请(models.Model):
+    """加好友要对方点「同意」才算数（用户 2026-11-29 要求）。
+
+    流程：
+        甲点「加好友」→ 生成一条「待处理」申请
+        乙在「好友」面板顶部看到它 → 点「同意」→ 双方列表里都出现对方
+                                       点「拒绝」→ 状态标成拒绝，双方都不出现
+
+    为什么保留拒绝的记录而不是直接删：
+        乙拒绝之后甲要能看出「被拒了」，否则他再点一次又生成一条，来回刷。
+        有记录就能提示「对方还没同意」，不会重复打扰。
+
+    为什么要 unique(申请人, 接收人)：
+        同一个人对同一个人只能有一条申请，同意/拒绝之后也可以用
+        update_or_create 复用这一条，不会越攒越多。
+    """
+
+    状态选项 = [
+        ("待处理", "待处理"),
+        ("同意", "已同意"),
+        ("拒绝", "已拒绝"),
+    ]
+
+    申请人 = models.ForeignKey(User, on_delete=models.CASCADE,
+                              related_name="发出的聊天好友申请", verbose_name="申请人")
+    接收人 = models.ForeignKey(User, on_delete=models.CASCADE,
+                              related_name="收到的聊天好友申请", verbose_name="接收人")
+    状态 = models.CharField("状态", max_length=4, choices=状态选项, default="待处理")
+    时间 = models.DateTimeField("申请时间", auto_now=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "聊天好友申请"
+        ordering = ["-时间"]
+        constraints = [
+            models.UniqueConstraint(fields=["申请人", "接收人"],
+                                    name="一对人只留一条申请"),
+        ]
+
+    def __str__(self):
+        return "%s 申请加 %s（%s）" % (self.申请人.username, self.接收人.username, self.状态)
+
+
+class 聊天已读(models.Model):
+    """每个会话我读到哪一条了（左栏「未打印」靠它算）。
+
+    为什么记「读到第几条 id」而不是「读过的时间」：
+        消息 id 是自增的，比时间稳 —— 两个人同一秒发消息、或者服务器时间
+        往回跳一下，用时间判断未读就会算错，用 id 不会。
+
+    房间：大厅写 "public"，私聊写 "u<对方账号 id>"，和前端会话键一一对应。
+    """
+
+    用户 = models.ForeignKey(User, on_delete=models.CASCADE,
+                             related_name="聊天已读", verbose_name="我")
+    房间 = models.CharField("会话", max_length=16)
+    最后读到 = models.BigIntegerField("读到的消息 id", default=0)
+    时间 = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "聊天已读"
+        constraints = [
+            models.UniqueConstraint(fields=["用户", "房间"], name="一人一个会话一条已读"),
+        ]
+
+    def __str__(self):
+        return "%s @ %s → %d" % (self.用户.username, self.房间, self.最后读到)
 
 
 # ================================================================ 手账自由排版

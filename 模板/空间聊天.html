@@ -1,0 +1,337 @@
+{% extends "基页.html" %}
+{% load 版本 %}
+{% load static %}
+
+{% block 标题 %}聊天 · {{ 站点名 }}{% endblock %}
+{% block 描述 %}纸带聊天房：登录以后就能进来，和大家一起说话。{% endblock %}
+{% block 页面类型 %}聊天页{% endblock %}
+
+{% block 头部 %}
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/聊天.css' %}">
+{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+================================================================ 聊天（空间里的纸带日志房）
+
+视觉照用户给的模板 D:\wb\2026-11-26-10-29-15\日志机.html 搬过来：
+  顶栏 / 左栏 / 日志机 + 纸带 + 卡片区 / 输入条 / 右栏，画布 1440×810。
+
+和模板的差别只有「数据从哪来」和几处必须改的文案：
+  · 会话列表、消息、在线人数全部来自数据库（不是 localStorage 的演示数据）
+  · 大厅 = 所有人一起聊；点左栏的人名 = 只有你们俩能看见的私聊
+  · 没登录：输入条换成「去登录」，卡片区中间写一句为什么
+  · 消息只留 30 天，左栏底部明写这件事
+
+这个页面在空间里是 iframe 嵌进「纸」里的（视图给了 内嵌=True），
+所以基页不会套侧栏；它自己整张画布靠 聊天.js 等比缩放到纸面大小。
+{% endcomment %}
+
+<div class="聊天房" id="聊天房" data-保留天数="{{ 保留天数 }}" data-字数上限="{{ 字数上限 }}" data-在线人数="{{ 在线人数 }}">
+<div id="画布">
+
+  {% comment %} 图标库（id 用中文，和模板一致） {% endcomment %}
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="图标_指南针" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#d8b46a"/><circle cx="12" cy="12" r="9" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M15 9l-2.2 4.8L8 16l2.2-4.8L15 9Z" fill="#16304a"/></symbol>
+    <symbol id="图标_存根夹" viewBox="0 0 24 24"><path d="M4 8h16v12H4V8Z" fill="#fff"/><rect x="9" y="4" width="6" height="5" rx="1" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M4 13h16" stroke="#b04a32" stroke-width="1.4"/></symbol>
+    <symbol id="图标_房子" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10H3V11Z" fill="#fff"/><path d="M9 21v-6h6v6" fill="#b04a32"/></symbol>
+    <symbol id="图标_人像" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="#fff"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="#fff"/></symbol>
+    <symbol id="图标_下箭" viewBox="0 0 16 20"><path d="M8 2v12M3 10l5 5 5-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs></svg>
+
+  <!-- ① 顶栏 -->
+  <header id="顶栏">
+    <div id="标志">emo<span class="方块">FM</span><span class="数">520</span></div>
+    <div id="导航胶囊">纸带聊天房</div>
+    <div id="状态条">
+      <span>记录中</span>
+      <span>在线 <b id="在线人数">{{ 在线人数 }}</b> 人</span>
+      <span>留 <b>{{ 保留天数 }}</b> 天</span>
+    </div>
+    {% comment %}
+    这一格原来是模板里的「黄点 → 箭头」进度条（日志机在打印时表示走到哪一格）。
+    聊天里没有「打印进度」这回事，留着只是三个没含义的装饰，2026-11-29 撤掉。
+    {% endcomment %}
+    <div id="顶钮组">
+      <button class="顶钮" id="存根钮" type="button" style="background:var(--砖红)"
+              title="存根：我收藏的话"><svg viewBox="0 0 24 24"><use href="#图标_存根夹"/></svg>存根</button>
+      {% if 登录了 %}
+      <a class="顶钮" id="记录按钮" href="{% url '我的账户' %}" target="_top"
+         title="我的账户"><svg viewBox="0 0 24 24"><use href="#图标_人像"/></svg>我的</a>
+      {% else %}
+      <a class="顶钮" id="记录按钮" href="{{ 登录址 }}?下一步={% url '聊天' %}" target="_top"
+         title="登录以后才能说话"><svg viewBox="0 0 24 24"><use href="#图标_指南针"/></svg>登录</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- ② 左侧栏：好友 -->
+  <aside class="面板" id="左栏">
+    {% comment %}
+    手机版这一行（桌面隐藏）：左边「好友」、右边「未打印」，点一下弹出对应的列表。
+    之前是两行横条一直摊着，把消息区挤掉一百多像素，看着很乱（用户 2026-11-29 指出）。
+    {% endcomment %}
+    <div id="手机条">
+      <button class="手机钮" id="好友钮" type="button">
+        <span class="手图标">人</span>好友<b class="手数" id="好友数手机"></b><span class="手箭">▾</span>
+      </button>
+      <button class="手机钮" id="未打印钮" type="button">
+        <span class="手图标 急">急</span>未打印<b class="手数" id="未打印数手机"></b><span class="手箭">▾</span>
+      </button>
+    </div>
+
+    <div class="栏题 带钮">
+      <span class="栏题字">好友</span>
+      <span class="栏数" id="好友数"></span>
+      <button id="加好友按钮" type="button" title="加一个人到列表里">＋</button>
+    </div>
+    <div class="分隔线"></div>
+    <div id="会话表">
+      {% for 申 in 好友申请们 %}
+      <div class="申请条" data-申请="{{ 申.id }}">
+        <span class="申请头像">{{ 申.谁|slice:":1" }}</span>
+        <span class="申请文"><b>{{ 申.谁 }}</b> 想加你好友</span>
+        <button class="申请钮 准" type="button" data-动作="同意">同意</button>
+        <button class="申请钮" type="button" data-动作="拒绝">拒绝</button>
+      </div>
+      {% endfor %}
+      {% for 会话 in 会话们 %}
+      <div class="好友条{% if 会话.键 == 'public' %} 选中 大厅{% endif %}{% if 会话.置顶 %} 置顶{% endif %}{% if 会话.好友 %} 是好友{% endif %}"
+           data-键="{{ 会话.键 }}" data-对方="{{ 会话.对方id }}" data-名="{{ 会话.名 }}"
+           role="button" tabindex="0">
+        <div class="好友头像" style="background:{{ 会话.色 }}">{{ 会话.符号 }}</div>
+        <div class="好友信息">
+          <div class="好友名行">
+            <span class="好友名">{{ 会话.名 }}</span>
+            {% if 会话.置顶 %}<span class="钉">置顶</span>{% endif %}
+            {% if 会话.好友 %}<span class="钉 好友钉">好友</span>{% endif %}
+          </div>
+          <div class="好友预览">{{ 会话.预览 }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <p class="左空">登录以后，这里会排着「大厅」和「站长」。点谁的名字，就跟谁说话。</p>
+      {% endfor %}
+    </div>
+
+    {% comment %}
+    左栏「未打印」：
+      加急排最前，然后是别人发来、我还没读到的话。
+      用户 2026-11-29：「加急和新消息都是改成未打印，只是加急在最前面而已」。
+      条数多了：这块自己有上限、内部滚动，标题右边标总数，
+      不会把下面的「这条纸带」挤出左栏（一多就撑破是上一版的毛病）。
+    {% endcomment %}
+    <div class="栏题" id="未打印题">
+      <span class="栏题字">未打印</span>
+      <span class="栏数" id="未打印数"></span>
+    </div>
+    <div class="分隔线"></div>
+    <div id="未打印表">
+      {% for 条 in 未打印们 %}
+      <div class="提醒条{% if 条.加急 %} 是加急{% endif %}" data-键="{{ 条.键 }}"
+           {% if 条.消息 %}data-消息="{{ 条.消息 }}"{% endif %}
+           data-名="{{ 条.名 }}" role="button" tabindex="0">
+        {% if 条.加急 %}<span class="提醒签">加急</span>{% else %}<span class="提醒数">{{ 条.数 }}</span>{% endif %}
+        <span class="提醒谁">{{ 条.谁 }}</span>
+        <span class="提醒文">{{ 条.摘要 }}</span>
+      </div>
+      {% empty %}
+      <p class="提醒空">都打印过了。</p>
+      {% endfor %}
+    </div>
+
+    <div class="栏题" id="说明题">这条纸带</div><div class="分隔线"></div>
+    <div class="留话">
+      <p>大厅谁都看得见；点人名 = 只跟他一个人说。</p>
+      <p>勾「加急」发出去的话会挂在上面「加急」里。</p>
+      <p>聊天只留 <b>{{ 保留天数 }}</b> 天，过期的自动清掉（存根也是）。</p>
+    </div>
+  </aside>
+  {% comment %} 手机版弹层的遮罩：点空白处收起 {% endcomment %}
+  <div id="手机遮罩"></div>
+
+  {% comment %}
+  表情面板：点「表情」弹出，选一个就插到输入框光标处。
+  表情本身放在 聊天.js 里的一张表里（不用 GIF、不用外部资源，纯字符，
+  连不上外网也能用）。只发一两个表情的消息会显示成大号表情（见 .大写表情）。
+
+  2026-11-30 改版（用户：ui 格格不入、还跑到那边去了）：
+    · 位置：原来 CSS 里写死 left:283px，弹在消息区左边、压着输入框；
+      现在贴在「表情」按钮正上方，位置由 聊天.js 现量（见 摆表情面板）。
+    · 版式：抽屉头（题 + 副 + ×）+ 一条虚线 + 分类行 + 表情格，
+      和「存根 / 加好友」那两个抽屉同一套纸面语言，不再是一张飘着的浅色浮卡。
+  {% endcomment %}
+  <div id="表情面板" hidden>
+    <div class="表头">
+      <span class="表题">表情</span>
+      <span class="表副">点一个就插到光标处</span>
+      <button id="关表情" type="button" title="收起">×</button>
+    </div>
+    <div class="表分类" id="表情分类"></div>
+    <div id="表情格"></div>
+  </div>
+
+  <!-- ③ 中间主区 -->
+  <main class="面板" id="主区">
+    <div id="主区头">
+      <div class="栏题" id="主区标题">大厅</div>
+      <div id="记录状态"><span class="红点"></span><span id="记录文字">日志机待机中</span></div>
+    </div>
+
+    <section id="日志机区">
+      <div id="机身">
+        <span class="机身螺丝 左上"></span><span class="机身螺丝 右上"></span>
+        <span class="机身螺丝 左下"></span><span class="机身螺丝 右下"></span>
+        <div id="机身铭牌">
+          <span class="牌名">纸带聊天房</span>
+          <span class="牌副">PAPER TAPE · PT-05</span>
+        </div>
+        <div id="机身序列">SER. 05-2913</div>
+        <span class="方钮 灯"></span><span class="方钮 按"></span>
+        <div id="出纸口">
+          <span class="滚轴 左"></span><span class="滚轴 右"></span>
+          <div id="刻度带"></div><div class="走纸光"></div>
+          <div class="出纸槽"></div><div class="内影"></div>
+        </div>
+        <div id="机身散热"></div>
+      </div>
+
+      {% comment %} 连续走动的纸带：里面是最近几条消息的摘要，新消息来了就吐一格 {% endcomment %}
+      <div id="纸带"><div id="纸带卷"></div></div>
+      <div id="出纸唇"></div>
+
+      <div id="提示卡">
+        <span class="数字标" id="数字标">1</span>
+        <div class="大标题" id="提示卡标题">大厅 | 待机 | 纸带匀速走动中</div>
+        <div class="说明" id="提示卡说明">敲一句话，日志机会把它打在纸带上，再回你一帧回执。</div>
+      </div>
+    </section>
+
+    {% comment %} 对话流：一条消息一张复古日志纸卡，左右区分说话的人 {% endcomment %}
+    <section id="卡片区"><div id="对话卷"></div></section>
+    <div id="卡片区顶影"></div>
+
+    <button id="回到最新" title="滚到最新一条">↓ 回到最新</button>
+
+    {% if 登录了 %}
+    <div id="输入条">
+      <textarea id="日志输入" rows="1" maxlength="{{ 字数上限 }}"
+                placeholder="敲一句话，按 Enter 发出去…"></textarea>
+      <button id="照片按钮" title="发一张图片（GIF 也能动，也可以直接粘贴或拖进来）">照片</button>
+      <input type="file" id="照片选择" accept="image/*" hidden>
+      <button id="表情按钮" type="button" title="表情">表情</button>
+      <span id="加急框" role="checkbox" tabindex="0" aria-checked="false"
+            title="勾上 = 这句话置顶在会话最上面"></span><span id="加急字">加急</span>
+      <button id="送入按钮">发送</button>
+    </div>
+    {% else %}
+    <div id="登录条">
+      <p>登录以后才能说话。</p>
+      <a class="登录钮" href="{{ 登录址 }}?下一步={% url '聊天' %}" target="_top">去登录</a>
+      <a class="注册钮" href="{{ 注册址 }}" target="_top">注册</a>
+    </div>
+    {% endif %}
+  </main>
+
+  <!-- ④ 右侧栏：在线的人 + 统计 -->
+  <aside class="面板" id="右栏">
+    <div class="栏题">在线</div><div class="分隔线"></div>
+    <div id="在线表">
+      {% for 人 in 在线们 %}
+      <button class="在线卡" type="button" data-对方="{{ 人.id }}">
+        <span class="点"></span><span class="名">{{ 人.名 }}</span>
+        {% if 人.id == 我id %}<span class="我标">是我</span>{% endif %}
+      </button>
+      {% empty %}
+      <p id="在线空">此刻只有你在这间屋子里。等一会儿，也许有人来。</p>
+      {% endfor %}
+    </div>
+
+    <div class="栏题" id="统计题">聊天统计</div><div class="分隔线"></div>
+    <div id="统计表">
+      <div class="统计行"><span>今日</span><span class="数" id="数_今日">{{ 今日条数 }}</span></div>
+      <div class="统计行"><span>在线</span><span class="数" id="数_在线">{{ 在线人数 }}</span></div>
+      <div class="统计行"><span>全部</span><span class="数" id="数_全部">{{ 全部条数 }}</span></div>
+    </div>
+    {% comment %}
+    「留多久」不是倒计时，是规则：每条消息各自存 {{ 保留天数 }} 天。
+    所以下面再单独给一行真实的倒计时 —— 最早那条还剩几天到期。
+    刚发的那条永远还是满 {{ 保留天数 }} 天，越早的越少。
+    {% endcomment %}
+    <div class="留法" id="留法">
+      <p class="留法行"><span>每条存</span><b>{{ 保留天数 }} 天</b></p>
+      <p class="留法行 淡" id="最早行">{% if 最早剩天 %}最早一条还剩 <b>{{ 最早剩天 }}</b> 天{% else %}还没有话存着{% endif %}</p>
+    </div>
+  </aside>
+
+  <div id="提示条"></div>
+  {% comment %}
+  CSRF：发消息那条接口是 POST，必须带令牌。这个隐藏表单顺便让 Django
+  把 csrftoken 写进 cookie —— 聊天.js 就是从 cookie 里读它放进请求头的。
+  没有它，第一次进来的人发消息会拿到 403（自测时踩到）。
+  {% endcomment %}
+  <div hidden>{% csrf_token %}</div>
+  <div id="照片灯箱">
+    <button id="关灯箱" title="关闭">×</button>
+    <img id="灯箱图" alt="放大的照片">
+    <div class="灯箱注" id="灯箱注">点击任意处关闭</div>
+  </div>
+  <div id="快捷键说明">Enter 发送 · Shift+Enter 换行<br>勾「加急」发的话会置顶 · 点 ★ 存入存根</div>
+
+  {% comment %}
+  存根面板：我收藏的那些话（用户：存根就是收藏这句话，也是 30 天内消失）。
+  版式借用模板原来那套「档案抽屉」：.记头 / .记搜索行 / .记主体 / .记条目。
+  {% endcomment %}
+  <div id="存根遮罩"></div>
+  <div id="存根面板">
+    <div class="记头">
+      <div class="记题">存根 · 我收藏的话</div>
+      <div class="记副" id="存根统计">共 0 条</div>
+      <button id="关存根" type="button" title="关闭">×</button>
+    </div>
+    <div class="记搜索行">
+      <input id="存根搜索" placeholder="搜索收藏的正文或人名…">
+      <span class="记提示">聊天只留 30 天，存根到点也一起清掉</span>
+    </div>
+    <div class="记主体">
+      <div id="存根列表"></div>
+    </div>
+  </div>
+
+  {% comment %} 加好友面板：列出现有账号，点一下就加进左栏 {% endcomment %}
+  <div id="找人遮罩"></div>
+  <div id="找人面板">
+    <div class="记头">
+      <div class="记题">加好友 · 从这些人里挑</div>
+      <div class="记副" id="找人统计">共 0 人</div>
+      <button id="关找人" type="button" title="关闭">×</button>
+    </div>
+    <div class="记搜索行">
+      <input id="找人搜索" placeholder="输入名字找…">
+      <span class="记提示">站长已经排在最上面，不用加</span>
+    </div>
+    <div class="记主体">
+      <div id="找人列表"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+{% comment %}
+初始数据：大厅最近的消息和会话列表由服务端直接渲进页面，
+省掉打开时那一次「白纸 → 消息」的闪动。
+json_script 会把 </script> 之类的东西转义掉，不怕消息里带尖括号。
+{% endcomment %}
+{{ 大厅消息们|json_script:"大厅消息" }}
+{{ 会话们|json_script:"会话数据" }}
+{{ 在线们|json_script:"在线名单" }}
+{{ 未打印们|json_script:"未打印数据" }}
+{{ 好友申请们|json_script:"好友申请数据" }}
+{{ 存根id们|json_script:"存根数据" }}
+<script type="application/json" id="聊天接口">{"取": "{% url '聊天消息' %}", "发": "{% url '聊天发送' %}", "存根": "{% url '聊天存根' %}", "好友": "{% url '聊天好友' %}", "申请": "{% url '聊天好友申请' %}", "找人": "{% url '聊天找人' %}"}</script>
+<script type="application/json" id="聊天身份">{"登录了": {% if 登录了 %}true{% else %}false{% endif %}, "我id": {{ 我id }}, "我名": "{{ 我 }}", "站长id": {{ 站长id }}}</script>
+{% endblock %}
+
+{% block 脚本 %}
+<script data-页面脚本 src="{% 版本 '脚本/聊天.js' %}"></script>
+{% endblock %}

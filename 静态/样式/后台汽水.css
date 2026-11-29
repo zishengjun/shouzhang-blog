@@ -1905,3 +1905,23 @@ body.拖排序中 { user-select: none; -webkit-user-select: none; cursor: grabbi
   .编排柄 { display: none; }        /* 手机上来点地方给名字输入框 */
   .编排键 { display: none; }        /* 键名是给站长看门道的，手机上先让位 */
 }
+
+/* ================================================================ 空间应用：行内改名（2026-11-29）
+ * .歌单改名 是给歌单那种窄栏做的 grid（上下两个输入 + 右侧跨行按钮）。
+ * 直接套到空间应用这一行（符号 + 名字 + 说明 + 保存）上，符号那个药丸
+ * 会被拉成一条整行宽的长条（截图里「店」「蛇」「照」都变成色条了）。
+ * 这里单独一套 flex 布局：符号固定 30px，两个输入框限宽，按钮跟在后面。
+ */
+/* 2026-11-30：原来允许换行（flex-wrap: wrap），1440 宽的窗口里这一列只有
+ * 450 上下，两个输入框的 flex-basis 加起来超了，「保存」就被独自挤到第二行，
+ * 左边留一大块空白（截图里很明显）。改成不换行、两个输入框可压缩：
+ * 名 170 是起的基准、说明吃掉剩下的，窄到一定程度各自退到 min-width。 */
+.应用改名 { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.应用改名 .符号丸 {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px;
+  display: grid; place-items: center;
+  font-size: 13px; font-weight: 800; color: #fff; line-height: 1;
+}
+.应用改名 .输入 { flex: 0 1 170px; min-width: 84px; max-width: 200px; }
+.应用改名 .输入[name="说明"] { flex: 1 1 120px; min-width: 110px; max-width: 320px; font-size: 12.5px; }
+.应用改名 .按钮 { flex: 0 0 auto; }

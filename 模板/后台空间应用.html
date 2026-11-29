@@ -1,4 +1,5 @@
 {% extends "后台基页.html" %}
+{% load 版本 %}
 {% block 标题 %}空间应用{% endblock %}
 
 {% block 主区 %}
@@ -7,6 +8,11 @@
 上架/下架在这里点，应用本体（zip/HTML/服务包）在编辑页传。
 下架是彻底式：商店不显示、不能再装、已装用户的纸也收走 —— 但安装记录保留，
 重新上架，装过的人袋里那张纸自动回来。
+
+★ 2026-11-29：列表改成「安利分类」那种样子（用户要求"把图一这种排序的全部换成图二这种"）：
+   · 左边一列拖把，按住上下拖就能排序，不用再一个个填数字
+   · 名字和一句话说明**直接在行里改**，右边一个「保存」
+   · 排序框还留着（想填具体数字也行），进编辑页改复杂字段照旧点「编辑」
 {% endcomment %}
 <div class="区块">
   <span class="区块圆 粉">
@@ -22,6 +28,8 @@
   前台「空间」页商店里的货架。静态应用传 zip 或单个 HTML 就能上架；
   要跑后端进程的选「服务」类型，传包后点「部署」，走独立端口和隧道。
   <b>下架 = 全员收走</b>（装过的记录还在，重新上架就回来）。
+  <b>标着「内置」的</b>（聊天 / 留言板 / 照片墙）是站内页面，只能下架不能删。
+  <span style="color:#93a9b8">按住左边 ⋮⋮ 上下拖可以排序；名字和说明在行里直接改。</span>
 </p>
 
 <div class="白卡">
@@ -33,6 +41,7 @@
   <table class="媒体表">
     <thead>
       <tr>
+        <th class="拖列" aria-label="拖动排序"></th>
         <th>应用</th>
         <th class="窄藏">类型</th>
         <th class="窄藏">装着的人</th>
@@ -41,16 +50,31 @@
         <th></th>
       </tr>
     </thead>
-    <tbody>
+    {# 拖拽排序：按住左边 ⋮⋮ 往上下拖（和安利分类同一套脚本） #}
+    <tbody data-可拖="空间应用" data-排序址="{% url '批量排序' %}">
       {% for 应用 in 应用们 %}
-      <tr>
+      <tr data-排序行 data-编号="{{ 应用.pk }}">
+        <td class="拖列">
+          <span class="拖把" tabindex="0" role="button"
+                aria-label="拖动「{{ 应用.名|escapejs }}」调整顺序（也可按上下方向键）"
+                title="按住往上下拖">⋮⋮</span>
+        </td>
         <td class="媒体名">
-          <span class="药丸" style="background:{{ 应用.色 }};color:#fff">{{ 应用.符号 }}</span>
-          <a href="{% url '编辑空间应用' 应用.pk %}">{{ 应用.名 }}</a>
+          <form method="post" class="应用改名">
+            {% csrf_token %}
+            <input type="hidden" name="动作" value="改名">
+            <input type="hidden" name="编号" value="{{ 应用.pk }}">
+            <span class="符号丸" style="background:{{ 应用.色 }}">{{ 应用.符号 }}</span>
+            <input class="输入" type="text" name="名" value="{{ 应用.名 }}" maxlength="40" aria-label="应用名">
+            <input class="输入" type="text" name="说明" value="{{ 应用.说明 }}" maxlength="200"
+                   placeholder="一句话说明" aria-label="说明">
+            <button class="按钮 次" type="submit">保存</button>
+          </form>
           <small style="color:#93a9b8">{{ 应用.键 }}</small>
         </td>
         <td class="窄藏">
-          {% if 应用.类型 == '服务' %}<span class="药丸 绿">服务</span>
+          {% if 应用.是内置 %}<span class="药丸 黄">内置</span>
+          {% elif 应用.类型 == '服务' %}<span class="药丸 绿">服务</span>
           {% elif 应用.类型 == '静态' %}<span class="药丸">静态</span>
           {% else %}<span class="药丸">未做</span>{% endif %}
           {% if 应用.自带 %}<span class="药丸">自带</span>{% endif %}
@@ -78,6 +102,7 @@
               <input type="hidden" name="编号" value="{{ 应用.pk }}">
               <button class="行钮" type="submit">{% if 应用.上架 %}下架{% else %}上架{% endif %}</button>
             </form>
+            {% if not 应用.是内置 %}
             <form class="行表单" method="post"
                   onsubmit="return confirm('删掉「{{ 应用.名|escapejs }}」？\n所有人（{{ 应用.装数 }} 人）的安装记录一起删。\n{% if 应用.类型 == '服务' %}服务进程、隧道、云端规则也会拆掉。\n{% endif %}这个动作不能撤销。')">
               {% csrf_token %}
@@ -85,6 +110,7 @@
               <input type="hidden" name="编号" value="{{ 应用.pk }}">
               <button class="行钮 险" type="submit">删</button>
             </form>
+            {% endif %}
             {% endif %}
           </span>
         </td>
@@ -96,4 +122,8 @@
   <div class="空行">货架空着，右上角建一个吧。</div>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block 脚本 %}
+<script src="{% 版本 '脚本/后台拖排序.js' %}"></script>
 {% endblock %}

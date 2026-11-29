@@ -1682,6 +1682,765 @@ def 照片墙(请求):
     return render(请求, "空间照片墙.html", 数据)
 
 
+# ================================================================ 空间：聊天
+# 规矩（用户 2026-11-29 定）：
+#   · 只有登录的人能说话。没登录也能看到大厅里在聊什么，但输入区换成「先去登录」
+#   · 大厅是所有人一起聊；点左栏的人名 = 只跟他一个人说的私聊
+#   · 每个人的列表里「站长」永远排最前面（所有用户默认都有站长这个联系人）
+#   · 可以发图片，一条最多一张
+#   · 消息只留 30 天，到点自动清（聊天保留天数 见 models.py）
+聊天字数上限 = 500
+聊天每页条数 = 80
+聊天在线分钟 = 5
+聊天清理间隔秒 = 600
+# 频控：10 秒窗口内最多 15 条。正常聊天到不了，刷屏脚本会卡住。
+# 为什么不用「一秒一条」：手快的人连发两句、或者粘贴完立刻补一句，
+# 会被硬挡一下，体验比防住的收益更差（自测时就被这条挡了）。
+聊天窗口秒 = 10
+聊天窗口条数 = 15
+聊天图片上限字节 = 8 * 1024 * 1024
+
+
+def _清过期聊天():
+    """删掉 30 天前的聊天（连同它们的图片文件）。
+
+    为什么用缓存当锁、而不是每次请求都删：
+        DELETE 要扫一遍表，每条消息都跑一次太浪费。10 分钟做一次就够了 ——
+        30 天这个尺度上，晚 10 分钟删掉没有任何区别。
+
+    为什么要把图片文件也删掉：
+        一开始只删了数据库记录，磁盘上的图还在（上传/聊天/ 下越攒越多，
+        一个永远没人访问的孤儿文件）。删记录之前先把路径取出来，
+        删完记录再按路径删文件 —— 顺序反过来就拿不到文件名了。
+
+    同一张图发两次会不会被误删：
+        不会。Django 的 ImageField 每次保存都是**新文件**（同名自动加后缀），
+        31 天前那条和 15 天前那条各自有一份。这里删的是「这条消息自己的文件」，
+        另一条指向的是别的文件，互不影响。
+    """
+    from django.core.cache import cache
+
+    import os
+
+    from .models import 聊天保留天数, 聊天消息
+
+    if cache.get("聊天:清理锁"):
+        return
+    cache.set("聊天:清理锁", 1, 聊天清理间隔秒)
+    截止 = timezone.now() - timezone.timedelta(days=聊天保留天数)
+
+    带图们 = (聊天消息.objects.filter(时间__lt=截止)
+              .exclude(图片="").exclude(图片__isnull=True))
+    图路径们 = [条.图片.path for 条 in 带图们 if 条.图片]
+
+    聊天消息.objects.filter(时间__lt=截止).delete()
+
+    for 址 in 图路径们:
+        try:
+            os.remove(址)
+        except OSError:
+            pass
+
+
+def _聊天截止():
+    """比这个时间早的消息一律不显示 —— 清理还没轮到时，前台也不会漏出过期的。"""
+    from .models import 聊天保留天数
+
+    return timezone.now() - timezone.timedelta(days=聊天保留天数)
+
+
+def _取站长():
+    """列表里置顶的站长：优先超管，其次 staff，都没有就 None。"""
+    from django.contrib.auth.models import User
+
+    return (User.objects.filter(is_superuser=True).order_by("id").first()
+            or User.objects.filter(is_staff=True).order_by("id").first())
+
+
+def _刷聊天心跳(用户):
+    """把这个人标记成「刚刚还在聊天」。「在线」就是这么算的。"""
+    from .models import 聊天在线
+
+    if not 用户 or not 用户.is_authenticated:
+        return
+    聊天在线.objects.update_or_create(账号=用户, defaults={"心跳": timezone.now()})
+
+
+def _聊天在线人数():
+    from .models import 聊天在线
+
+    线 = timezone.now() - timezone.timedelta(minutes=聊天在线分钟)
+    return 聊天在线.objects.filter(心跳__gte=线).count()
+
+
+def _聊天在线名单():
+    """此刻在聊天里的人（右栏那张「在线」列表）。"""
+    from .models import 聊天在线
+
+    线 = timezone.now() - timezone.timedelta(minutes=聊天在线分钟)
+    行们 = (聊天在线.objects.filter(心跳__gte=线)
+            .select_related("账号").order_by("-心跳"))
+    return [{"id": 行.账号_id, "名": 行.账号.username} for 行 in 行们]
+
+
+def _大厅查询():
+    """大厅 = 接收者为空的那堆消息。"""
+    from .models import 聊天消息
+
+    return 聊天消息.objects.filter(
+        接收者__isnull=True, 时间__gte=_聊天截止()).select_related("发送者")
+
+
+def _私聊查询(甲, 乙):
+    """甲乙之间的所有话。谁先开口都算同一条线。"""
+    from django.db.models import Q
+
+    from .models import 聊天消息
+
+    return 聊天消息.objects.filter(
+        Q(发送者=甲, 接收者=乙) | Q(发送者=乙, 接收者=甲),
+        时间__gte=_聊天截止(),
+    ).select_related("发送者")
+
+
+def _聊天会话们(我, 站长):
+    """左栏那张会话表：大厅、站长、我加的好友、跟我单独说过话的人。
+
+    顺序（用户 2026-11-29 定的）：
+        大厅 → 站长 → 我手动加的好友（加得晚的排前面）→ 剩下的聊过的人（最近说的排前面）
+    好友和「聊过的人」会重叠 —— 同一个账号只留一条，按「好友」那条算。
+    """
+    from django.contrib.auth.models import User
+
+    from .models import 聊天好友, 聊天消息
+
+    置顶们 = [{
+        "键": "public", "名": "大厅", "符号": "厅", "色": "#16304a",
+        "对方id": 0, "置顶": True, "说明": "所有人都在这里",
+        "预览": "一起说的话",
+    }]
+    if 站长 and 站长.pk != 我.pk:
+        置顶们.append({
+            "键": "u%d" % 站长.pk, "名": 站长.username, "符号": "站",
+            "色": "#b04a32", "对方id": 站长.pk, "置顶": True,
+            "说明": "站长 · 默认好友",
+            # 用户原话「默认每人都有站长好友」：所以这条从一开始就带好友标记，
+            # 不用谁来点同意，也不会出现在好友申请里。
+            "好友": True,
+            "预览": "默认好友 · 点开就能说话",
+        })
+
+    def 一人会话(用户, 是好友):
+        末条 = _私聊查询(我, 用户).order_by("-时间").first()
+        return {
+            "键": "u%d" % 用户.pk, "名": 用户.username,
+            "符号": (用户.username[:1] or "人"),
+            "色": "#3e7c78" if 是好友 else "#6b7f9a",
+            "对方id": 用户.pk, "置顶": False,
+            "说明": "好友" if 是好友 else "单独聊",
+            "预览": (末条.摘要() if 末条 else
+                   ("还没说过话" if 是好友 else "还没说过话")),
+            "最后": 末条.时间 if 末条 else None,
+            "好友": 是好友,
+        }
+
+    # ---- ① 手动加的好友
+    好友们 = []
+    好友id集 = set()
+    for 行 in (聊天好友.objects.filter(用户=我)
+               .select_related("对方").order_by("-时间")):
+        对方 = 行.对方
+        if 对方.pk == 我.pk:
+            continue
+        if 站长 and 对方.pk == 站长.pk:
+            continue
+        好友id集.add(对方.pk)
+        好友们.append(一人会话(对方, True))
+
+    # ---- ② 跟我单独说过话、但没加好友的人
+    对手id = set(聊天消息.objects.filter(接收者=我)
+                 .values_list("发送者_id", flat=True))
+    对手id |= set(聊天消息.objects.filter(发送者=我, 接收者__isnull=False)
+                  .values_list("接收者_id", flat=True))
+    对手id.discard(我.pk)
+    if 站长:
+        对手id.discard(站长.pk)
+    对手id -= 好友id集
+
+    其余 = [一人会话(用户, False) for 用户 in User.objects.filter(pk__in=对手id)]
+    极早 = timezone.now() - timezone.timedelta(days=3650)
+    其余.sort(key=lambda 项: 项.get("最后") or 极早, reverse=True)
+    return 置顶们 + 好友们 + 其余
+
+
+def _加急们(查询):
+    """这个会话里被「加急」的消息（置顶区要显示的那几条）。"""
+    return list(查询.filter(加急=True).order_by("-时间")[:20])
+
+
+def _加急提醒们(我):
+    """左栏「未打印」里的加急那几条：所有会话里最近的加急（点一下就跳过去）。
+
+    为什么不是「只看当前会话」：
+        用户把这块放在左栏（原来「最近照片」的位置），要的是**提醒**——
+        别的会话里有人标了加急，我也该在这儿看见，而不是等我自己切过去。
+    """
+    from django.db.models import Q
+
+    from .models import 聊天消息
+
+    查询 = (聊天消息.objects.filter(加急=True, 时间__gte=_聊天截止())
+            .filter(Q(接收者__isnull=True) | Q(接收者=我) | Q(发送者=我))
+            .select_related("发送者", "接收者").order_by("-时间")[:6])
+
+    结果 = []
+    for 条 in 查询:
+        if 条.接收者_id is None:
+            键, 名 = "public", "大厅"
+        else:
+            对方 = 条.接收者 if 条.发送者_id == 我.pk else 条.发送者
+            键, 名 = "u%d" % 对方.pk, 对方.username
+        结果.append({
+            "消息": 条.pk,
+            "加急": True,
+            "谁": 条.发送者.username,
+            "名": 名,
+            "摘要": 条.摘要(),
+            "数": 1,
+            "键": 键,
+        })
+    return 结果
+
+
+def _好友申请们(我):
+    """我收到、还没处理的好友申请（左栏「好友」角标和面板顶部要用）。"""
+    from .models import 聊天好友申请
+
+    if not 我 or not 我.is_authenticated:
+        return []
+    行们 = (聊天好友申请.objects.filter(接收人=我, 状态="待处理")
+            .select_related("申请人").order_by("-时间")[:20])
+    return [{
+        "id": 行.pk,
+        "谁": 行.申请人.username,
+        "谁id": 行.申请人_id,
+        "时": 行.时间.strftime("%m-%d %H:%M"),
+    } for 行 in 行们]
+
+
+def _未打印们(我):
+    """左栏「未打印」：一张列表，**加急排最前**，后面是别人发来、我还没读到的话。
+
+    用户原话（2026-11-29）：「加急和新消息都是改成未打印，只是加急在最前面而已」。
+    「未打印」是日志机的说法 —— 还没打进纸带的，都算没打印。
+    """
+    return _加急提醒们(我) + _未读们(我)
+
+
+def _标已读(用户, 房间, 消息id):
+    """把某个会话读到第几条记下来（左栏「新消息」就靠它算）。"""
+    from .models import 聊天已读
+
+    if not 用户 or not 用户.is_authenticated or not 消息id:
+        return
+    行, _新 = 聊天已读.objects.get_or_create(
+        用户=用户, 房间=房间, defaults={"最后读到": 0})
+    if 消息id > 行.最后读到:
+        行.最后读到 = 消息id
+        行.save(update_fields=["最后读到", "时间"])
+
+
+def _未读们(我):
+    """左栏「新消息」：别人发来、我还没看到的（按会话分组，只算别人的话）。"""
+    from django.db.models import Max
+
+    from .models import 聊天已读, 聊天消息
+
+    截止 = _聊天截止()
+    已读表 = {行.房间: 行.最后读到
+              for 行 in 聊天已读.objects.filter(用户=我)}
+
+    结果 = []
+
+    # ---- 大厅：别人发的（自己说的当然不算新消息）
+    大厅已读 = 已读表.get("public", 0)
+    大厅查询 = (聊天消息.objects.filter(接收者__isnull=True, 时间__gte=截止,
+                                  pk__gt=大厅已读)
+                .exclude(发送者=我).select_related("发送者"))
+    大厅数 = 大厅查询.count()
+    if 大厅数:
+        末 = 大厅查询.order_by("-时间").first()
+        结果.append({
+            "键": "public", "名": "大厅", "数": 大厅数,
+            "谁": 末.发送者.username, "摘要": 末.摘要(),
+            "时": 末.时间.strftime("%H:%M"),
+        })
+
+    # ---- 私聊：别人发给我、但我还没在那个会话里读到的
+    行们 = (聊天消息.objects.filter(接收者=我, 时间__gte=截止)
+            .values("发送者_id").annotate(末id=Max("pk")))
+    for 行 in 行们:
+        键 = "u%d" % 行["发送者_id"]
+        已 = 已读表.get(键, 0)
+        查询 = (聊天消息.objects.filter(接收者=我, 发送者_id=行["发送者_id"],
+                                  pk__gt=已, 时间__gte=截止)
+                .select_related("发送者"))
+        数 = 查询.count()
+        if not 数:
+            continue
+        末 = 查询.order_by("-时间").first()
+        结果.append({
+            "键": 键, "名": 末.发送者.username, "数": 数,
+            "谁": 末.发送者.username, "摘要": 末.摘要(),
+            "时": 末.时间.strftime("%H:%M"),
+        })
+
+    结果.sort(key=lambda 项: 项["时"], reverse=True)
+    return 结果
+
+
+def _我的存根id们(用户):
+    """我收藏了哪几条（给前端标 ★）。"""
+    from .models import 聊天存根
+
+    if not 用户 or not 用户.is_authenticated:
+        return []
+    return list(聊天存根.objects.filter(用户=用户).values_list("消息_id", flat=True))
+
+
+def 聊天(请求):
+    """空间「聊天」——一间纸带日志房。
+
+    为什么是站内真页面而不是静态包（和留言板、照片墙同一个理由）：
+        要认人（谁在说话）、要落库（换台设备还看得到）、
+        要拦住没登录的人、要按 30 天清 —— 这几件事只能在服务端做。
+
+    谁能看：所有人（没登录也能看大厅，知道这地方有人气）。
+    谁能说：登录用户。没登录的人看到的是「先去登录」，不是一个填了也发不出去的输入框。
+    """
+    from .models import 聊天保留天数, 聊天消息
+
+    _清过期聊天()
+
+    登录了 = 请求.user.is_authenticated
+    if 登录了:
+        _刷聊天心跳(请求.user)
+
+    站长 = _取站长()
+    会话们 = _聊天会话们(请求.user, 站长) if 登录了 else []
+
+    最近 = list(_大厅查询().order_by("-时间")[:聊天每页条数])
+    最近.reverse()
+
+    # 打开页面就当「大厅读过了」：左栏「新消息」不该把用户刚看到的话再报一遍。
+    # 只记到大堂最后一条 —— 页面渲染的就是这些，没渲染的不算读过。
+    if 登录了 and 最近:
+        _标已读(请求.user, "public", 最近[-1].pk)
+
+    # 本站 USE_TZ=False，timezone.now() 本身就是本地时间（naive），
+    # 不能再套 localtime() —— 那个只接受 aware 的时间，会直接报错。
+    今天零点 = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    # 「今日」和「30 天」两个下限取靠后的那个：今天零点通常更近，
+    # 但万一有人把保留天数调成 0 之类，这里也不会算进已经该清掉的消息。
+    今日起点 = max(今天零点, _聊天截止())
+
+    # 「最早的一条还剩几天」：用户看到「留多久 30 天」会以为是倒计时，
+    # 其实 30 天是「每条消息各自存 30 天」。所以另外算一个真实的倒计时给他看——
+    # 最早那条还剩几天到期（刚发的那条当然还是满 30 天）。
+    最早剩天 = 0
+    最早的 = (聊天消息.objects.filter(时间__gte=_聊天截止())
+              .order_by("时间").first())
+    if 最早的:
+        到期 = 最早的.时间 + timezone.timedelta(days=聊天保留天数)
+        最早剩天 = max(0, (到期 - timezone.now()).days + 1)
+
+    数据 = 带通用数据(
+        请求,
+        {
+            "内嵌": True,
+            "登录了": 登录了,
+            "我": 请求.user.username if 登录了 else "",
+            "我id": 请求.user.pk if 登录了 else 0,
+            "站长名": 站长.username if 站长 else "",
+            "站长id": 站长.pk if 站长 else 0,
+            "会话们": 会话们,
+            "大厅消息们": [条.给前台(请求.user) for 条 in 最近],
+            # 左栏「未打印」：加急在前 + 别人发来、我还没读的话
+            "未打印们": _未打印们(请求.user) if 登录了 else [],
+            "好友申请们": _好友申请们(请求.user) if 登录了 else [],
+            "存根id们": _我的存根id们(请求.user),
+            "在线人数": _聊天在线人数(),
+            "在线们": _聊天在线名单(),
+            "字数上限": 聊天字数上限,
+            "保留天数": 聊天保留天数,
+            "最早剩天": 最早剩天,
+            "今日条数": 聊天消息.objects.filter(时间__gte=今日起点).count(),
+            "全部条数": 聊天消息.objects.filter(时间__gte=_聊天截止()).count(),
+            # 没登录时那两个按钮要跳的地方：登录 / 注册
+            "登录址": reverse("登录"),
+            "注册址": reverse("注册"),
+        },
+        栏目="空间",
+    )
+    数据.update(今日手帐抬头())
+    return render(请求, "空间聊天.html", 数据)
+
+
+def 聊天消息接口(请求):
+    """拉一批消息（JSON）。GET 参数：
+
+        会话 = public（大厅）| 私聊
+        对方 = 私聊对象的账号 id
+        since = 手上最后一条的 id：给了就只取比它新的（轮询用），
+                不给就取最近 聊天每页条数 条（第一次打开用）
+    """
+    from django.contrib.auth.models import User
+
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"成功": False, "原因": "登录以后才能进聊天。", "要登录": True}, status=403)
+
+    _清过期聊天()
+    _刷聊天心跳(请求.user)
+
+    会话 = (请求.GET.get("会话") or "public").strip()
+    对方id = (请求.GET.get("对方") or "").strip()
+    try:
+        since = int(请求.GET.get("since") or 0)
+    except (TypeError, ValueError):
+        since = 0
+
+    if 会话 == "私聊":
+        对方 = User.objects.filter(pk=对方id).first() if 对方id.isdigit() else None
+        if 对方 is None:
+            return JsonResponse({"成功": False, "原因": "找不到这个人。"}, status=400)
+        if 对方.pk == 请求.user.pk:
+            return JsonResponse({"成功": False, "原因": "不能跟自己私聊。"}, status=400)
+        查询 = _私聊查询(请求.user, 对方)
+        会话键 = "u%d" % 对方.pk
+    else:
+        查询 = _大厅查询()
+        会话键 = "public"
+
+    if since:
+        条们 = list(查询.filter(pk__gt=since).order_by("时间")[:200])
+    else:
+        条们 = list(查询.order_by("-时间")[:聊天每页条数])
+        条们.reverse()
+
+    # 拉到哪儿就标记读到哪儿：用户正看着这个会话，这些话不该再算「新消息」
+    if 条们:
+        _标已读(请求.user, 会话键, 条们[-1].pk)
+
+    return JsonResponse({
+        "成功": True,
+        "会话": 会话键,
+        "消息们": [条.给前台(请求.user) for 条 in 条们],
+        # 左栏「未打印」每次一起带回去（加急在前 + 别人来的未读）
+        "未打印们": _未打印们(请求.user),
+        "好友申请们": _好友申请们(请求.user),
+        "存根id们": _我的存根id们(请求.user),
+        "在线人数": _聊天在线人数(),
+        "在线们": _聊天在线名单(),
+    })
+
+
+def 聊天发送(请求):
+    """发一条消息。POST 字段：会话 / 对方 / 内容 / 图片（文件）。
+
+    为什么回 JSON 而不是 redirect：
+        聊天是异步的 —— 发出去以后页面不能刷新（一刷新滚动位置就没了）。
+        前端用 fetch + FormData 提交，拿结果自己往对话流里加。
+    """
+    from django.contrib.auth.models import User
+    from django.core.cache import cache
+
+    from .models import 聊天消息
+
+    if 请求.method != "POST":
+        return JsonResponse({"成功": False, "原因": "要用 POST。"}, status=405)
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"成功": False, "原因": "登录以后才能聊天。", "要登录": True}, status=403)
+
+    _清过期聊天()
+
+    会话 = (请求.POST.get("会话") or "public").strip()
+    内容 = (请求.POST.get("内容") or "").strip()
+    图 = 请求.FILES.get("图片")
+    # 加急 = 置顶。用户原话「加急发送就是置顶」：发的时候勾一下，
+    # 这句话就一直挂在会话最上面，别人一进来也能先看见。
+    加急 = (请求.POST.get("加急") or "").strip() in ("1", "true", "on", "是")
+
+    if len(内容) > 聊天字数上限:
+        return JsonResponse(
+            {"成功": False, "原因": "一条最多 %d 字，这条有 %d 字。"
+                                    % (聊天字数上限, len(内容))}, status=400)
+    if not 内容 and not 图:
+        return JsonResponse(
+            {"成功": False, "原因": "空的，说点什么或者发张图吧。"}, status=400)
+
+    接收者 = None
+    if 会话 == "私聊":
+        对方id = (请求.POST.get("对方") or "").strip()
+        对方 = User.objects.filter(pk=对方id).first() if 对方id.isdigit() else None
+        if 对方 is None:
+            return JsonResponse({"成功": False, "原因": "找不到这个人。"}, status=400)
+        if 对方.pk == 请求.user.pk:
+            return JsonResponse({"成功": False, "原因": "不能跟自己私聊。"}, status=400)
+        接收者 = 对方
+
+    if 图 and 图.size > 聊天图片上限字节:
+        return JsonResponse({"成功": False, "原因": "图片太大了，8MB 以内。"}, status=400)
+
+    # 频控放在所有校验之后：参数本身有问题时，先说清楚哪里不对，
+    # 别让「说得太快」把一个「不能跟自己私聊」盖过去（自测时踩到过）。
+    # 口径：10 秒内最多 15 条 —— 正常聊天到不了，刷屏脚本会卡住。
+    锁键 = "聊天:发:%d" % 请求.user.pk
+    最近条数 = cache.get(锁键) or 0
+    if 最近条数 >= 聊天窗口条数:
+        return JsonResponse(
+            {"成功": False, "原因": "说得太快了，歇一会儿再发。"}, status=429)
+    cache.set(锁键, 最近条数 + 1, 聊天窗口秒)
+    _刷聊天心跳(请求.user)
+
+    try:
+        条 = 聊天消息.objects.create(
+            发送者=请求.user, 接收者=接收者, 内容=内容, 加急=加急,
+            图片=图 if 图 else None,
+        )
+    except Exception:
+        # ImageField 存不了（不是图片、或者文件坏了）。这时候不建这条消息 ——
+        # 半条空消息留在库里，前台会看到一句莫名其妙的空话。
+        return JsonResponse(
+            {"成功": False, "原因": "这张图片存不进去，换一张试试（JPG / PNG / GIF 都行）。"},
+            status=400)
+
+    return JsonResponse({
+        "成功": True,
+        "消息": 条.给前台(请求.user),
+        "在线人数": _聊天在线人数(),
+        "在线们": _聊天在线名单(),
+    })
+
+
+def 聊天存根(请求):
+    """存根（收藏一句话）。
+
+        GET  = 列出我收藏的那些话（存根面板要用）
+        POST = 收藏 / 取消：消息=<消息 id>，动作=加（默认）| 去
+
+    为什么不做「存一份文字快照」：
+        用户要求存根也是 30 天内消失 —— 它跟消息是一条命。
+        存根表指向消息（级联删除），消息过期被清时存根跟着走，正好对上。
+    """
+    from .models import 聊天存根 as 存根表
+    from .models import 聊天消息
+
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"成功": False, "原因": "登录以后才能用存根。", "要登录": True}, status=403)
+
+    if 请求.method == "GET":
+        词 = (请求.GET.get("q") or "").strip()
+        行们 = (存根表.objects.filter(用户=请求.user)
+                .select_related("消息", "消息__发送者", "消息__接收者")
+                .order_by("-时间")[:300])
+        结果 = []
+        for 行 in 行们:
+            条 = 行.消息
+            if 词 and 词 not in (条.内容 or "") and 词 not in 条.发送者.username:
+                continue
+            if 条.接收者_id is None:
+                键, 名 = "public", "大厅"
+            else:
+                对方 = (条.接收者 if 条.发送者_id == 请求.user.pk else 条.发送者)
+                键, 名 = "u%d" % 对方.pk, 对方.username
+            结果.append({
+                "id": 条.pk,
+                "谁": 条.发送者.username,
+                "摘要": 条.摘要(),
+                # 带图的存根在面板里要能看见缩略图（用户说「看不到图片」）
+                "图": 条.图片.url if 条.图片 else "",
+                "时": 行.时间.strftime("%m-%d %H:%M"),
+                "键": 键,
+                "名": 名,
+            })
+        return JsonResponse({"成功": True, "存根们": 结果})
+
+    if 请求.method != "POST":
+        return JsonResponse({"成功": False, "原因": "要用 GET 或 POST。"}, status=405)
+
+    消息id = (请求.POST.get("消息") or "").strip()
+    try:
+        消息 = 聊天消息.objects.get(pk=int(消息id))
+    except (ValueError, 聊天消息.DoesNotExist):
+        return JsonResponse({"成功": False, "原因": "找不到这句话。"}, status=404)
+
+    # 只能存自己看得见的：大厅的，或者我参与的私聊。别人私聊里的句子
+    # 就算猜到 id 也不该能收藏（收藏了也看不到，只是脏数据）。
+    if (消息.接收者_id is not None
+            and 消息.发送者_id != 请求.user.pk
+            and 消息.接收者_id != 请求.user.pk):
+        return JsonResponse({"成功": False, "原因": "这句你看不到。"}, status=403)
+
+    if (请求.POST.get("动作") or "加").strip() == "去":
+        存根表.objects.filter(用户=请求.user, 消息=消息).delete()
+        return JsonResponse({"成功": True, "已存": False})
+
+    存根表.objects.get_or_create(用户=请求.user, 消息=消息)
+    return JsonResponse({"成功": True, "已存": True})
+
+
+def 聊天好友(请求):
+    """加 / 删好友（左栏那个 ＋）。
+
+    POST：对方=<账号 id>，动作=加（默认）| 去
+
+    2026-11-29 改成「申请制」：
+        点「加好友」不再直接进列表，而是**发一条申请**，等对方在「好友」
+        面板顶部点「同意」才算数（用户说的「没有好友申请」）。
+        两个人互相申请时直接成交，不用来回点两次。
+    """
+    from django.contrib.auth.models import User
+
+    from .models import 聊天好友 as 好友表
+    from .models import 聊天好友申请 as 申请表
+
+    if 请求.method != "POST":
+        return JsonResponse({"成功": False, "原因": "要用 POST。"}, status=405)
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"成功": False, "原因": "登录以后才能加好友。", "要登录": True}, status=403)
+
+    对方id = (请求.POST.get("对方") or "").strip()
+    对方 = User.objects.filter(pk=对方id).first() if 对方id.isdigit() else None
+    if 对方 is None:
+        return JsonResponse({"成功": False, "原因": "找不到这个人。"}, status=404)
+    if 对方.pk == 请求.user.pk:
+        return JsonResponse({"成功": False, "原因": "不能加自己。"}, status=400)
+
+    # 站长不走申请（用户 2026-11-29 原话：「站长不需要经过任何好友申请，
+    # 默认每人都有站长好友」）。站长在每个人的列表里已经是最上面那一条，
+    # 点开就能说话，等于天然的好友，再发一条申请没有意义。
+    站长 = _取站长()
+    if 站长 and 对方.pk == 站长.pk:
+        return JsonResponse({"成功": False, "原因": "站长默认就是你的好友，不用申请。"},
+                            status=400)
+
+    if (请求.POST.get("动作") or "加").strip() == "去":
+        好友表.objects.filter(
+            Q(用户=请求.user, 对方=对方) | Q(用户=对方, 对方=请求.user)).delete()
+        申请表.objects.filter(
+            Q(申请人=请求.user, 接收人=对方) | Q(申请人=对方, 接收人=请求.user)).delete()
+        return JsonResponse({"成功": True, "已加": False})
+
+    if 好友表.objects.filter(用户=请求.user, 对方=对方).exists():
+        return JsonResponse({"成功": True, "已加": True, "说明": "已经是好友了。"})
+
+    # 对方已经申请过我 → 直接成交（互相申请不用点两次）
+    反向 = 申请表.objects.filter(
+        申请人=对方, 接收人=请求.user, 状态="待处理").first()
+    if 反向:
+        反向.状态 = "同意"
+        反向.save(update_fields=["状态"])
+        好友表.objects.get_or_create(用户=请求.user, 对方=对方)
+        好友表.objects.get_or_create(用户=对方, 对方=请求.user)
+        return JsonResponse({"成功": True, "已加": True,
+                             "说明": "对方也申请过你，直接加上了。"})
+
+    申请, 新建 = 申请表.objects.get_or_create(
+        申请人=请求.user, 接收人=对方, defaults={"状态": "待处理"})
+    if not 新建 and 申请.状态 == "拒绝":
+        # 被拒过：允许再申请一次（对方又反悔也说不定），状态回到待处理
+        申请.状态 = "待处理"
+        申请.save(update_fields=["状态"])
+        return JsonResponse({"成功": True, "已加": False,
+                             "申请": True, "说明": "又发了一次申请。"})
+    if not 新建:
+        return JsonResponse({"成功": True, "已加": False, "申请": True,
+                             "说明": "申请已经发过了，等对方点同意。"})
+    return JsonResponse({"成功": True, "已加": False, "申请": True,
+                         "说明": "申请发出去了，等对方同意。"})
+
+
+def 聊天好友申请(请求):
+    """好友申请：GET 列出我收到的待处理申请；POST 同意 / 拒绝。
+
+    POST：申请=<申请 id>，动作=同意（默认）| 拒绝
+    """
+    from .models import 聊天好友 as 好友表
+    from .models import 聊天好友申请 as 申请表
+
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"成功": False, "原因": "登录以后才能处理申请。", "要登录": True}, status=403)
+
+    if 请求.method == "GET":
+        行们 = (申请表.objects.filter(接收人=请求.user, 状态="待处理")
+                .select_related("申请人").order_by("-时间")[:30])
+        return JsonResponse({
+            "成功": True,
+            "申请们": [{
+                "id": 行.pk,
+                "谁": 行.申请人.username,
+                "谁id": 行.申请人_id,
+                "时": 行.时间.strftime("%m-%d %H:%M"),
+            } for 行 in 行们],
+        })
+
+    if 请求.method != "POST":
+        return JsonResponse({"成功": False, "原因": "要用 GET 或 POST。"}, status=405)
+
+    申请id = (请求.POST.get("申请") or "").strip()
+    行 = 申请表.objects.filter(pk=申请id).first() if 申请id.isdigit() else None
+    if 行 is None or 行.接收人_id != 请求.user.pk:
+        return JsonResponse({"成功": False, "原因": "找不到这条申请。"}, status=404)
+
+    if (请求.POST.get("动作") or "同意").strip() == "拒绝":
+        行.状态 = "拒绝"
+        行.save(update_fields=["状态"])
+        return JsonResponse({"成功": True, "结果": "拒绝"})
+
+    行.状态 = "同意"
+    行.save(update_fields=["状态"])
+    好友表.objects.get_or_create(用户=请求.user, 对方=行.申请人)
+    好友表.objects.get_or_create(用户=行.申请人, 对方=请求.user)
+    return JsonResponse({"成功": True, "结果": "同意", "谁": 行.申请人.username})
+
+
+def 聊天找人(请求):
+    """「加好友」那个面板里能选的人。GET：q=名字里的一段（可空）
+
+    只列登录用户，排除自己、站长、以及还没激活的账号 ——
+    站长白给在列表最上面，没必要在这儿再出现一次。
+    """
+    from django.contrib.auth.models import User
+
+    from .models import 聊天好友 as 好友表
+
+    if not 请求.user.is_authenticated:
+        return JsonResponse(
+            {"成功": False, "原因": "登录以后才能加好友。", "要登录": True}, status=403)
+
+    词 = (请求.GET.get("q") or "").strip()
+    查询 = User.objects.filter(is_active=True).exclude(pk=请求.user.pk)
+    站长 = _取站长()
+    if 站长:
+        查询 = 查询.exclude(pk=站长.pk)
+    if 词:
+        查询 = 查询.filter(username__icontains=词)
+    行们 = list(查询.order_by("username")[:60])
+    已加 = set(好友表.objects.filter(用户=请求.user, 对方__in=行们)
+               .values_list("对方_id", flat=True))
+
+    return JsonResponse({
+        "成功": True,
+        "人们": [{"id": 人.pk, "名": 人.username, "已加": 人.pk in 已加}
+                 for 人 in 行们],
+    })
+
+
 def _放歌数据(歌):
     """一首歌交给前台播放器的样子。队列和「我的信箱」用的整库是同一种格式。"""
     return {

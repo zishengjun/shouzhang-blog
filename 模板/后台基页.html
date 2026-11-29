@@ -218,6 +218,11 @@
             留言审核
             {% if 纸条待审数 %}<span class="角标">{{ 纸条待审数 }}</span>{% endif %}
           </a>
+          {% comment %}
+          空间应用（商店货架）原来挂在「站点」组下，用户 2026-11-29 要求挪进「空间」组 ——
+          它本来就是给前台「网站空间」用的东西，跟留言审核放一起才对路。
+          {% endcomment %}
+          <a class="后导航项{% if 后台栏目 == '空间应用' %} 选中{% endif %}" href="{% url '空间应用管理' %}">空间应用<small>商店货架</small></a>
         </div>
       </div>
 
@@ -227,7 +232,6 @@
           <svg class="标箭" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="导航项们">
-          <a class="后导航项{% if 后台栏目 == '空间应用' %} 选中{% endif %}" href="{% url '空间应用管理' %}">空间应用<small>商店货架</small></a>
           <a class="后导航项{% if 后台栏目 == '附件' %} 选中{% endif %}" href="{% url '附件管理' %}">附件管理</a>
           <a class="后导航项{% if 后台栏目 == '写作接口' %} 选中{% endif %}" href="{% url '写作接口管理' %}">写作接口<small>给 AI 的网址</small></a>
           <a class="后导航项{% if 后台栏目 == '设置' %} 选中{% endif %}" href="{% url '后台设置' %}">网站设置</a>
