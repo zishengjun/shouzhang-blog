@@ -56,6 +56,33 @@ import 截图 as 工具  # noqa: E402  复用它的 CDP 客户端（同一套浏
 
 尺寸们 = [("桌面", 1440, 900, False), ("手机", 390, 844, True)]
 
+# 让两次截图可比的"定身术"（2026-11-30）：
+#   第一版直接拍，同一页面连拍两遍就有 9 张对不上 —— 首页差 17%（标题在做抖动动画）、
+#   空间照片墙差 6.9%、emo 差 0.2%（唱片在转）。这种页面用"差异像素"当回归报警没有意义。
+#   所以在页面脚本跑之前注入一段：
+#     1. Math.random 换成固定种子的伪随机（有些地方靠它挑随机文章/打散相册）
+#     2. 所有动画暂停在第一帧、过渡直接关掉（动画是抖动的根源）
+#   注入用 Page.addScriptToEvaluateOnNewDocument，每个新文档都先跑它。
+定身脚本 = r"""
+(function () {
+  var 种 = 20261130;
+  Math.random = function () {
+    种 = (种 * 1103515245 + 12345) & 0x7fffffff;
+    return 种 / 0x7fffffff;
+  };
+  var 上线 = "*,*::before,*::after{animation-play-state:paused!important;" +
+             "animation-delay:0s!important;transition:none!important;" +
+             "caret-color:transparent!important}";
+  function 贴() {
+    var 份 = document.createElement("style");
+    份.setAttribute("data-截图定身", "");
+    份.textContent = 上线;
+    (document.head || document.documentElement).appendChild(份);
+  }
+  if (document.head) 贴(); else document.addEventListener("DOMContentLoaded", 贴);
+})();
+"""
+
 
 def 造登录会话():
     """给测试浏览器塞一枚站长的 sessionid，后台和聊天页才拍得到真内容。"""
@@ -101,6 +128,7 @@ def 拍(目录):
         调.命令("Network.enable", {})
         调.命令("Network.setCookie", {
             "name": "sessionid", "value": 会话键, "domain": "127.0.0.1", "path": "/"})
+        调.命令("Page.addScriptToEvaluateOnNewDocument", {"source": 定身脚本})
         for 尺寸名, 宽, 高, 手机 in 尺寸们:
             调.命令("Emulation.setDeviceMetricsOverride",
                     {"width": 宽, "height": 高, "deviceScaleFactor": 1, "mobile": 手机})
