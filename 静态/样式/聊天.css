@@ -12,6 +12,15 @@
   --橙黄:#e8b34a; --墨字:#23303a; --边框:#cdbe9f; --淡字:#8a7c66;
   --黑体:"Microsoft YaHei","PingFang SC","Heiti SC","Noto Sans CJK SC",sans-serif;
   --软投影:1px 2px 5px rgba(105,80,50,.16);
+  /* 2026-11-30 第 2 层：这几个颜色原来是散在文件里直接写十六进制的，
+     收敛成变量（值没动，渲染结果一样），以后调色只改这一处。 */
+  --木:#c9a86a;
+  --淡字深:#a0937a;
+  --砖红字:#8c3f28;
+  --描边暖:#b9a37c;
+  --暖底:#fff4d8;
+  --纸旧:#e9dcc0;
+  --纸亮:#fcf5e4;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:var(--黑体);color:var(--墨字)}
@@ -23,7 +32,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
     radial-gradient(circle at 71% 28%,rgba(150,120,80,.07) 0 1px,transparent 2px),
     repeating-linear-gradient(0deg,rgba(120,95,60,.016) 0 1px,transparent 1px 4px),
     repeating-linear-gradient(90deg,rgba(120,95,60,.014) 0 1px,transparent 1px 6px),
-    radial-gradient(ellipse at 50% 45%,#f6edd9,#e9dcc0 88%,#dccba9);
+    radial-gradient(ellipse at 50% 45%,#f6edd9,var(--纸旧) 88%,#dccba9);
   box-shadow:inset 0 0 90px rgba(120,90,50,.15)}
 #画布::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:99;
   box-shadow:inset 0 0 70px rgba(110,82,45,.20)}
@@ -47,7 +56,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 .存根钮.米{border-color:#c0a271;background:rgba(255,248,226,.8)}
 .存根钮.红{background:var(--砖红);border-color:#8e3926;color:#fff;box-shadow:0 2px 4px rgba(110,45,25,.28)}
 .存根钮.青{background:var(--青绿);border-color:#2f625f;color:#fff;box-shadow:0 2px 4px rgba(30,75,72,.25)}
-.存根钮.已存{opacity:.85;cursor:pointer;background:rgba(232,200,128,.35);border-color:#c9a86a;color:#8c3f28;font-weight:800}
+.存根钮.已存{opacity:.85;cursor:pointer;background:rgba(232,200,128,.35);border-color:var(--木);color:var(--砖红字);font-weight:800}
 
 /* ===== ① 顶栏 ===== */
 #顶栏{position:absolute;left:0;top:0;width:1440px;height:72px;z-index:20;
@@ -87,10 +96,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 #左栏 .栏题{margin-bottom:12px}#左栏 .分隔线{margin-bottom:16px}
 /* ===== 好友 / 会话列表（原「日志索引」档位改成可切换的多人聊天） ===== */
 #左栏 .栏题.带钮{display:flex;align-items:center;justify-content:space-between;padding-right:2px}
-#加好友按钮{width:26px;height:26px;flex:none;border-radius:6px;border:1px solid #b9a37c;
+#加好友按钮{width:26px;height:26px;flex:none;border-radius:6px;border:1px solid var(--描边暖);
   background:rgba(255,250,232,.9);color:var(--砖红);font-size:19px;font-weight:800;
   line-height:1;cursor:pointer;box-shadow:var(--软投影)}
-#加好友按钮:hover{background:#fff4d8}
+#加好友按钮:hover{background:var(--暖底)}
 .好友条{position:relative;height:60px;flex:none;border:1px solid var(--边框);border-radius:8px;
   background:rgba(252,247,235,.9);display:flex;align-items:center;gap:9px;padding:0 9px;
   cursor:pointer;box-shadow:var(--软投影)}
@@ -102,8 +111,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 .好友信息{flex:1;min-width:0}
 .好友名行{display:flex;align-items:baseline;gap:6px}
 .好友名{display:block;min-width:0;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.好友时{margin-left:auto;flex:none;font-size:10px;font-weight:400;color:#a0937a}
-.好友预览{font-size:11px;color:#8a7c66;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.好友时{margin-left:auto;flex:none;font-size:10px;font-weight:400;color:var(--淡字深)}
+.好友预览{font-size:11px;color:var(--淡字);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .好友未读{position:absolute;right:8px;top:7px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;
   background:var(--砖红);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
 .好友删{position:absolute;right:6px;bottom:5px;width:18px;height:18px;border:none;border-radius:4px;
@@ -113,9 +122,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 #相册题{margin-top:20px;margin-bottom:12px}
 #相册{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .相册格{height:56px;border:1px solid var(--边框);border-radius:6px;overflow:hidden;
-  cursor:zoom-in;background:#e9dcc0;box-shadow:var(--软投影)}
+  cursor:zoom-in;background:var(--纸旧);box-shadow:var(--软投影)}
 .相册格 img{width:100%;height:100%;object-fit:cover;display:block}
-#相册空{grid-column:1/-1;font-size:12px;color:#a0937a;line-height:18px}
+#相册空{grid-column:1/-1;font-size:12px;color:var(--淡字深);line-height:18px}
 #待打印题{margin-top:20px;margin-bottom:14px}
 #待打印表{display:flex;flex-direction:column;gap:12px}
 .待打印条{position:relative;height:44px;border:1px solid var(--边框);border-radius:7px;
@@ -162,7 +171,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
   border:1px solid #8e8067;box-shadow:inset 0 2px 4px rgba(70,58,38,.45),0 1px 1px rgba(255,255,255,.5)}
 .方钮.灯{left:20px;top:48px}
 .方钮.灯::after{content:"";position:absolute;inset:9px;border-radius:4px;
-  background:radial-gradient(circle at 35% 30%,#f6e3b4,#c9a86a);box-shadow:inset 0 1px 2px rgba(120,90,40,.4)}
+  background:radial-gradient(circle at 35% 30%,#f6e3b4,var(--木));box-shadow:inset 0 1px 2px rgba(120,90,40,.4)}
 .方钮.按{right:20px;top:48px}
 .方钮.按::after{content:"";position:absolute;left:17px;top:9px;width:5px;height:20px;border-radius:3px;
   background:linear-gradient(90deg,#8d8068,#f2ead8,#958873);box-shadow:0 1px 2px rgba(60,50,30,.4)}
@@ -243,7 +252,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
   font-size:12.5px;line-height:16px;color:#4d3b24;letter-spacing:.3px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .纸带段 .段时间{color:#a8482f;font-weight:800;margin-right:7px;letter-spacing:.6px}
-.纸带段 .打字光标{display:inline-block;width:5px;height:12px;background:#b04a32;
+.纸带段 .打字光标{display:inline-block;width:5px;height:12px;background:var(--砖红);
   vertical-align:-2px;animation:光标闪 .5s steps(1) infinite}
 @keyframes 光标闪{50%{opacity:0}}
 .纸带段.空 .段文{visibility:hidden}
@@ -329,7 +338,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 @keyframes 三点{0%{content:""}25%{content:"·"}50%{content:"··"}75%{content:"···"}100%{content:""}}
 .竖标签{position:absolute;left:0;top:0;width:26px;height:100%;z-index:3;border-radius:8px 0 0 8px}
 .竖标签.红{background:linear-gradient(90deg,#b9503a,#c7614a)}
-.竖标签.青{background:linear-gradient(90deg,#3e7c78,#4e908b)}
+.竖标签.青{background:linear-gradient(90deg,var(--青绿),#4e908b)}
 .竖标签 .虚线撕口{position:absolute;left:0;top:58%;width:26px;height:8px;
   background:repeating-linear-gradient(90deg,transparent 0 3px,rgba(255,255,255,.75) 3px 6px);
   border-top:1px dashed rgba(255,255,255,.7);border-bottom:1px dashed rgba(255,255,255,.7)}
@@ -365,8 +374,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 #照片按钮,#表情按钮{height:36px;padding:0 13px;flex:none;border-radius:6px;border:1px solid #9d8d6e;
   background:rgba(255,250,232,.9);color:#5b4b32;font-size:14px;font-weight:800;cursor:pointer;
   font-family:var(--黑体);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
-#照片按钮:hover,#表情按钮:hover{background:#fff4d8}
-#表情按钮.开{background:#f6dfae;border-color:#c9a86a;color:#8c3f28}
+#照片按钮:hover,#表情按钮:hover{background:var(--暖底)}
+#表情按钮.开{background:#f6dfae;border-color:var(--木);color:var(--砖红字)}
 #照片按钮.拖入{background:#f6dfae;border-color:var(--砖红)}
 
 /* ===== 照片消息 / 放大查看 ===== */
@@ -378,7 +387,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 #照片灯箱{position:absolute;inset:0;z-index:97;background:rgba(28,26,20,.88);display:none;
   align-items:center;justify-content:center;flex-direction:column;gap:14px}
 #照片灯箱.显示{display:flex}
-#照片灯箱 img{max-width:1040px;max-height:610px;border:6px solid #f7f0e0;border-radius:4px;
+#照片灯箱 img{max-width:1040px;max-height:610px;border:6px solid var(--面板);border-radius:4px;
   box-shadow:0 18px 46px rgba(0,0,0,.55);object-fit:contain}
 #照片灯箱 .灯箱注{color:#f3e7cc;font-size:14px;letter-spacing:1px}
 #关灯箱{position:absolute;right:28px;top:22px;width:38px;height:38px;border-radius:50%;
@@ -390,7 +399,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
   height:30px;padding:0 14px;border-radius:15px;border:1px solid #9d8d6e;
   background:rgba(255,250,232,.96);color:#5b4b32;font-size:13px;font-weight:800;cursor:pointer;
   box-shadow:0 2px 6px rgba(70,52,28,.25)}
-#回到最新:hover{background:#fff4d8}
+#回到最新:hover{background:var(--暖底)}
 .对话条.高亮 .日志卡{outline:3px solid var(--橙黄);outline-offset:2px;
   box-shadow:0 0 18px rgba(232,179,74,.85)}
 
@@ -398,26 +407,26 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
 #记录遮罩,#存根遮罩{position:absolute;inset:0;z-index:94;background:rgba(40,38,30,.34);display:none}
 #记录遮罩.显示,#存根遮罩.显示{display:block}
 #记录面板,#存根面板{position:absolute;left:296px;top:104px;width:848px;height:602px;z-index:96;display:none;
-  flex-direction:column;background:linear-gradient(180deg,#fcf5e4,#efe1c2);
-  border:2px solid #b9a37c;border-radius:12px;
+  flex-direction:column;background:linear-gradient(180deg,var(--纸亮),#efe1c2);
+  border:2px solid var(--描边暖);border-radius:12px;
   box-shadow:0 18px 46px rgba(50,38,20,.5),inset 0 0 0 3px rgba(255,250,232,.7);padding:18px 20px}
 #记录面板.显示,#存根面板.显示{display:flex;animation:对话入场 .25s ease-out}
 #存根面板{border-color:#c08b6a}
 .记头{display:flex;align-items:center;gap:14px}
-.记题{font-size:21px;font-weight:800;letter-spacing:1px;color:#23303a}
-#存根面板 .记题{color:#8c3f28}
-.记副{margin-left:auto;font-size:13px;color:#8a7c66;font-weight:700}
-#关记录,#关存根{width:32px;height:32px;border-radius:50%;border:1px solid #b9a37c;
+.记题{font-size:21px;font-weight:800;letter-spacing:1px;color:var(--墨字)}
+#存根面板 .记题{color:var(--砖红字)}
+.记副{margin-left:auto;font-size:13px;color:var(--淡字);font-weight:700}
+#关记录,#关存根{width:32px;height:32px;border-radius:50%;border:1px solid var(--描边暖);
   background:rgba(255,250,232,.7);color:#7a5a3c;font-size:20px;line-height:1;cursor:pointer}
-#关记录:hover,#关存根:hover{background:#fff4d8}
+#关记录:hover,#关存根:hover{background:var(--暖底)}
 .记搜索行{display:flex;align-items:center;gap:12px;margin:14px 0 12px}
 #记录搜索,#存根搜索{flex:1;height:36px;border:1px solid #cfc2a6;border-radius:6px;background:#fffaf0;
-  padding:0 12px;font-family:var(--黑体);font-size:14px;color:#23303a;outline:none}
+  padding:0 12px;font-family:var(--黑体);font-size:14px;color:var(--墨字);outline:none}
 #记录搜索:focus,#存根搜索:focus{border-color:var(--青绿);box-shadow:0 0 0 2px rgba(62,124,120,.15)}
-.记提示{font-size:12px;color:#a0937a;white-space:nowrap}
+.记提示{font-size:12px;color:var(--淡字深);white-space:nowrap}
 #导出存根{height:34px;padding:0 14px;white-space:nowrap;font-size:13px;font-weight:800;
-  border:1px solid #b9a37c;border-radius:6px;background:rgba(255,248,226,.9);color:#7a5a3c;cursor:pointer}
-#导出存根:hover{background:#fff4d8}
+  border:1px solid var(--描边暖);border-radius:6px;background:rgba(255,248,226,.9);color:#7a5a3c;cursor:pointer}
+#导出存根:hover{background:var(--暖底)}
 .记主体{flex:1;display:flex;gap:14px;min-height:0}
 #记录好友栏,#存根好友栏{width:142px;flex:none;display:flex;flex-direction:column;gap:7px;overflow-y:auto;
   border-right:1px solid var(--边框);padding-right:12px}
@@ -434,72 +443,72 @@ html,body{width:100%;height:100%;overflow:hidden;background:#e7d9bd;font-family:
   border-bottom:1px dashed rgba(180,158,118,.8);padding-bottom:5px}
 .记条目{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;margin-bottom:7px;
   border:1px solid var(--边框);border-radius:7px;background:rgba(252,247,235,.85);cursor:pointer}
-.记条目:hover{background:#fff9e9;border-color:#c9a86a}
+.记条目:hover{background:#fff9e9;border-color:var(--木)}
 .记条目 .记时{width:46px;flex:none;font-size:12px;color:#a2543d;font-weight:800;padding-top:2px}
 .记条目 .记谁{width:52px;flex:none;font-size:12px;font-weight:800;color:#4d5a56;padding-top:2px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .记条目 .记文{flex:1;min-width:0;font-size:13px;line-height:1.6;color:#26333a;word-break:break-word}
 .记条目 .记图{width:52px;height:38px;object-fit:cover;border:1px solid var(--边框);border-radius:4px;flex:none}
-#记录空,#存根空{padding:34px;text-align:center;color:#a0937a;font-size:14px;line-height:1.9}
+#记录空,#存根空{padding:34px;text-align:center;color:var(--淡字深);font-size:14px;line-height:1.9}
 /* 存根条目：可写备注、可移出 */
 .记条目.存条目{flex-wrap:wrap;cursor:default;background:rgba(255,249,232,.9)}
 .记条目.存条目 .记文{cursor:pointer}
-.存移出{width:26px;height:26px;flex:none;border:1px solid #c9a86a;border-radius:5px;
+.存移出{width:26px;height:26px;flex:none;border:1px solid var(--木);border-radius:5px;
   background:rgba(255,250,232,.8);color:#a2543d;font-size:16px;line-height:1;cursor:pointer}
 .存移出:hover{background:#f6ddc0;border-color:#a2543d}
 .存备注行{flex-basis:100%;display:flex;align-items:center;gap:8px;margin-top:2px;padding-left:118px}
-.存备注行 .标{font-size:11px;color:#a0937a;white-space:nowrap}
+.存备注行 .标{font-size:11px;color:var(--淡字深);white-space:nowrap}
 .存备注{flex:1;height:26px;border:1px dashed #cbbb98;border-radius:5px;background:rgba(255,253,244,.8);
   padding:0 8px;font-family:var(--黑体);font-size:12px;color:#4a4a42;outline:none}
 .存备注:focus{border-style:solid;border-color:var(--青绿);background:#fffaf0}
 .记脚{margin-top:12px;padding-top:10px;border-top:1px dashed rgba(180,158,118,.8);
-  font-size:12px;line-height:1.7;color:#8a7c66}
-.记脚 b{color:#8c3f28}
+  font-size:12px;line-height:1.7;color:var(--淡字)}
+.记脚 b{color:var(--砖红字)}
 
 /* ===== 连接设置面板 ===== */
 #遮罩{position:absolute;inset:0;z-index:94;background:rgba(40,38,30,.30);display:none}
 #遮罩.显示{display:block}
 #连接面板{position:absolute;left:410px;top:168px;width:620px;z-index:95;display:none;
-  background:linear-gradient(180deg,#fcf5e4,#efe1c2);border:2px solid #b9a37c;border-radius:12px;
+  background:linear-gradient(180deg,var(--纸亮),#efe1c2);border:2px solid var(--描边暖);border-radius:12px;
   box-shadow:0 16px 42px rgba(50,38,20,.45),inset 0 0 0 3px rgba(255,250,232,.7);padding:20px 24px}
 #连接面板.显示{display:block;animation:对话入场 .25s ease-out}
-#连接面板 .面题{font-size:21px;font-weight:800;letter-spacing:1px;color:#23303a}
-#连接面板 .面注{font-size:12px;line-height:1.7;color:#8a7c66;margin:8px 0 16px}
+#连接面板 .面题{font-size:21px;font-weight:800;letter-spacing:1px;color:var(--墨字)}
+#连接面板 .面注{font-size:12px;line-height:1.7;color:var(--淡字);margin:8px 0 16px}
 .设置行{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .设置行 label{width:92px;flex:none;font-size:14px;font-weight:700}
 .设置行 input{flex:1;height:34px;border:1px solid #cfc2a6;border-radius:6px;background:#fffaf0;
-  padding:0 10px;font-family:var(--黑体);font-size:14px;color:#23303a;outline:none}
+  padding:0 10px;font-family:var(--黑体);font-size:14px;color:var(--墨字);outline:none}
 .设置行 input:focus{border-color:var(--青绿)}
 #连接面板 .按钮行{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
-#连接状态{margin-left:auto;font-size:13px;font-weight:700;color:#3e7c78}
+#连接状态{margin-left:auto;font-size:13px;font-weight:700;color:var(--青绿)}
 
 /* ===== ④ 右侧栏 ===== */
 #右栏{left:1210px;top:80px;width:216px;height:716px;padding:16px 12px}
 #右栏 .栏题{margin-bottom:12px}
 #右栏 .栏题.带钮{display:flex;align-items:center;justify-content:space-between;padding-right:2px}
 #右栏 .分隔线{margin-bottom:14px}
-#全部存根按钮{height:24px;padding:0 9px;flex:none;border:1px solid #b9a37c;border-radius:6px;
+#全部存根按钮{height:24px;padding:0 9px;flex:none;border:1px solid var(--描边暖);border-radius:6px;
   background:rgba(255,248,226,.9);color:#7a5a3c;font-family:var(--黑体);font-size:12px;
   font-weight:800;cursor:pointer;letter-spacing:0}
-#全部存根按钮:hover{background:#fff4d8}
+#全部存根按钮:hover{background:var(--暖底)}
 #存根表{display:flex;flex-direction:column;gap:10px;max-height:232px;overflow-y:auto;padding-right:2px}
 #存根表::-webkit-scrollbar{width:5px}
 #存根表::-webkit-scrollbar-thumb{background:#c3ad88;border-radius:5px}
-.存根卡{position:relative;border:1px solid #c9a86a;border-radius:8px;
+.存根卡{position:relative;border:1px solid var(--木);border-radius:8px;
   background:linear-gradient(180deg,#fff6dc,#f7e7bf);padding:9px 10px 10px;
   box-shadow:var(--软投影);font-size:12px;cursor:pointer}
 .存根卡:hover{background:linear-gradient(180deg,#fff9e9,#f8e6b4)}
-.存根卡 .首行{display:flex;align-items:center;gap:6px;font-weight:800;color:#8c3f28;
+.存根卡 .首行{display:flex;align-items:center;gap:6px;font-weight:800;color:var(--砖红字);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .存根卡 .摘{font-size:12px;line-height:1.5;color:#3b4b47;margin-top:5px;word-break:break-word;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .存根卡 .注{font-size:11px;color:#a2543d;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.存根卡 .图{width:34px;height:26px;object-fit:cover;border:1px solid #c9a86a;border-radius:3px;float:right;margin:4px 0 0 6px}
+.存根卡 .图{width:34px;height:26px;object-fit:cover;border:1px solid var(--木);border-radius:3px;float:right;margin:4px 0 0 6px}
 .存根卡 .移出{position:absolute;right:7px;top:7px;width:18px;height:18px;border:none;border-radius:4px;
   background:transparent;color:#b3a48b;font-size:14px;line-height:1;cursor:pointer;opacity:0}
 .存根卡:hover .移出{opacity:1}
 .存根卡 .移出:hover{color:#a2543d;background:rgba(162,84,61,.12)}
-#存根空右{font-size:12px;color:#a0937a;line-height:1.8}
+#存根空右{font-size:12px;color:var(--淡字深);line-height:1.8}
 #统计题{margin-top:28px;margin-bottom:14px}
 #统计表{display:flex;flex-direction:column;gap:8px}
 .统计行{height:38px;border:1px solid var(--边框);border-radius:6px;background:rgba(252,248,237,.9);
@@ -534,16 +543,16 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 #画布 { will-change:transform; }
 
 /* ---- 会话条：置顶角标 / 大厅那条略灰 ---- */
-.好友条 .钉 { font-size:10px; font-weight:800; color:#8c3f28; background:rgba(232,200,128,.55);
-  border:1px solid #c9a86a; border-radius:4px; padding:0 4px; line-height:15px; }
+.好友条 .钉 { font-size:10px; font-weight:800; color:var(--砖红字); background:rgba(232,200,128,.55);
+  border:1px solid var(--木); border-radius:4px; padding:0 4px; line-height:15px; }
 .好友条.大厅 { background:rgba(241,247,245,.92); }
 .好友条 .好友删 { display:none; }
 
 /* ---- 左栏底部那段规矩 ---- */
-.留话 { font-size:12px; line-height:1.85; color:#8a7c66; padding:0 2px; }
+.留话 { font-size:12px; line-height:1.85; color:var(--淡字); padding:0 2px; }
 .留话 p { margin:0 0 6px; }
-.留话 b { color:#8c3f28; }
-.左空 { font-size:12.5px; line-height:1.9; color:#a0937a; padding:2px 4px 10px; }
+.留话 b { color:var(--砖红字); }
+.左空 { font-size:12.5px; line-height:1.9; color:var(--淡字深); padding:2px 4px 10px; }
 
 /* ---- 没登录：输入条位置换成两个按钮 ---- */
 #登录条 { position:absolute; left:16px; top:652px; width:897px; height:52px; border-radius:9px;
@@ -562,23 +571,23 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   padding-right:2px; }
 #在线表::-webkit-scrollbar { width:5px; }
 #在线表::-webkit-scrollbar-thumb { background:#c3ad88; border-radius:5px; }
-.在线卡 { position:relative; display:flex; align-items:center; gap:8px; border:1px solid #c9a86a;
+.在线卡 { position:relative; display:flex; align-items:center; gap:8px; border:1px solid var(--木);
   border-radius:8px; background:linear-gradient(180deg,#fff6dc,#f7e7bf); padding:7px 9px;
   box-shadow:var(--软投影); font-size:13px; cursor:pointer; text-align:left;
-  font-family:var(--黑体); color:#23303a; }
+  font-family:var(--黑体); color:var(--墨字); }
 .在线卡:hover { background:linear-gradient(180deg,#fff9e9,#f8e6b4); }
 .在线卡 .点 { width:8px; height:8px; border-radius:50%; background:var(--青绿); flex:none;
   box-shadow:0 0 0 2px rgba(62,124,120,.18); }
 .在线卡 .名 { font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.在线卡 .我标 { margin-left:auto; font-size:10px; color:#a0937a; flex:none; }
-#在线空 { font-size:12px; color:#a0937a; line-height:1.8; padding:0 2px; }
+.在线卡 .我标 { margin-left:auto; font-size:10px; color:var(--淡字深); flex:none; }
+#在线空 { font-size:12px; color:var(--淡字深); line-height:1.8; padding:0 2px; }
 #统计题 { margin-top:24px; margin-bottom:12px; }
 
 /* ---- 没登录时卡片区中间那句说明 ---- */
 .要登录 { display:flex; flex-direction:column; align-items:center; justify-content:center;
-  height:100%; gap:8px; color:#8a7c66; font-size:14px; line-height:1.9; text-align:center;
+  height:100%; gap:8px; color:var(--淡字); font-size:14px; line-height:1.9; text-align:center;
   padding:0 40px; }
-.要登录 b { color:#8c3f28; font-size:17px; }
+.要登录 b { color:var(--砖红字); font-size:17px; }
 
 /* ---- 照片消息：图片还没加载完时留个浅底，别让卡片突然抽高 ---- */
 .日志卡 .照片框 { min-height:60px; }
@@ -586,7 +595,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 
 /* ---- 大厅里点别人的名字 = 单独跟他说（虚线暗示可点） ---- */
 .日志卡 .标题行 .名.可点 { cursor:pointer; border-bottom:1px dashed rgba(140,63,40,.55); }
-.日志卡 .标题行 .名.可点:hover { color:#8c3f28; }
+.日志卡 .标题行 .名.可点:hover { color:var(--砖红字); }
 #记录状态.忙碌 .红点 { animation:灯闪 .8s infinite alternate; }
 
 /* ---- 左栏：「这条纸带」标题的间距（模板里这个 id 原来是 #待打印题） ---- */
@@ -894,7 +903,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 /* 标题右边的条数角标：人/条多了，一眼知道还有多少 */
 .栏数 {
   margin-left: auto; font-size: 12px; font-weight: 800; letter-spacing: 0;
-  color: #8c3f28; background: rgba(232,200,128,.42);
+  color: var(--砖红字); background: rgba(232,200,128,.42);
   border: 1px solid #d8c49a; border-radius: 9px; padding: 0 7px; line-height: 17px;
 }
 .栏数:empty { display: none; }
@@ -936,7 +945,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   background: rgba(255,250,232,.9); font-size: 12px; cursor: pointer;
   box-shadow: var(--软投影); white-space: nowrap;
 }
-.提醒条:hover { background: #fff6dd; border-color: #c9a86a; }
+.提醒条:hover { background: #fff6dd; border-color: var(--木); }
 .提醒条.是加急 { border-color: #d9b46a; }
 .提醒签 {
   flex: none; font-size: 9.5px; font-weight: 800; color: #fff; letter-spacing: .5px;
@@ -952,7 +961,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   overflow: hidden; text-overflow: ellipsis;
 }
 .提醒文 { flex: 1; min-width: 0; color: #26333a; overflow: hidden; text-overflow: ellipsis; }
-.提醒空 { font-size: 11.5px; color: #a0937a; line-height: 1.7; padding: 0 2px; margin: 0; }
+.提醒空 { font-size: 11.5px; color: var(--淡字深); line-height: 1.7; padding: 0 2px; margin: 0; }
 
 /* ================================================================ 右栏：在线 + 统计 */
 #右栏 .栏题 { margin-top: 0; margin-bottom: var(--纵); }
@@ -964,14 +973,14 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 #存根面板, #找人面板 {
   position: absolute; left: 340px; top: 120px; width: 760px; height: 560px; z-index: 96;
   display: none; flex-direction: column;
-  background: linear-gradient(180deg,#fcf5e4,#efe1c2);
-  border: 2px solid #b9a37c; border-radius: 12px;
+  background: linear-gradient(180deg,var(--纸亮),#efe1c2);
+  border: 2px solid var(--描边暖); border-radius: 12px;
   box-shadow: 0 18px 46px rgba(50,38,20,.5), inset 0 0 0 3px rgba(255,250,232,.7);
   padding: 18px 20px;
 }
 #存根面板 { left: 296px; width: 848px; height: 602px; }
 #存根面板.显示, #找人面板.显示 { display: flex; animation: 对话入场 .25s ease-out; }
-#找人面板 { border-color: #b9a37c; }
+#找人面板 { border-color: var(--描边暖); }
 
 #存根面板 .记主体, #找人面板 .记主体 { flex-direction: column; gap: 0; }
 #存根列表, #找人列表 { flex: 1; overflow-y: auto; padding-right: 6px; }
@@ -983,11 +992,11 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 }
 .找人行 .找人头像 {
   width: 28px; height: 28px; border-radius: 7px; flex: none;
-  background: #3e7c78; color: #fff; font-size: 13px; font-weight: 800;
+  background: var(--青绿); color: #fff; font-size: 13px; font-weight: 800;
   display: grid; place-items: center;
 }
 .找人行 .找人名 { flex: 1; font-weight: 700; font-size: 14px; }
-.记空 { padding: 30px 12px; text-align: center; color: #a0937a; font-size: 13px;
+.记空 { padding: 30px 12px; text-align: center; color: var(--淡字深); font-size: 13px;
   line-height: 1.9; margin: 0; }
 
 /* ================================================================ 顶栏按钮 */
@@ -1061,10 +1070,10 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
     color: #3b4b47; font-family: var(--黑体); font-size: 13px; font-weight: 800;
     box-shadow: var(--软投影);
   }
-  .手机钮:active { background: #fff4d8; }
+  .手机钮:active { background: var(--暖底); }
   .手机钮 .手图标 {
     width: 18px; height: 18px; border-radius: 5px; flex: none;
-    background: #16304a; color: #fff; font-size: 10px; font-weight: 800;
+    background: var(--墨蓝); color: #fff; font-size: 10px; font-weight: 800;
     display: grid; place-items: center;
   }
   .手机钮 .手图标.急 { background: linear-gradient(180deg, #e0ad3f, #c99226); }
@@ -1074,7 +1083,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
     display: grid; place-items: center; line-height: 1;
   }
   .手机钮 .手数:empty { display: none; }
-  .手机钮 .手箭 { font-size: 10px; color: #a0937a; }
+  .手机钮 .手箭 { font-size: 10px; color: var(--淡字深); }
 
   /* 桌面的栏题、分隔线、说明在手机上都不出现（弹层里也不需要标题） */
   #左栏 .栏题, #左栏 .栏题.带钮, #左栏 .分隔线,
@@ -1166,7 +1175,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 .记空 {
   display: flex; align-items: center; justify-content: center;
   height: 100%; min-height: 120px; margin: 0; padding: 0 24px;
-  text-align: center; color: #a0937a; font-size: 13px; line-height: 1.9;
+  text-align: center; color: var(--淡字深); font-size: 13px; line-height: 1.9;
 }
 /* 找人面板的行距也收一收 */
 .找人行 { margin-bottom: 8px; }
@@ -1189,7 +1198,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   flex: 1 1 auto; min-width: 0; height: 36px;
   border: 1px solid #cfc2a6; border-radius: 6px; background: #fffaf0;
   padding: 0 12px; font-family: var(--黑体); font-size: 14px;
-  color: #23303a; outline: none;
+  color: var(--墨字); outline: none;
 }
 #存根搜索:focus, #找人搜索:focus {
   border-color: var(--青绿); box-shadow: 0 0 0 2px rgba(62,124,120,.15);
@@ -1202,9 +1211,9 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   display: flex; align-items: baseline; justify-content: space-between;
   margin: 0 0 3px; font-size: 12.5px; color: #4d5a56;
 }
-.留法行 b { font-size: 15px; font-weight: 800; color: #23303a; letter-spacing: .5px; }
-.留法行.淡 { font-size: 11.5px; color: #a0937a; }
-.留法行.淡 b { font-size: 13px; color: #8c3f28; }
+.留法行 b { font-size: 15px; font-weight: 800; color: var(--墨字); letter-spacing: .5px; }
+.留法行.淡 { font-size: 11.5px; color: var(--淡字深); }
+.留法行.淡 b { font-size: 13px; color: var(--砖红字); }
 
 /* 「最早一条还剩 5 天」这行有三个节点（文字 b 文字），
    space-between 会把它扯成三截 —— 改成靠左排、中间留 4px。 */
@@ -1223,7 +1232,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 }
 .申请头像 {
   width: 26px; height: 26px; border-radius: 7px; flex: none;
-  background: #b04a32; color: #fff; font-size: 13px; font-weight: 800;
+  background: var(--砖红); color: #fff; font-size: 13px; font-weight: 800;
   display: grid; place-items: center;
 }
 .申请文 {
@@ -1233,23 +1242,23 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 .申请文 b { font-weight: 800; }
 .申请钮 {
   flex: none; height: 24px; padding: 0 8px; border-radius: 5px; cursor: pointer;
-  border: 1px solid #c9a86a; background: rgba(255,250,232,.9); color: #8c3f28;
+  border: 1px solid var(--木); background: rgba(255,250,232,.9); color: var(--砖红字);
   font-family: var(--黑体); font-size: 11px; font-weight: 800;
 }
-.申请钮.准 { background: #3e7c78; border-color: #2f625f; color: #fff; }
+.申请钮.准 { background: var(--青绿); border-color: #2f625f; color: #fff; }
 .申请钮:hover { filter: brightness(1.07); }
 
 /* ---- 存根：缩略图 + 复制按钮 ---- */
 .存缩略 {
   width: 44px; height: 34px; flex: none; object-fit: cover; border-radius: 4px;
-  border: 1px solid var(--边框); cursor: zoom-in; background: #e9dcc0;
+  border: 1px solid var(--边框); cursor: zoom-in; background: var(--纸旧);
 }
 .存抄 {
   flex: none; height: 24px; padding: 0 8px; border-radius: 5px; cursor: pointer;
-  border: 1px solid #c9a86a; background: rgba(255,250,232,.9); color: #7a5a3c;
+  border: 1px solid var(--木); background: rgba(255,250,232,.9); color: #7a5a3c;
   font-family: var(--黑体); font-size: 11px; font-weight: 800;
 }
-.存抄:hover { background: #fff4d8; }
+.存抄:hover { background: var(--暖底); }
 
 /* ---- 表情面板 ----
  * 2026-11-30 重做（用户：这表情的 ui 也格格不入，还有怎么跑到那边去了）：
@@ -1264,8 +1273,8 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 #表情面板 {
   position: absolute; left: auto; right: 16px; bottom: 88px; width: 372px; z-index: 80;
   padding: 11px 14px 13px;
-  background: linear-gradient(180deg, #fcf5e4, #f0e3c6);
-  border: 1px solid #b9a37c; border-radius: 10px;
+  background: linear-gradient(180deg, var(--纸亮), #f0e3c6);
+  border: 1px solid var(--描边暖); border-radius: 10px;
   box-shadow: 0 12px 28px rgba(50,38,20,.34), inset 0 0 0 2px rgba(255,250,232,.6);
   animation: 对话入场 .16s ease-out;
 }
@@ -1275,7 +1284,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   content: ""; position: absolute; right: 22px; bottom: -7px;
   width: 12px; height: 12px; transform: rotate(45deg);
   background: #f0e3c6;
-  border-right: 1px solid #b9a37c; border-bottom: 1px solid #b9a37c;
+  border-right: 1px solid var(--描边暖); border-bottom: 1px solid var(--描边暖);
 }
 .表头 {
   display: flex; align-items: baseline; gap: 8px; padding-bottom: 7px;
@@ -1283,13 +1292,13 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
 }
 .表题 {
   position: relative; padding-left: 10px;
-  font-size: 15px; font-weight: 800; letter-spacing: 1px; color: #8c3f28;
+  font-size: 15px; font-weight: 800; letter-spacing: 1px; color: var(--砖红字);
 }
 .表题::before {
   content: ""; position: absolute; left: 0; top: 2px;
   width: 3px; height: 13px; background: var(--砖红); border-radius: 2px;
 }
-.表副 { font-size: 11.5px; color: #a0937a; }
+.表副 { font-size: 11.5px; color: var(--淡字深); }
 #关表情 {
   margin-left: auto; align-self: center; flex: none;
   width: 22px; height: 22px; border-radius: 50%; padding: 0;
@@ -1297,7 +1306,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   color: #8c6b45; font-size: 14px; line-height: 1; cursor: pointer;
   display: grid; place-items: center;
 }
-#关表情:hover { background: #f3d9c4; border-color: #b04a32; color: #b04a32; }
+#关表情:hover { background: #f3d9c4; border-color: var(--砖红); color: var(--砖红); }
 /* 分类：做成纸条上的选项卡，选中的压一道砖红底边（和栏题的红杠同一色） */
 .表分类 { display: flex; gap: 4px; margin: 9px 0 8px; }
 .表情类钮 {
@@ -1305,9 +1314,9 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   border: 1px solid #cbbb98; background: rgba(255,252,244,.7); color: #6b5a3e;
   font-family: var(--黑体); font-size: 12px; font-weight: 700;
 }
-.表情类钮:hover { background: #fff4d8; border-color: #c9a86a; }
+.表情类钮:hover { background: var(--暖底); border-color: var(--木); }
 .表情类钮.选中 {
-  background: #fff6dd; border-color: #c9a86a; color: #8c3f28; font-weight: 800;
+  background: #fff6dd; border-color: var(--木); color: var(--砖红字); font-weight: 800;
   box-shadow: inset 0 -3px 0 var(--砖红);
 }
 #表情格 {
@@ -1322,7 +1331,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   font-size: 21px; line-height: 1; cursor: pointer;
   display: grid; place-items: center;
 }
-.表情格:hover { background: #fff4d8; border-color: #c9a86a; }
+.表情格:hover { background: var(--暖底); border-color: var(--木); }
 .表情格:active { transform: translateY(1px); }
 
 /* ---- 纯表情消息放大（当表情包用） ---- */
@@ -1361,7 +1370,7 @@ body.聊天页 .主区::-webkit-scrollbar { width:0; }
   transition: background .15s, color .15s, border-color .15s;
 }
 #关存根:hover, #关找人:hover {
-  background: #f3d9c4; border-color: #b04a32; color: #b04a32;
+  background: #f3d9c4; border-color: var(--砖红); color: var(--砖红);
 }
 
 /* 申请条在 230px 宽的左栏里，按钮和名字抢地方 —— 收窄按钮、名字给足空间 */
