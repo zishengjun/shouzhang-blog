@@ -138,3 +138,20 @@ MIT，见 `LICENSE`。
   `mysqlclient` 在 Windows 上通常需要先装 Microsoft C++ Build Tools）。
 - **Ubuntu**：未验证。本机没有可用的 WSL 发行版，无法实跑 `安装.sh`。
   脚本里已经把需要的 apt 包写在报错提示里：`python3-dev default-libmysqlclient-dev build-essential pkg-config`。
+
+## 实测记录补测（Ubuntu 26.04 / WSL2 / Python 3.14）
+
+在 WSL 的 Ubuntu 26.04 里从零跑了一遍，用的就是 README 里写的命令：
+
+```
+apt-get install -y python3 python3-venv python3-dev \
+                   default-libmysqlclient-dev build-essential pkg-config
+python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt   # mysqlclient 编译通过
+./.venv/bin/python 安装.py --库引擎=sqlite ...                          # 45 个迁移全部 OK
+./.venv/bin/python 自测安装.py --起站                                   # 10/10 通过
+```
+
+结果：`自测安装.py --起站` **10/10 通过**，首页 HTTP 200（19938 字节），空库。
+`mysqlclient` 在 Linux 上编译成功（用的是系统自带的 MySQL 8.4 开发包）。
+
+仍然没验的：**真的连一个 MySQL 服务器**（没有可用实例，只验到驱动能装能导入）。
