@@ -1,4 +1,4 @@
-{% extends "基页.html" %}
+﻿{% extends "基页.html" %}
 {% load 版本 %}
 {% load static %}
 {% load 封面 %}
@@ -6,15 +6,9 @@
 {% block 标题 %}emo时间 · {{ 站点名 }}{% endblock %}
 {% block 页面类型 %}手帐页 夜空侧栏 音乐台页{% endblock %}
 
-{# 媒体室那套（.院控 / .唱片 / .台信纸）在 文章.css 里，本页 3 条生效。
-   2026-11-30 从基页挪过来，放进「基页样式」块是为了保持它原来的层叠顺序。 #}
-{% block 基页样式 %}<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/文章.css' %}">{% endblock %}
-
 {% block 头部 %}
-{# 手帐拆成了 骨架/版式/动态/文章/安利/收尾 六份（2026-11-30），本页只要这几份；顺序不能改 #}
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-骨架.css' %}">
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-版式.css' %}">
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-收尾.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
+<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/媒体室.css' %}">
 <link data-页面样式 rel="stylesheet" href="{% 版本 '样式/音乐台.css' %}">
 {% endblock %}
 

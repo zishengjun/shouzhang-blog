@@ -1,0 +1,1068 @@
+/* ============================================================
+   媒体室 —— 「emo时间」音乐台 /「视频推荐」放映室
+   ------------------------------------------------------------
+   和「我的主页」「我的动态」是同一本手帐：
+     · 同样的点阵米色纸页、楷体大标题 + 荧光笔、红色邮戳、索引贴、右侧档案栏
+     · 播放区沿用「头条拍立得」：音乐台里贴的是一张彩胶唱片，放映室里贴的是一块银幕
+     · 歌单 / 片单沿用「拍立得墙」：和纸胶带、微微歪、No. 编号
+   轻松的多巴胺感来自小物件的颜色：薄荷 / 天蓝彩胶、柠檬便利贴、樱粉按钮，
+   而不是整页换成另一种底色（上一版整页刷成汽水蓝，和前几页对不上）。
+   依赖 手帐.css 的变量和组件；这里只补唱片、银幕、电影票这几样。
+   类名前缀：音乐台「台」，放映室「院」，两边公用「室」。
+   ============================================================ */
+
+body.音乐台页,
+body.放映室页 {
+  --室天蓝: #8fd3ff;
+  --室天蓝浅: #e1f4ff;
+  --室薄荷: #9ee6c4;
+  --室薄荷浅: #e2f7ec;
+  --室柠檬: #ffe066;
+  --室樱粉: #f7a8b8;
+  --室樱粉深: #e46f8a;
+}
+
+/* ============================================================ 公用小物件 */
+/* 索引贴、目录行在这两页是「筛选按钮」，不是链接：把按钮外观归零，沿用手帐的样子 */
+button.帐索引贴 { cursor: pointer; }
+
+button.帐目录行 {
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 纸做的圆按钮：白卡纸 + 一点阴影；大的那颗是樱粉色 */
+.室钮 {
+  display: inline-grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--帐卡纸);
+  color: var(--帐墨);
+  box-shadow: 0 1px 1px rgba(70, 50, 20, .1), 0 8px 14px -8px rgba(70, 50, 20, .55);
+  transition: transform .2s var(--帐缓), box-shadow .2s;
+}
+
+.室钮:hover { transform: translateY(-2px) rotate(-4deg); }
+.室钮:active { transform: translateY(1px); }
+.室钮:disabled { opacity: .45; cursor: default; transform: none; }
+.室钮.小 { width: 42px; height: 42px; font-size: 13px; }
+
+.室钮.大 {
+  width: 62px;
+  height: 62px;
+  font-size: 21px;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #ffc2cf, var(--室樱粉深));
+  box-shadow: 0 0 0 4px var(--帐卡纸), 0 0 0 5.5px rgba(228, 111, 138, .35), 0 12px 20px -8px rgba(228, 111, 138, .8);
+}
+
+/* 黄色便利贴（右侧小提示） */
+.室便利贴 {
+  position: relative;
+  padding: 22px 18px 16px;
+  background: linear-gradient(180deg, #fff3a8 0%, #fde98a 100%);
+  box-shadow: 0 1px 1px rgba(80, 60, 0, .1), 6px 14px 18px -12px rgba(80, 60, 0, .5);
+  transform: rotate(-1.6deg);
+  font-family: var(--帐楷);
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: #6b5413;
+}
+
+.室便利贴 b { display: block; margin-bottom: 4px; font-size: 16px; color: #4f3d08; }
+
+/* 拍立得墙里的卡片：被筛掉时藏起来；正在放的那张盖一枚「正在放」红戳 */
+.歌卡[hidden], .片卡[hidden] { display: none; }
+
+.歌卡.当前::after,
+.片卡.当前::after {
+  content: "正在放";
+  position: absolute;
+  z-index: 4;
+  right: -10px;
+  top: 42%;
+  padding: 2px 9px;
+  border: 2px solid var(--帐红);
+  border-radius: 3px;
+  background: rgba(255, 253, 247, .75);
+  font-family: var(--帐楷);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  color: var(--帐红);
+  transform: rotate(12deg);
+}
+
+.片卡.当前::after { content: "放映中"; }
+
+/* 照片上右下角的小播放贴纸 */
+.室播贴 {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding-left: 2px;
+  background: rgba(255, 253, 247, .94);
+  color: var(--室樱粉深);
+  font-size: 12px;
+  box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .35);
+  transition: transform .3s var(--帐缓);
+}
+
+.帐拍立得:hover .室播贴 { transform: scale(1.15) rotate(-8deg); }
+
+.帐相片.室相 { position: relative; display: grid; place-items: center; font-size: 40px; }
+
+/* ============================================================ 音乐台：唱片拍立得 */
+.台唱片框 {
+  display: grid !important;
+  place-items: center;
+  aspect-ratio: 1 / 1 !important;
+  background:
+    radial-gradient(70% 70% at 30% 25%, rgba(255, 224, 102, .45) 0%, transparent 70%),
+    linear-gradient(150deg, var(--室天蓝浅) 0%, var(--室薄荷浅) 100%) !important;
+}
+
+.台唱片区 {
+  position: relative;
+  width: 82%;
+  aspect-ratio: 1;
+}
+
+/* 唱片后面一圈淡淡的彩虹光，播放时慢慢转 */
+.台唱片区::before {
+  content: "";
+  position: absolute;
+  inset: -5%;
+  border-radius: 50%;
+  background: conic-gradient(var(--室天蓝), var(--室薄荷), var(--室柠檬), var(--室樱粉), var(--室天蓝));
+  filter: blur(16px);
+  opacity: .5;
+  animation: 室转 14s linear infinite;
+  animation-play-state: paused;
+}
+
+.台纸[data-状态="放"] .台唱片区::before { animation-play-state: running; opacity: .8; }
+
+/* 彩胶：浅天蓝的半透明唱片，一圈圈细纹，播放时转 */
+.唱片 {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 31%, rgba(255, 255, 255, .5) 31.5% 32.2%, transparent 32.8%),
+    repeating-radial-gradient(circle, #7fc6ec 0 1.4px, #9dd7f5 1.4px 2.8px);
+  box-shadow: inset 0 0 0 5px rgba(255, 255, 255, .55), 0 14px 24px -10px rgba(31, 90, 140, .55);
+  animation: 室转 2.6s linear infinite;
+  animation-play-state: paused;
+}
+
+.台纸[data-状态="放"] .唱片 { animation-play-state: running; }
+
+@keyframes 室转 { to { transform: rotate(360deg); } }
+
+/* 反光：盖在唱片上但不跟着转 */
+.台唱片区::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(from 30deg, transparent 0 8%, rgba(255, 255, 255, .45) 13%, transparent 19% 52%, rgba(255, 255, 255, .35) 63%, transparent 69%);
+}
+
+/* 中间的标签：有封面贴封面，没有就是一张柠檬色的耳机标 */
+.唱片标 {
+  position: absolute;
+  inset: 31%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--室柠檬) center / cover no-repeat;
+  box-shadow: 0 0 0 4px #fffdf7, 0 0 0 5px rgba(0, 0, 0, .08);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.唱片标.有封面 { font-size: 0; }
+
+.唱片孔 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #fffdf7;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
+}
+
+/* ---------------------------------------------------------- 正在放：右边的文字 */
+/* 红戳在「待播」和「正在放」之间切换 */
+.台戳 .放字 { display: none; }
+.台纸[data-状态="放"] .台戳 .放字 { display: inline; }
+.台纸[data-状态="放"] .台戳 .停字 { display: none; }
+.台纸[data-状态="放"] .台戳 { animation: 台戳跳 1.6s ease-in-out infinite; }
+
+@keyframes 台戳跳 { 50% { transform: rotate(-6deg) scale(1.06); } }
+
+#心情:empty { display: none; }
+
+.台歌手 {
+  margin: -6px 0 14px;
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 16px;
+  color: var(--帐墨浅);
+}
+
+.台歌手::before { content: "— "; }
+.台歌手:empty { display: none; }
+
+.台信纸 { margin: 0 0 20px; padding: 20px 22px 12px 44px; }
+.台信纸 .帐念 { font-size: 16.5px; }
+.台信纸 .帐念:empty::before { content: "（这首歌那天没写什么，听就好～）"; color: var(--帐墨淡); }
+
+.台控制 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.台进度 {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--帐衬线);
+  font-style: italic;
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+}
+
+.台进度[hidden] { display: none; }
+.台进度 input[type="range"] { flex: 1 1 auto; accent-color: var(--室樱粉深); cursor: pointer; }
+
+.台外链 { margin-top: 16px; }
+.台外链:empty { display: none; }
+
+.台外链 iframe {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: 86px;
+  border: 0;
+  background: #fff;
+  box-shadow: var(--帐影);
+}
+
+.台外链说明 { margin: 0; font-family: var(--帐楷); font-size: 14px; color: var(--帐墨淡); }
+
+/* ============================================================ 放映室：银幕拍立得 */
+.院放映 { margin-bottom: clamp(40px, 6vh, 60px); }
+
+.帐头条图.院拍立得 {
+  transform: rotate(-.8deg);
+  padding-bottom: 46px;
+}
+
+.院纸[data-状态="映"] .帐头条图.院拍立得 { transform: none; }
+
+.院画面 {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #2b3440;
+}
+
+.院画面 iframe,
+.院画面 video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+  /* 高清是 <video> 直接放的，用 contain 别把画面拉伸变形 */
+  object-fit: contain;
+}
+
+/* 右上角那枚画质小标：一眼看到现在放的是多少 P
+   （这块原来是官方 iframe 的 480P，现在走本站代理能有 1080P） */
+.院清晰 {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  padding: 2px 8px;
+  border-radius: 2px;
+  background: rgba(20, 16, 12, .6);
+  font-family: var(--帐楷);
+  font-size: 11.5px;
+  letter-spacing: .06em;
+  color: #fff8e8;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+
+/* 走直连时（浏览器装了 B站直连 扩展）标一下：
+   让人知道这一路没花服务器的流量，用的是自己的网。 */
+.院清晰.直连 {
+  background: rgba(45, 110, 75, .72);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .28);
+}
+
+/* ============================================================
+   播放控制条（第二版）
+   ------------------------------------------------------------
+   第一版被说「好丑、敷衍」：一条盖在画面上的黑条，只有放停/静音/全屏，
+   没有倍速、音量不能拖，也完全不像这个站的东西。
+
+   这一版的做法：**它是贴在银幕下沿的一张纸**，不是播放器控件。
+     · 底是牛皮纸色的一窄条，左边压一截和纸胶带（和站里便签一个做法）
+     · 按钮是纸上的小圆贴，描边墨色，按下才实心
+     · 进度沿用 emo 页的语言：**虚线邮路 + 纸飞机**，飞过的地方变实线
+     · 倍速是一张弹出来的小卡片，像从纸下面抽出来的
+     · 音量是能拖的小槽，不是只能点静音
+   鼠标停 2.5 秒整条淡出（连同指针），动一下回来。
+   ============================================================ */
+.院控 {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 5;
+  /* 纸：不是纯色块，带一点暖调的渐变，和票面同源 */
+  background:
+    linear-gradient(180deg, rgba(255, 253, 245, .96), rgba(243, 235, 219, .98));
+  border: 1px solid rgba(110, 85, 55, .3);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .7),
+    0 2px 4px rgba(70, 50, 20, .18),
+    0 12px 24px -14px rgba(70, 50, 20, .6);
+  transition: opacity .32s, transform .32s var(--帐缓);
+}
+
+/* 顶上一截和纸胶带，压在纸边 —— 站里便签都这么贴 */
+.院控胶带 {
+  position: absolute;
+  top: -8px;
+  left: 26px;
+  width: 54px;
+  height: 16px;
+  transform: rotate(-3deg);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .3) 0 4px, transparent 4px 8px),
+    rgba(250, 186, 132, .82);
+  clip-path: polygon(0 10%, 5% 0, 10% 12%, 15% 0, 85% 0, 90% 12%, 95% 0, 100% 10%, 97% 35%, 100% 60%, 97% 85%, 100% 100%, 3% 100%, 0 85%, 3% 60%, 0 35%);
+  pointer-events: none;
+}
+
+.院控.隐 {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.院画面.控隐 { cursor: none; }
+
+.院控行 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px 10px;
+}
+
+/* ---- 纸上的小圆贴按钮 ---- */
+.院钮 {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.4px solid rgba(110, 85, 55, .45);
+  border-radius: 50%;
+  background: rgba(255, 253, 247, .8);
+  font-family: var(--帐楷);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--帐墨浅);
+  cursor: pointer;
+  transition: background .16s, border-color .16s, color .16s, transform .16s var(--帐缓);
+}
+
+.院钮:hover {
+  background: #fffdf7;
+  border-color: var(--帐红);
+  color: var(--帐红);
+  transform: translateY(-1px);
+}
+
+/* 上一场 / 下一场：字稍大一点，好点中 */
+.院钮.上一, .院钮.下一 { font-size: 17px; padding-bottom: 2px; }
+
+/* 放停：红色封蜡，和 emo 信纸那颗同款 */
+.院钮.主 {
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%;
+  background: radial-gradient(circle at 35% 30%, #e8705a, var(--帐红) 55%, #a8392a);
+  box-shadow: inset 0 -2px 3px rgba(80, 15, 5, .35), inset 0 2px 2px rgba(255, 255, 255, .3), 0 3px 6px -2px rgba(120, 40, 20, .5);
+  font-size: 12px;
+  color: #fffdf7;
+}
+
+.院钮.主:hover {
+  background: radial-gradient(circle at 35% 30%, #e8705a, #c04430 55%, #9c3524);
+  color: #fffdf7;
+  transform: none;
+}
+
+/* ---- 进度：虚线邮路 + 纸飞机（和 emo 页同一套） ---- */
+.院邮路 {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 50px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.院路线 {
+  position: relative;
+  flex: 1 1 auto;
+  height: 22px;
+  /* 参考线：一截一截的虚线，像画在纸上的邮路 */
+  background: linear-gradient(90deg, rgba(74, 111, 165, .5) 0 6px, transparent 6px 11px) 0 50% / 11px 1.5px repeat-x;
+}
+
+/* 飞过的地方：虚线变实线 */
+.院路线 i {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: #4a6fa5;
+}
+
+/* 纸飞机：位置由 JS 写 left */
+.院纸机 {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -11px 0 0 -5px;
+  color: #4a6fa5;
+  transform: rotate(8deg);
+  pointer-events: none;
+  transition: left .12s linear;
+}
+
+/* 正在放的时候轻轻飘，像在飞 */
+.院控.在放 .院纸机 { animation: 院飞 1.8s ease-in-out infinite; }
+
+@keyframes 院飞 {
+  0%, 100% { transform: translateY(0) rotate(8deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+
+.院邮路:focus-visible .院纸机 { filter: drop-shadow(0 0 3px rgba(74, 111, 165, .85)); }
+
+/* ---- 时间 ---- */
+.院控时 {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--帐衬线);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--帐墨淡);
+}
+
+.院控时 b { font-weight: 700; color: var(--帐墨); }
+.院控时 i { font-style: normal; opacity: .5; }
+
+/* ---- 音量：小圆贴 + 能拖的槽 ---- */
+.院音量 {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.院音条 {
+  position: relative;
+  width: 52px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.院音轨 {
+  position: relative;
+  flex: 1 1 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(110, 85, 55, .25);
+}
+
+.院音轨 i {
+  position: absolute;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  border-radius: 2px;
+  background: #4a6fa5;
+}
+
+.院音点 {
+  position: absolute;
+  left: 100%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: #fffdf7;
+  box-shadow: 0 0 0 1.4px rgba(74, 111, 165, .9);
+  transition: transform .14s;
+}
+
+.院音条:hover .院音点 { transform: scale(1.25); }
+
+/* ---- 倍速：按钮 + 从纸下面抽出来的小卡片 ---- */
+.院速盒 { position: relative; flex: 0 0 auto; }
+
+.院钮.速 {
+  width: 34px;
+  border-radius: 13px;
+  font-family: var(--帐衬线);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.院速卡 {
+  position: absolute;
+  right: -6px;
+  bottom: calc(100% + 10px);
+  z-index: 6;
+  display: grid;
+  gap: 4px;
+  width: 118px;
+  padding: 9px 10px 10px;
+  background: #fffdf7;
+  border: 1px solid rgba(110, 85, 55, .32);
+  border-radius: 2px;
+  box-shadow: 0 2px 4px rgba(70, 50, 20, .14), 0 14px 26px -14px rgba(70, 50, 20, .6);
+  transform-origin: 50% 100%;
+  animation: 院速出 .22s var(--帐缓);
+}
+
+.院速卡[hidden] { display: none; }
+
+@keyframes 院速出 {
+  from { opacity: 0; transform: translateY(6px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.院速卡 b {
+  font-family: var(--帐楷);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .14em;
+  color: var(--帐墨淡);
+}
+
+.院速们 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+
+.院速们 button {
+  padding: 3px 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: none;
+  font-family: var(--帐衬线);
+  font-size: 12px;
+  color: var(--帐墨浅);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.院速们 button:hover { background: rgba(207, 79, 57, .08); color: var(--帐红); }
+
+/* 当前这一档：红字 + 底下划一道，像手帐里圈出来的 */
+.院速们 button.当前 {
+  color: var(--帐红);
+  font-weight: 700;
+  border-color: rgba(207, 79, 57, .45);
+  background: rgba(207, 79, 57, .07);
+}
+
+/* ---- 全屏 ---- */
+.院钮.全屏 { font-size: 12px; }
+
+/* ============================================================
+   画质：按钮 + 一列可选档位
+   原来是浮在画面右上角的一枚小标（.院清晰），用户要求挪到控制条里来：
+   「图片的这个 1080p 直连放我框这里吧，默认 1080p，可不可以提供其他
+     分辨率选项」。所以它现在是一枚可点的 .院钮，点开一列档位。
+   ============================================================ */
+.院质盒 { position: relative; flex: 0 0 auto; }
+.院质盒[hidden] { display: none; }
+
+.院钮.质 {
+  width: auto;
+  min-width: 62px;
+  padding: 0 8px;
+  border-radius: 13px;
+  font-family: var(--帐衬线);
+  font-size: 11.5px;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 直连状态：绿一点点，跟旁边那些纸色按钮区分开，
+   让人知道「这档没走服务器」 */
+.院钮.质.直连 {
+  color: #2f6b4f;
+  border-color: rgba(45, 110, 75, .45);
+  background: rgba(90, 168, 127, .13);
+}
+
+.院钮.质.直连:hover {
+  background: rgba(90, 168, 127, .22);
+  border-color: rgba(45, 110, 75, .6);
+}
+
+.院质卡 {
+  position: absolute;
+  right: -6px;
+  bottom: calc(100% + 10px);
+  z-index: 6;
+  display: grid;
+  gap: 4px;
+  width: 104px;
+  padding: 9px 10px 10px;
+  background: #fffdf7;
+  border: 1px solid rgba(110, 85, 55, .32);
+  border-radius: 2px;
+  box-shadow: 0 2px 4px rgba(70, 50, 20, .14), 0 14px 26px -14px rgba(70, 50, 20, .6);
+  transform-origin: 50% 100%;
+  animation: 院速出 .22s var(--帐缓);
+}
+
+.院质卡[hidden] { display: none; }
+
+.院质卡 b {
+  font-family: var(--帐楷);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .14em;
+  color: var(--帐墨淡);
+}
+
+.院质们 {
+  display: grid;
+  gap: 3px;
+}
+
+.院质们 button {
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: none;
+  font-family: var(--帐衬线);
+  font-size: 12.5px;
+  color: var(--帐墨浅);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.院质们 button:hover {
+  background: rgba(207, 79, 57, .08);
+  color: var(--帐红);
+}
+
+/* 当前这一档：红字 + 一圈框，像手帐里圈出来的 */
+.院质们 button.当前 {
+  color: var(--帐红);
+  font-weight: 700;
+  border-color: rgba(207, 79, 57, .45);
+  background: rgba(207, 79, 57, .07);
+}
+
+/* 手机：画质钮窄一点，别把控制条挤到换行 */
+@media (max-width: 760px) {
+  .院钮.质 { min-width: 52px; padding: 0 6px; font-size: 10.5px; }
+}
+
+/* 全屏时纸条贴在屏幕下沿 */
+.院画面:fullscreen .院控 { left: 0; right: 0; bottom: 0; border-radius: 0; }
+
+/* 手机：收紧一点，音量槽短一些 */
+@media (max-width: 760px) {
+  .院控 { left: 6px; right: 6px; bottom: 6px; }
+  .院控行 { gap: 6px; padding: 7px 9px 8px; }
+  .院钮 { width: 24px; height: 24px; font-size: 12px; }
+  .院钮.主 { width: 30px; height: 28px; }
+  .院控时 { font-size: 11px; }
+  .院音条 { width: 38px; }
+  .院纸机 { width: 17px; height: 17px; margin: -9px 0 0 -4px; }
+}
+
+/* 开「减少动效」：纸飞机不飘 */
+@media (prefers-reduced-motion: reduce) {
+  .院控.在放 .院纸机 { animation: none; }
+  .院控, .院速卡 { transition: none; animation: none; }
+}
+
+/* 开映前：海报 + 一颗白色大播放钮；没封面就是一张汽水色彩条 */
+.院海报 {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  background: var(--室天蓝浅) center / cover no-repeat;
+  color: #fff;
+}
+
+.院海报.无封面,
+.帐相片.无封面 {
+  background: linear-gradient(90deg, #8fd3ff 0 20%, #9ee6c4 0 40%, #ffe066 0 60%, #f7a8b8 0 80%, #c9b8f2 0);
+}
+
+.院海报::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, .35) 100%);
+}
+
+.院开映 {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--帐楷);
+  font-size: 18px;
+  letter-spacing: .4em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .55);
+}
+
+.院开映 i {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  padding-left: 6px;
+  background: rgba(255, 253, 247, .95);
+  color: var(--室樱粉深);
+  font-style: normal;
+  font-size: 26px;
+  letter-spacing: 0;
+  text-shadow: none;
+  box-shadow: 0 0 0 10px rgba(255, 255, 255, .3), 0 14px 26px -8px rgba(0, 0, 0, .5);
+  transition: transform .3s var(--帐缓);
+}
+
+.院海报:hover .院开映 i { transform: scale(1.1) rotate(-6deg); }
+
+/* ---------------------------------------------------------- 电影票：横着的一张，右边是撕票根 */
+.院票 {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  margin-top: 34px;
+  background:
+    radial-gradient(60% 90% at 100% 0%, rgba(255, 224, 102, .4) 0%, transparent 60%),
+    var(--室薄荷浅);
+  box-shadow: var(--帐影);
+  transform: rotate(.6deg);
+  color: var(--帐墨);
+}
+
+.院票 > .帐胶带 { left: 30px; transform: rotate(-5deg); }
+
+/* 撕票线上下两个半圆缺口，颜色就是纸页的颜色 */
+.院票::before,
+.院票::after {
+  content: "";
+  position: absolute;
+  right: 121px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--帐纸);
+}
+
+.院票::before { top: -11px; }
+.院票::after { bottom: -11px; }
+
+.院票主 { padding: 24px 28px 20px; min-width: 0; }
+
+.院票头 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  font-family: var(--帐衬线);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .26em;
+  color: var(--帐红);
+}
+
+.院片名 {
+  margin: 0 0 6px;
+  font-family: var(--帐楷);
+  font-size: clamp(24px, 2.6vw, 32px);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.院片信息 {
+  margin: 0 0 12px;
+  font-family: var(--帐楷);
+  font-size: 15px;
+  color: var(--帐墨浅);
+}
+
+.院片信息:empty { display: none; }
+
+/* 推荐指数：和「置顶」同款的红色方框章 */
+.院星章 {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 2px 10px;
+  border: 2px solid var(--帐红);
+  border-radius: 3px;
+  transform: rotate(-3deg);
+  font-family: var(--帐楷);
+  font-size: 13px;
+  color: var(--帐红);
+  mix-blend-mode: multiply;
+}
+
+.院星章 i { font-style: normal; font-size: 15px; color: rgba(207, 79, 57, .22); }
+.院星章 i.亮 { color: var(--帐红); }
+
+.院推荐语 {
+  margin: 0;
+  min-height: 64px;
+  background: repeating-linear-gradient(180deg, transparent 0 31px, rgba(110, 140, 190, .3) 31px 32px);
+  font-family: var(--帐楷);
+  font-size: 16.5px;
+  line-height: 32px;
+  color: #283a5e;
+  white-space: pre-line;
+}
+
+/* ---- 出处：票根下方那一条小字
+   为什么要它：片是别人的，站里只是借来看，必须写清谁做的、点得回原页。
+   样式上像票面印的一行小字（衬线体、墨色淡），不抢片名的位置。 */
+.院出处 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(110, 140, 190, .45);
+  font-family: var(--帐衬线);
+  font-size: 12.5px;
+  color: var(--帐墨淡);
+}
+
+.院出处字 {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid rgba(110, 140, 190, .5);
+  border-radius: 2px;
+  font-family: var(--帐楷);
+  font-size: 11px;
+  letter-spacing: .16em;
+  color: rgba(40, 58, 94, .7);
+}
+
+.院出处链 {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  color: var(--帐墨浅);
+  text-decoration: none;
+}
+
+/* 整条都能点，指上去整行亮起来 —— 让人知道「这里可以跳走」 */
+a.院出处链:hover {
+  color: var(--帐红);
+}
+
+a.院出处链:hover .院出处去 {
+  background: var(--帐红);
+  color: #fffdf7;
+  border-color: var(--帐红);
+}
+
+.院出处站 {
+  flex: 0 0 auto;
+  font-family: var(--帐楷);
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(40, 58, 94, .55);
+}
+
+.院出处链 b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--帐楷);
+  font-weight: 700;
+  font-size: 13px;
+  color: inherit;
+}
+
+/* 「去原页 ↗」做成一枚小签，指上去才变实 */
+.院出处去 {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid rgba(207, 79, 57, .4);
+  border-radius: 2px;
+  font-family: var(--帐楷);
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  color: var(--帐红);
+  transition: background .18s, color .18s, border-color .18s;
+}
+
+/* 本地片没有原页：静的那一份，不着重 */
+.院出处链.静 { color: var(--帐墨浅); }
+
+.院推荐语:empty::before { content: "（还没写推荐语，先看了再说～）"; color: var(--帐墨淡); }
+
+/* ---------------------------------------------------------- 我的感慨 */
+/* 一句红笔小标 + 几段蓝黑墨水，行距落在横线上，像在票根背面补的话 */
+.院感慨 {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1.5px dashed rgba(110, 90, 60, .28);
+}
+
+.院感慨标 {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 0 8px;
+  background: linear-gradient(176deg, transparent 0 50%, rgba(255, 210, 90, .75) 50% 92%, transparent 92%);
+  font-family: var(--帐楷);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  color: var(--帐红);
+}
+
+.院感慨段 {
+  margin: 0 0 6px;
+  background: repeating-linear-gradient(180deg, transparent 0 30px, rgba(110, 140, 190, .22) 30px 31px);
+  font-family: var(--帐楷);
+  font-size: 16px;
+  line-height: 31px;
+  color: #283a5e;
+  overflow-wrap: anywhere;
+}
+
+.院感慨段:last-child { margin-bottom: 0; }
+.院感慨段.空 { color: var(--帐墨淡); }
+
+/* 墙上卡片里的那一句推荐 */
+.帐相摘 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--帐墨浅);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.院票根 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 12px;
+  border-left: 2px dashed rgba(47, 42, 37, .3);
+  text-align: center;
+}
+
+.院票根 b {
+  font-family: var(--帐楷);
+  font-size: 18px;
+  letter-spacing: .3em;
+  writing-mode: vertical-rl;
+  color: var(--帐墨);
+}
+
+.院条码 {
+  width: 76px;
+  height: 30px;
+  background: repeating-linear-gradient(90deg, #2f2a25 0 2px, transparent 2px 4px, #2f2a25 4px 5px, transparent 5px 8px, #2f2a25 8px 11px, transparent 11px 12px, #2f2a25 12px 13px, transparent 13px 17px);
+  opacity: .78;
+}
+
+.院票号 { font-family: var(--帐衬线); font-style: italic; font-size: 12px; color: var(--帐墨浅); }
+
+/* 片卡上的星级 */
+.室星 { color: #e6a700; letter-spacing: 1px; }
+
+/* ============================================================ 响应式 */
+@container 帐主栏 (max-width: 560px) {
+  .院票 { grid-template-columns: minmax(0, 1fr); }
+  .院票::before, .院票::after { display: none; }
+  .院票根 { flex-direction: row; border-left: none; border-top: 2px dashed rgba(47, 42, 37, .3); }
+  .院票根 b { writing-mode: horizontal-tb; font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .唱片, .台唱片区::before, .台戳 { animation: none !important; }
+}

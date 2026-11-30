@@ -121,7 +121,7 @@
       条数多了：这块自己有上限、内部滚动，标题右边标总数，
       不会把下面的「这条纸带」挤出左栏（一多就撑破是上一版的毛病）。
     {% endcomment %}
-    <div class="栏题 隔开" id="未打印题">
+    <div class="栏题" id="未打印题">
       <span class="栏题字">未打印</span>
       <span class="栏数" id="未打印数"></span>
     </div>
@@ -140,12 +140,7 @@
       {% endfor %}
     </div>
 
-    {% comment %}
-    「这条纸带」这几个字要贴在左栏最底下（margin-top:auto 吃掉中间的空白）。
-    2026-11-30 第 3 层：原来靠 `#左栏 #说明题` 两个 ID 硬压，
-    现在改成加一个 .贴底 类 —— 类叠类的特异性一样够，但不再出现「谁也改不动」的规则。
-    {% endcomment %}
-    <div class="栏题 贴底" id="说明题">这条纸带</div><div class="分隔线"></div>
+    <div class="栏题" id="说明题">这条纸带</div><div class="分隔线"></div>
     <div class="留话">
       <p>大厅谁都看得见；点人名 = 只跟他一个人说。</p>
       <p>勾「加急」发出去的话会挂在上面「加急」里。</p>
@@ -252,7 +247,7 @@
       {% endfor %}
     </div>
 
-    <div class="栏题 隔开" id="统计题">聊天统计</div><div class="分隔线"></div>
+    <div class="栏题" id="统计题">聊天统计</div><div class="分隔线"></div>
     <div id="统计表">
       <div class="统计行"><span>今日</span><span class="数" id="数_今日">{{ 今日条数 }}</span></div>
       <div class="统计行"><span>在线</span><span class="数" id="数_在线">{{ 在线人数 }}</span></div>

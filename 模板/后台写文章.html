@@ -4,17 +4,13 @@
 {% load static %}
 
 {% block 头部 %}
-<link data-页面样式 rel="stylesheet" href="{% static '编辑器/lib/codemirror.css' %}">
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/编辑器主题.css' %}">
+<link rel="stylesheet" href="{% static '编辑器/lib/codemirror.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/编辑器主题.css' %}">
 {% comment %}
 预览区要和前台文章页长得一样，所以把前台那两套样式也引进来，
 但用 .预览纸 限定作用域（见 后台.css 里的说明），不影响后台自己的排版。
 {% endcomment %}
-{# 手帐拆成了 骨架/版式/动态/文章/安利/收尾 六份（2026-11-30），本页只要这几份；顺序不能改 #}
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-骨架.css' %}">
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-版式.css' %}">
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-文章.css' %}">
-<link data-页面样式 rel="stylesheet" href="{% 版本 '样式/手帐-收尾.css' %}">
+<link rel="stylesheet" href="{% 版本 '样式/手帐.css' %}">
 {% endblock %}
 
 {% block 主区 %}
@@ -217,22 +213,22 @@
 {% endblock %}
 
 {% block 脚本 %}
-<script data-页面脚本 src="{% static '编辑器/lib/codemirror.js' %}"></script>
-<script data-页面脚本 src="{% static '编辑器/addon/overlay.js' %}"></script>
-<script data-页面脚本 src="{% static '编辑器/mode/markdown/xml.js' %}"></script>
-<script data-页面脚本 src="{% static '编辑器/mode/markdown/markdown.js' %}"></script>
-<script data-页面脚本 src="{% static '编辑器/mode/markdown/gfm.js' %}"></script>
-<script data-页面脚本 src="{% static '编辑器/addon/active-line.js' %}"></script>
-<script data-页面脚本 src="{% static '编辑器/addon/closebrackets.js' %}"></script>
-<script data-页面脚本 src="{% static '编辑器/addon/matchbrackets.js' %}"></script>
-<script data-页面脚本 src="{% 版本 '脚本/编辑器启动.js' %}"></script>
-<script data-页面脚本 src="{% 版本 '脚本/写作工具.js' %}"></script>
-<script data-页面脚本 src="{% 版本 '脚本/分类折叠.js' %}"></script>
-<script data-页面脚本 src="{% 版本 '脚本/自动保存.js' %}"></script>
+<script src="{% static '编辑器/lib/codemirror.js' %}"></script>
+<script src="{% static '编辑器/addon/overlay.js' %}"></script>
+<script src="{% static '编辑器/mode/markdown/xml.js' %}"></script>
+<script src="{% static '编辑器/mode/markdown/markdown.js' %}"></script>
+<script src="{% static '编辑器/mode/markdown/gfm.js' %}"></script>
+<script src="{% static '编辑器/addon/active-line.js' %}"></script>
+<script src="{% static '编辑器/addon/closebrackets.js' %}"></script>
+<script src="{% static '编辑器/addon/matchbrackets.js' %}"></script>
+<script src="{% 版本 '脚本/编辑器启动.js' %}"></script>
+<script src="{% 版本 '脚本/写作工具.js' %}"></script>
+<script src="{% 版本 '脚本/分类折叠.js' %}"></script>
+<script src="{% 版本 '脚本/自动保存.js' %}"></script>
 <script>
   // 实时预览的接口地址：用模板标签生成，子路径部署（/zisheng/）也不会拼错。
   window.预览地址 = "{% url '预览正文' %}";
   window.预览令牌 = "{{ csrf_token }}";
 </script>
-<script data-页面脚本 src="{% 版本 '脚本/实时预览.js' %}"></script>
+<script src="{% 版本 '脚本/实时预览.js' %}"></script>
 {% endblock %}
