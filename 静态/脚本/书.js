@@ -241,3 +241,51 @@
     画翻页角();
   };
 })();
+
+/* ---------------- 资源自愈：加载失败自己再要一次 ----------------
+   为什么需要：Chromium 对「失败的样式表 / 失败的图片」不会自动重试。
+   一次网络抖动就会让整页少一份样式或几张图，而且**只有手动刷新才恢复**——
+   实测现象是版面塌掉、海报变白块，刷新后又好了，用户根本无从判断。
+   这里统一兜一层：失败就带时间戳再要一次，成功就悄悄补上。
+   只在真的出错时动手，正常加载完全不受影响。 */
+(function () {
+  "use strict";
+  if (window.__资源自愈) return;
+  window.__资源自愈 = { 重试: 0 };
+
+  function 带戳(址) {
+    var 分隔 = 址.indexOf("?") >= 0 ? "&" : "?";
+    return 址 + 分隔 + "重试=" + Date.now();
+  }
+
+  // 图片：失败就换带时间戳的地址重来一次（只重来一次，不会死循环）
+  window.addEventListener("error", function (事) {
+    var 元 = 事.target;
+    if (!元 || 元.tagName !== "IMG") return;
+    if (元.dataset.已重试) return;
+    元.dataset.已重试 = "1";
+    var 原 = 元.getAttribute("src") || "";
+    if (!原 || 原.indexOf("data:") === 0) return;
+    window.__资源自愈.重试++;
+    元.src = 带戳(原);
+  }, true);
+
+  // 样式表：等 load 之后再统一查一遍，没建起 sheet 的就是没加载成功
+  function 补样式() {
+    var 链们 = document.querySelectorAll('link[rel="stylesheet"]');
+    for (var i = 0; i < 链们.length; i++) {
+      var 链 = 链们[i];
+      if (链.sheet || 链.dataset.已重试) continue;
+      链.dataset.已重试 = "1";
+      window.__资源自愈.重试++;
+      var 新链 = 链.cloneNode(false);
+      新链.href = 带戳(链.href);
+      链.parentNode.insertBefore(新链, 链.nextSibling);
+    }
+  }
+
+  window.__资源自愈.补样式 = 补样式;
+  if (document.readyState === "complete") 补样式();
+  else window.addEventListener("load", 补样式);
+})();
+

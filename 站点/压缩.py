@@ -72,10 +72,40 @@ class 压缩中间件:
     def __call__(self, 请求):
         回应 = self.下一个(请求)
         try:
+            self._给页面加不缓存(回应)
             return self._试试压缩(请求, 回应) or 回应
         except Exception:
             # 压缩出任何问题都不能让页面 500，原样返回就好
             return 回应
+
+    @staticmethod
+    def _给页面加不缓存(回应):
+        """页面（HTML）一律「每次都得回来问一遍」：Cache-Control: no-cache。
+
+        为什么必须这么做（2026-11-30 踩的坑）：
+            样式表地址带 ?m=<修改时间>，文件一改地址就变，本来不怕缓存。
+            但**页面本身**从来没设过 Cache-Control，浏览器就按启发式自己猜着缓存。
+            那天把 116KB 的 手帐.css 切成六份、旧名字全没了，
+            浏览器里那份旧页面还在，它请求的 手帐.css 已经不存在 ——
+            整整一份手帐排版拿不到，卡片塌掉、档案卡掉进正文。
+            而且它不会自己好：旧页面一直从缓存里出来，只有手动刷新才重新取。
+            用户看到的就是「第一次错乱，刷新才正常」。
+
+            no-cache 的含义是「可以存，但每次用之前必须问服务器」。
+            页面没有 ETag / Last-Modified，这一问就等于重新整页取，
+            所以永远拿到当前版本的资源地址，不会再被旧页面的死链拖住。
+
+        静态文件完全不受影响：它们不是 text/html，
+        各自带着 7 天缓存和 ?m= 版本号，该省的一个字节都没多花。
+        """
+        if 回应.status_code >= 400:
+            return
+        类型 = (回应.get("Content-Type") or "").split(";")[0].strip().lower()
+        if 类型 != "text/html":
+            return
+        if 回应.get("Cache-Control"):
+            return
+        回应["Cache-Control"] = "no-cache"
 
     def _试试压缩(self, 请求, 回应):
         # ---- 客户端要不要
