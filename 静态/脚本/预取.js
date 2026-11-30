@@ -45,7 +45,9 @@
     if (取过了吗(址)) return false;
     var 条 = document.createElement("link");
     条.rel = "prefetch";
-    条.as = "document";
+    /* 不写 as：写了 Chrome 会当成 preload 来管，几秒内没用上就在控制台报
+       "resource was preloaded but not used"（用户控制台里那串黄字就是它）。
+       prefetch 本来就不需要 as。 */
     条.href = 址;
     条.setAttribute("data-预取", "");
     document.head.appendChild(条);
