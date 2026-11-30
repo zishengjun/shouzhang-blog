@@ -80,6 +80,28 @@
     if (索引贴 && 新.索引 !== null) 索引贴.innerHTML = 新.索引;
   }
 
+  /* 等这一页的照片真的能画出来。
+     为什么需要（2026-11-30 修「手机翻页像翻到白纸」）：
+       模板里的照片是 loading="lazy" 的，新插进来的那批要等浏览器判断它们在视口里
+       才去下载解码；而翻页动画只有 820ms，翻完把遮着的翻页层一撤，
+       底下往往还是空白纸 —— 手机上特别明显（网络慢、解码慢），
+       看着就像"翻过去以后整页没了"。
+     做法：新插进来的图强制 eager 加载，等它们 decode 完（最多等 500ms）再撤层。 */
+  function 等图(容器) {
+    var 图们 = [].slice.call(容器.querySelectorAll("img"));
+    if (!图们.length) return Promise.resolve();
+    var 等们 = 图们.map(function (图) {
+      图.loading = "eager";
+      图.decoding = "sync";
+      if (图.decode) return 图.decode().catch(function () { });
+      return new Promise(function (好) { 图.onload = 图.onerror = 好; });
+    });
+    return Promise.race([
+      Promise.all(等们),
+      new Promise(function (好) { setTimeout(好, 500); })
+    ]);
+  }
+
   function 记址(址) {
     try {
       window.history.pushState({ 照片墙: 1 }, "", 址);
@@ -128,12 +150,18 @@
       换内容(新);
 
       /* 翻完了收摊。不用 animationend ——
-         翻面的 ::after 打光动画也会冒泡出一个同名事件，容易提前收。 */
+         翻面的 ::after 打光动画也会冒泡出一个同名事件，容易提前收。
+         ★ 2026-11-30：撤层的时机改成「动画走完 **并且** 新页的照片解码完」，
+           两者都好才撤。原来只等 820+90ms，手机上网慢时底下还是空白纸，
+           撤层那一下就是"翻过去整页没了"的观感。另留一个兜底定时器，
+           万一 decode 永远不回来，也不能让 忙 卡住（卡住就再也翻不了页）。 */
       var 收 = function () {
         if (层.parentNode) 层.parentNode.removeChild(层);
         忙 = false;
       };
-      setTimeout(收, 翻时长 + 90);
+      var 动画好了 = new Promise(function (好) { setTimeout(好, 翻时长 + 90); });
+      Promise.all([动画好了, 等图(画布)]).then(收);
+      setTimeout(收, 翻时长 + 1500);
 
       记址(址);
     }).catch(function () {
