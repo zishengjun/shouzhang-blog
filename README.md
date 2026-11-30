@@ -1,16 +1,88 @@
 # 手账小博客
 
-> 一个用 Django 写的开源个人笔记本：文章、动态、安利、歌单、视频索引、留言板、照片墙，再加一间「空间」。
+一个用 Django 写的个人博客。前台做成手账的样子：书页、拍立得、索引贴、回形针，
+还有一台「纸带日志机」当聊天室。后台是普通的写作台，文章、照片、歌单、片单都在那儿管。
 
-一个用 Django 写的个人笔记本：文章、动态、安利、歌单、视频索引、留言板、照片墙，
-再加一间「空间」—— 把上面这些装进一个牛皮纸档案袋里当小应用用。
+线上例子：<https://zishumengxia.xyz/>
 
-设计上是一套「纸」的语言：手帐页、拍立得、索引贴、回形针、纸带日志机。
-没有前端构建也能跑；需要交互的地方用原生 JS，复杂交互可以挂 React 岛。
+Windows 和 Ubuntu 都有一键安装脚本，装完是一个**空库**，没有别人的文章和图片。
 
 ---
 
-## 一键安装
+## 长什么样
+
+首页是封面页，一张大图 + 两个入口：
+
+![首页](文档/截图/首页.jpg)
+
+文章列表是一本翻页的手帐，左边是分类索引，右边是正文：
+
+![文章列表](文档/截图/文章列表.jpg)
+
+「网站空间」是一只牛皮纸档案袋，把留言板、照片墙、聊天装成一张张小纸片抽进抽出：
+
+![空间](文档/截图/空间.jpg)
+
+照片墙是左右两页的相册，可以翻页、按相簿分类、搜索：
+
+![照片墙](文档/截图/照片墙.jpg)
+
+聊天室被做成一台纸带日志机，大厅所有人可见，点人名可以单独说话：
+
+![聊天](文档/截图/聊天.jpg)
+
+后台是普通的写作台，Markdown 编辑器 + 实时预览 + 分类标签 + 定时发布：
+
+![后台](文档/截图/后台.jpg)
+
+---
+
+## 有什么功能
+
+**写东西**
+
+- 文章：Markdown 正文、封面图、摘要、分类、多标签、置顶、定时发布、草稿、可见范围（公开/仅自己）
+- 后台自带编辑器，左边写右边预览；代码块、表格、引用都有样式
+- 文章页自动生成目录，文末有「更早 / 更新的一篇」和留言簿
+
+**图片和相册**
+
+- 照片墙：多本相簿、跨页翻页、按张数自动分页、关键字搜索、双击看大图
+- 图片压缩后入库，原图另存；列表页按需加载
+
+**内容栏目**
+
+- 动态：短句流，可以和文章混排
+- 安利：像收藏夹一样的东西，按分类装进抽屉
+- 歌单 / 视频索引：外部链接聚合，带封面和分组
+- 留言板：访客留言，站长审核后上墙，可以拖动纸条摆放
+
+**空间（小应用）**
+
+- 内置应用：聊天、留言板、照片墙，是站内真页面（认人、落库、按 30 天清理）
+- 静态应用：后台上传 zip 或单个 HTML，直接当 iframe 跑
+- 服务应用：把 Flask / Node 项目传上去，交给独立进程跑（需要额外的守护脚本，见下）
+
+**聊天室**
+
+- 大厅 + 单聊；消息只留 30 天，过期连图片文件一起清
+- 加急置顶、未读提醒、好友申请、收藏存根、表情面板
+- 手机上是两行按钮弹出浮层，桌面上是三栏
+
+**给 AI 用的写作接口**
+
+- `/api/文章/` `/api/上传/` `/api/拉信息/` 等 20 个接口
+- 令牌在后台「写作接口」页现领，1 小时 / 5 小时到期，数据库只存哈希
+- 适合让 AI 帮你批量整理、导入、改写
+
+---
+
+## 怎么部署
+
+### 需要什么
+
+- Python 3.10 以上
+- MySQL 5.7+ / 8.x，或者干脆用 SQLite（个人博客完全够）
 
 ### Windows
 
@@ -18,89 +90,156 @@
 安装.bat
 ```
 
-### Ubuntu / Debian / 任何 Linux
+### Ubuntu / Debian
 
 ```bash
 bash 安装.sh
-# MySQL 驱动编译不过的话，先装这几样再重跑：
-# sudo apt install -y python3-dev default-libmysqlclient-dev build-essential pkg-config
+
+# 如果报 mysqlclient 编译不过，先装这几样再重跑：
+sudo apt install -y python3-dev default-libmysqlclient-dev build-essential pkg-config
 ```
 
-两个脚本做的事一样：建 `.venv` → 装 `requirements.txt` → 交给 `安装.py` 问你几件事。
+两个脚本做的事一样：建 `.venv` → 装依赖 → 交给 `安装.py`。
 
-### 安装.py 会问你什么
+### 安装.py 会问你
 
 ```
-站长用户名 / 密码 / 邮箱      ← 装完用这个登后台，等于是超级用户
+站长用户名 / 密码 / 邮箱     ← 装完用这个登后台，等于是超级用户
 站点名
-数据库类型                    ← mysql（默认）或 sqlite（图省事就用它）
+数据库类型                   ← mysql（默认）或 sqlite（图省事就选它）
 数据库名 / 用户 / 密码 / 主机 / 端口
 ```
 
-然后它依次做：写 `配置.py`（含随机 SECRET_KEY）→ 建库 → `migrate` → 建站长账号。
+然后它依次：写 `配置.py`（随机 SECRET_KEY）→ 建库 → `migrate` → 建站长账号。
 
-也可以全用参数跑（适合自动化）：
+不想一条条回答也可以全用参数：
 
 ```bash
-python 安装.py --站长=admin --密码='换成强密码' --邮箱=a@b.c \
-               --站点名=我的站 --域名=example.com \
+python 安装.py --站长=admin --密码='你的密码' --邮箱=you@example.com \
+               --站点名=我的博客 --域名=example.com \
                --库引擎=mysql --库名=blog --库用户=blog --库密码='...' \
                --库主机=127.0.0.1 --库端口=3306
 ```
 
-先看看它会做什么、什么都不改：
+先看看它会动什么、什么都不改：
 
 ```bash
 python 安装.py --检查
 ```
 
-### 装完
+### 启动
 
 ```bash
-python app.py                       # 或 python manage.py runserver 0.0.0.0:8000
+python app.py                       # 或者 python manage.py runserver 0.0.0.0:8000
 ```
 
 - 前台：`http://127.0.0.1:8000/`
 - 后台：`http://127.0.0.1:8000/写/`
 
-**装完是空库**：没有示例文章、没有别人的数据、没有图片。
-站点名、头像、封面、关于页这些都在后台「网站设置」里改。
+**装完是空库**。站点名、头像、首页封面、关于页，都在后台「网站设置」里改。
+
+### 放到公网服务器上
+
+最小可用的一套（Ubuntu + nginx）：
+
+```bash
+# 1. 装环境
+sudo apt install -y python3 python3-venv python3-dev default-libmysqlclient-dev \
+                    build-essential pkg-config nginx
+
+# 2. 代码放到 /var/www/你的站，跑安装
+cd /var/www/你的站 && bash 安装.sh
+
+# 3. 用 gunicorn 常驻（装好后把 app.py 换成这个入口）
+.venv/bin/pip install gunicorn
+.venv/bin/gunicorn 站点.wsgi:application --bind 127.0.0.1:8000 --workers 3
+
+# 4. nginx 反代过去，静态目录直接由 nginx 发
+#    静态文件在 静态/，上传的在 上传/，两个都要在 location 里指到
+```
+
+再套一层 systemd 或 supervisor 让它开机自启。**注意**：`静态/` 和 `上传/` 里的东西
+Django 只在开发服务器下帮你发，上 nginx 之后要在那边配 `location /静态/` 和 `location /上传/`。
+
+### 装完自查
+
+```bash
+python 自测安装.py           # 一条条检查环境、配置、数据库、迁移
+python 自测安装.py --起站    # 再真起一次服务，访问一次首页
+```
+
+---
+
+## 让 AI 帮你部署
+
+这套东西结构不复杂，但环境配置容易漏一步。如果你用 AI 助手（Claude、ChatGPT、Copilot 之类），
+下面这段提示词可以直接抄给它，省得来回试：
+
+```text
+我要部署一个 Django 项目到一台 Ubuntu 22.04 的服务器上，服务器已经能 SSH 登录。
+项目我已经放在 /var/www/blog，目录里有 安装.sh 和 安装.py，README 也说明了用法。
+
+请一步步带我做完，每一段命令都告诉我它干什么、失败了怎么办：
+1) 装系统依赖（python3-venv / python3-dev / default-libmysqlclient-dev / build-essential / pkg-config）
+2) 建 MySQL 库和用户（字符集 utf8mb4），把库名、用户、密码填进 安装.py
+3) 跑安装、跑 自测安装.py --起站，确认首页 200
+4) 用 gunicorn + systemd 常驻（给我写好的 .service 文件内容）
+5) 配 nginx 反代，并把 /静态/ 和 /上传/ 指到项目目录下对应文件夹
+6) 最后给我一份「出问题先看哪里」的清单：502、静态 404、数据库连不上分别怎么查
+
+要求：命令都给我完整可复制的，不要只说思路；涉及改文件的地方贴出完整内容。
+```
+
+也可以让它直接读代码再给建议：
+
+```text
+这是一个 Django 5.2 项目，源码在 https://github.com/zishengjun/shouzhang-blog
+请先读 README.md、站点/settings.py、安装.py，然后告诉我：
+在 1 核 1G 内存的云服务器上跑，需要注意什么？有没有需要调的地方？
+```
+
+**它做不到的事**：它进不了你的服务器，也没法替你买域名、备案、配 HTTPS 证书。
+真操作还得你自己在终端里执行，它负责给命令和排错。
+
+---
+
+## 目录
+
+```
+app.py  manage.py           启动
+配置.py                     你的配置（不进版本库，安装.py 生成）
+站点/                       Django 设置与路由
+文章/                       模型、前台视图、后台视图（站点逻辑都在这）
+模板/                       HTML
+静态/                       CSS / JS / 图片；静态/应用/ 下是 React 岛的产物
+上传/                       用户上传的图片（不进版本库）
+文档/截图/                  README 用的截图
+前端/                       React 岛的源码（可选，不装也能跑）
+安装.py 安装.bat 安装.sh     一键安装
+自测安装.py                 装完自查
+压缩样式.py                 把 CSS 压一份 min 版（gzip 省一半）
+截图对比.py                 改版时逐页截图对比，防止版式被改坏
+```
 
 ---
 
 ## 仓库里没有任何人的密码
 
-这个仓库只有代码：**没有**数据库密码、没有 SECRET_KEY、没有管理员密码，
-也没有任何人的文章、留言和图片。你部署时 `安装.py` 会在**你自己的机器上**生成一份 `配置.py`。
+这个仓库只有代码：没有数据库密码、没有 SECRET_KEY、没有管理员密码，
+也没有任何人的文章、留言和图片。部署时 `安装.py` 会在**你自己的机器上**生成一份 `配置.py`。
 
 如果你 fork 之后要提交到自己的仓库，别把这两样推上去（`.gitignore` 里已经默认挡住了）：
 
-- `配置.py` —— 里面有你的数据库密码、SECRET_KEY、管理员账号
-- `上传/` —— 你站上的图片，包括别人在你站上发的东西
+- `配置.py`：里面有你的数据库密码、SECRET_KEY、管理员账号
+- `上传/`：你站上的图片，包括别人在你站上发的东西
 
-推上去就很难收回了：密钥得重新生成、数据库密码得改。真要用 `git add -f` 强行加，
-先想一下这个仓库是不是要公开。
+推上去就很难收回了，密钥得重新生成、数据库密码得改。
 
-## 目录
+---
 
-```
-app.py  manage.py          启动
-配置.py                    你的配置（不进库；由 安装.py 生成）
-站点/                      Django 设置与路由
-文章/                      模型、视图、后台视图（站点逻辑都在这）
-模板/                      HTML
-静态/                      CSS / JS / 图片（含 静态/应用/ 下的 React 岛产物）
-上传/                      用户上传的图片（不进库）
-前端/                      React 岛的源码（esbuild 构建）
-安装.py 安装.bat 安装.sh    一键安装
-压缩样式.py                把 CSS 压一份 min 版（省一半 gzip）
-截图对比.py                改版时逐页截图对比，防止版式被改坏
-重启本站.py                生产环境重启（本机两实例）
-```
+## 可选：React 岛
 
-## React 岛（可选）
-
-站点主体是服务端直出，不需要前端构建。只有想用 React 写某一块交互时才需要：
+站点主体是服务端直出，**不装 Node 也能跑**。只有想用 React 写某一块交互时才需要：
 
 ```bash
 cd 前端 && pnpm install      # 或者 npm install
@@ -108,7 +247,7 @@ node 构建.mjs                # 产物进 静态/应用/
 node 构建.mjs --watch        # 开发时用
 ```
 
-模板里挂载：
+模板里挂：
 
 ```django
 <div data-岛="岛示例" data-数据="岛示例数据"></div>
@@ -118,43 +257,36 @@ node 构建.mjs --watch        # 开发时用
 
 没有挂载点的页面一个字节都不会下载。
 
+---
+
 ## 常见问题
 
-**`mysqlclient` 装不上**：Linux 上先装上面那几样系统包；Windows 上报 `Microsoft Visual C++ 14.0 required`，
-装一下 VS Build Tools，或者干脆用 `--库引擎=sqlite`。
+**`mysqlclient` 装不上**
 
-**后台进不去**：`python 安装.py --站长=你的名 --密码=新密码 --邮箱=a@b.c --覆盖` 重设，
-或者 `python manage.py createsuperuser`。
+- Ubuntu：先装 `python3-dev default-libmysqlclient-dev build-essential pkg-config`
+- Windows：装 Microsoft C++ Build Tools；或者直接用 `--库引擎=sqlite`
 
-**样式改了不生效**：站点静态文件带长缓存，模板里用 `{% 版本 %}` 按文件修改时间自动加版本号；
-如果用了压缩副本（`压缩样式.py`），改完 CSS 记得再跑一次。
+**后台进不去 / 忘记密码**
+
+```bash
+python 安装.py --站长=你的用户名 --密码=新密码 --邮箱=you@example.com --覆盖
+# 或者
+python manage.py changepassword 你的用户名
+```
+
+**改了样式刷新没反应**
+
+静态文件带长缓存，模板里用 `{% 版本 %}` 按文件修改时间自动加版本号。
+如果用了 `压缩样式.py`，改完 CSS 记得再跑一次；忘了跑也不会出错，标签会自动退回源文件。
+
+**空间里的「服务类」应用点部署没反应**
+
+服务类应用要靠独立的进程守护脚本（原作者那套 frp + site-guard）。
+`配置.py` 里的 `站点体系目录` 留空时这一档就是关的，
+静态应用和内置应用（聊天 / 留言板 / 照片墙）不受影响。
+
+---
 
 ## 许可
 
-MIT，见 `LICENSE`。
-
-## 实测记录（2026-11-30）
-
-- **Windows + SQLite**：在干净副本里跑 `安装.py` → 45 个迁移全部 OK → 建好站长账号 →
-  `manage.py runserver` 首页返回 200（19.9 KB）→ 库里只有 1 个站长账号、0 篇文章、0 个分类（确认是空库）。
-- **Windows + MySQL**：未在干净环境验证（本机已装驱动，不代表别人机器上的情况；
-  `mysqlclient` 在 Windows 上通常需要先装 Microsoft C++ Build Tools）。
-- **Ubuntu**：未验证。本机没有可用的 WSL 发行版，无法实跑 `安装.sh`。
-  脚本里已经把需要的 apt 包写在报错提示里：`python3-dev default-libmysqlclient-dev build-essential pkg-config`。
-
-## 实测记录补测（Ubuntu 26.04 / WSL2 / Python 3.14）
-
-在 WSL 的 Ubuntu 26.04 里从零跑了一遍，用的就是 README 里写的命令：
-
-```
-apt-get install -y python3 python3-venv python3-dev \
-                   default-libmysqlclient-dev build-essential pkg-config
-python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt   # mysqlclient 编译通过
-./.venv/bin/python 安装.py --库引擎=sqlite ...                          # 45 个迁移全部 OK
-./.venv/bin/python 自测安装.py --起站                                   # 10/10 通过
-```
-
-结果：`自测安装.py --起站` **10/10 通过**，首页 HTTP 200（19938 字节），空库。
-`mysqlclient` 在 Linux 上编译成功（用的是系统自带的 MySQL 8.4 开发包）。
-
-仍然没验的：**真的连一个 MySQL 服务器**（没有可用实例，只验到驱动能装能导入）。
+MIT，见 [LICENSE](LICENSE)。
