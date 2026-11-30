@@ -1295,7 +1295,7 @@ class 空间应用(models.Model):
     色 = models.CharField("签的底色", max_length=9, default="#4a7fb5")
     说明 = models.CharField("商店卡片介绍", max_length=200, blank=True, default="")
     # 出处：和 推荐视频 的 作者 / 原页 同一套思路。商店里不少东西是别人的
-    # （贪吃蛇、几猫3A 之类），写清是谁做的、能点回他那儿，是版权底线。
+    # （贪吃蛇之类），写清是谁做的、能点回他那儿，是版权底线。
     # 为什么两栏而不是一栏「作者（附链接）」：作者名要能显示成文字，
     # 链接要能点，一栏里塞两种东西模板里还得拆。
     作者 = models.CharField(
