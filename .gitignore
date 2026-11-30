@@ -105,3 +105,10 @@ _基准/
 前端/node_modules/
 前端/.pnpm-store/
 前端/node_modules/.cache/
+
+# 一键安装产生的虚拟环境（2026-11-30）
+.venv/
+venv/
+# SQLite 库文件（选了 sqlite 安装时会有）
+*.sqlite3
+
