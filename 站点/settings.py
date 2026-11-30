@@ -18,27 +18,26 @@ import 配置 as 本机配置
 SECRET_KEY = 本机配置.密钥
 DEBUG = os.environ.get("博客调试", "0") == "1"
 
-# 走 frp 隧道，Host 由云服务器转发。
-# 线上三个真实入口 + 本地调试才需要，不写 "*"：
-# 任意 Host 都接受的话，缓存投毒 / 钓鱼链接这类事会更容易做。
-ALLOWED_HOSTS = [
-    "zishumengxia.xyz",
-    "www.zishumengxia.xyz",
-    "47.107.31.94",
-    "127.0.0.1",
-    "localhost",
-]
-# 自己加了新域名就补一行在这里，否则访问会被 400 挡掉
+# 允许访问的 Host。默认只认本机 —— 别人拿自己的域名访问不会被 400 挡掉。
+# 站点域名从 配置.py 读（安装时填的那个）；服务器 IP、备用域名这类
+# 额外入口写进 配置.py 的 另外允许的主机。
+# 为什么不写 "*"：任意 Host 都接受的话，缓存投毒 / 钓鱼链接这类事更容易做。
+_站点域名 = (getattr(本机配置, "站点域名", "") or "").strip().strip("/")
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+if _站点域名 and _站点域名 != "example.com":
+    ALLOWED_HOSTS += [_站点域名]
+    if not _站点域名.startswith("www."):
+        ALLOWED_HOSTS.append("www." + _站点域名)
+ALLOWED_HOSTS += [主机 for 主机 in (getattr(本机配置, "另外允许的主机", []) or []) if 主机]
 
+# 每个允许的 Host 都把 http / https 两种来源都登记上：
+# 局域网和 IP 直连一般是 http，挂了证书才是 https，少一个 POST 就会被 CSRF 挡掉。
 CSRF_TRUSTED_ORIGINS = [
-    "https://zishumengxia.xyz",
-    "https://www.zishumengxia.xyz",
-    "https://47.107.31.94",
-    "http://47.107.31.94",
-    "http://127.0.0.1",
-    "http://localhost",
+    协议 + "://" + 主机 for 主机 in ALLOWED_HOSTS for 协议 in ("https", "http")
+] + [
     "http://127.0.0.1:8090",
     "http://localhost:8090",
+    "http://127.0.0.1:8000",
 ]
 
 INSTALLED_APPS = [
