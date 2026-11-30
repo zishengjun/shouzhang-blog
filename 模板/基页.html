@@ -192,5 +192,12 @@ querySelector 走了一遍（工具见 截图对比.py 同一套 CDP 手法）�
 <script src="{% 版本 '脚本/升级提示.js' %}"></script>
 <script src="{% 版本 '脚本/转屏.js' %}"></script>
 <script src="{% 版本 '脚本/鼠标.js' %}"></script>
+{% comment %}
+空闲预取（2026-11-30）：页面自己跑起来之后，趁浏览器空闲把其他几个主要页面的
+HTML 先取进缓存，点导航时几乎瞬开。它自己会判断省流量模式 / 2G 网络并主动放弃，
+切到后台也会停 —— 具体规矩写在 预取.js 的注释里。
+放在最后并且 defer：绝不和首屏抢带宽。
+{% endcomment %}
+<script defer src="{% 版本 '脚本/预取.js' %}"></script>
 </body>
 </html>
