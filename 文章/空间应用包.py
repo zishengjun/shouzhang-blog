@@ -8,8 +8,8 @@
     浏览器 iframe 里直接跑，不需要任何进程。
 
 服务包（zip，里面是要跑的 Python/Node 程序）
-    解压进 F:\\空间应用\\<键>\\，复用 F:\\zishengfuwuqi\\frp-blog 那套
-    new-pysite / start-all / site-guard 体系：独立端口 + frp 隧道 + 云端 nginx。
+    解压进 配置.py 的 空间应用目录/<键>/，交给 站点体系目录 里的部署脚本
+    脚本负责拉起进程、分配独立端口、挂反向代理。
     部署 / 启停都是后台点按钮，这里代跑对应的 PowerShell 脚本。
 
 安全边界（都想清楚了才写的）：
@@ -58,10 +58,16 @@ from django.conf import settings
 from django.conf import settings as _设置
 
 # 2026-11-30 开源：这两个路径原来写死成作者机器上的 F:\，现在从 配置.py 读。
-# 留空时服务根落在项目旁边的 空间应用/；站点体系目录留空 = 不支持服务类部署。
+# 留空时服务根落在项目旁边的 空间应用/；站点体系目录留空 = 服务类部署不可用。
 服务根 = _设置.空间应用目录
 站点体系目录 = _设置.站点体系目录
-默认解释器 = r"C:\Users\zisheng\AppData\Local\Programs\Python\Python315\pythonw.exe"
+import sys as _sys
+默认解释器 = _sys.executable
+# 「服务类应用」要用的三个脚本名，全部从 配置.py 读（那边留空 = 这一档不可用）。
+# 这些脚本放在 站点体系目录 里，是这个站自己的部署约定，不属于本站代码。
+部署脚本名 = str(getattr(_设置, "部署脚本名", "") or "")
+启动脚本名 = str(getattr(_设置, "启动脚本名", "") or "")
+删除脚本名 = str(getattr(_设置, "删除脚本名", "") or "")
 
 
 # ---------------------------------------------------------------- 解压
@@ -213,7 +219,7 @@ def _跑脚本(命令行, 超时秒=240):
     用列表参数、不经 shell 拼接：站名等入参在调用前已按白名单校验。
 
     为什么输出走临时文件而不是 capture_output（实测两次卡死才定下来的方案）：
-        new-pysite.ps1 里 Start-Process -RedirectStandardOutput 起的
+        部署脚本里 Start-Process -RedirectStandardOutput 起的
         pythonw / frpc 是长驻进程，会继承调用链上的 stdout 管道句柄。
         用管道收输出时，communicate() 要等**所有**持句柄的进程退出才返回，
         脚本本身早跑完了也永远等不到。CREATE_NO_WINDOW 只解决控制台窗口，
@@ -303,7 +309,7 @@ def 服务名合法(名):
 
 
 def 部署服务(应用):
-    """把服务类应用交给 new-pysite.ps1：分配端口 → 起进程 → 开隧道 → 配云端。
+    """把服务类应用交给部署脚本：分配端口 → 起进程 → 开隧道 → 配反向代理。
 
     返回 (成功?, 说明, 本机端口, 云端端口)。成功后把端口写回应用对象（不 save，
     调用方统一 save）。脚本失败会自己回滚隧道配置，这里不用收拾。
@@ -326,7 +332,7 @@ def 部署服务(应用):
     if os.path.exists(已有配置):
         return False, "站点体系里已经有 %s 了（可能是以前手动建的）。先删掉或换个站点名。" % 应用.服务名, 0, 0
 
-    参数 = ["-File", os.path.join(站点体系目录, "new-pysite.ps1"),
+    参数 = ["-File", os.path.join(站点体系目录, 部署脚本名),
             "-Name", 应用.服务名, "-Dir", 目录,
             "-Python", 应用.解释器 or 默认解释器]
     if 应用.启动方式 == "入口":
@@ -358,7 +364,7 @@ def 部署服务(应用):
 def _设停用旗(应用, 停用):
     """往项目目录的 _site.json 写 disabled 旗标。
 
-    守护脚本（site-guard.ps1）和 start-all.ps1 都认这个旗：
+    守护脚本和启动脚本都认这个旗：
     停用 = 不自动拉起。不写它的话，后台点了「停止」，
     2 分钟后守护又把进程拉回来，按钮等于没按。
     """
@@ -400,25 +406,25 @@ def 停服务(应用):
 
 
 def 起服务(应用):
-    """按已有配置把进程和隧道拉起来（start-all.ps1 只拉缺的，幂等）。"""
+    """按已有配置把进程和隧道拉起来（启动脚本只拉缺的，幂等）。"""
     配置 = os.path.join(站点体系目录, "frpc-%s.toml" % 应用.服务名)
     if not os.path.exists(配置):
         return False, "还没部署过（没有隧道配置），先点「部署」。"
     _设停用旗(应用, False)
-    码, 输出 = _跑脚本(["-File", os.path.join(站点体系目录, "start-all.ps1")], 超时秒=180)
+    码, 输出 = _跑脚本(["-File", os.path.join(站点体系目录, 启动脚本名)], 超时秒=180)
     if 码 != 0:
         return False, "启动脚本没跑成功：\n%s" % 输出[-1200:]
     return True, "已拉起（守护每 2 分钟也会兜底）。\n%s" % 输出[-800:]
 
 
 def 拆服务(应用):
-    """彻底拆掉：云端规则 + 隧道 + 进程 + 配置 + 项目目录（del-site.ps1）。"""
+    """彻底拆掉：云端规则 + 隧道 + 进程 + 配置 + 项目目录（调用 配置.py 里的 删除脚本）。"""
     if not 应用.服务名:
         return False, "没有站点名，没什么可拆的。"
-    码, 输出 = _跑脚本(["-File", os.path.join(站点体系目录, "del-site.ps1"),
+    码, 输出 = _跑脚本(["-File", os.path.join(站点体系目录, 删除脚本名),
                         "-Name", 应用.服务名], 超时秒=180)
-    # del-site.ps1 只认 F:\apps 和 F:\wwwroot 两个根，空间应用的服务目录
-    # 在 F:\空间应用 下，它删不到 —— 这里自己删（路径由 键 拼出，不含用户输入）
+    # 卸载脚本只认配置里那两个根目录，空间应用的服务目录
+    # 在 空间应用目录 下，它删不到 —— 这里自己删（路径由 键 拼出，不含用户输入）
     目录 = 应用.服务目录()
     if os.path.isdir(目录) and os.path.normpath(目录).startswith(os.path.normpath(服务根) + os.sep):
         _删目录(目录)

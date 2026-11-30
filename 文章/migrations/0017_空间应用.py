@@ -73,7 +73,7 @@ class Migration(migrations.Migration):
                 ('静态路径', models.CharField(blank=True, default='', help_text='来源=登记时用，如 空间/贪吃蛇.html', max_length=200, verbose_name='静态目录下的路径')),
                 ('入口文件', models.CharField(blank=True, default='', help_text='来源=包时用，如 入口.html 或 游戏/index.html', max_length=200, verbose_name='包里的入口文件')),
                 ('包版本', models.IntegerField(default=0, help_text='每传一次包 +1，拼在地址 ?v= 后面让浏览器拿新的', verbose_name='包版本')),
-                ('服务名', models.CharField(blank=True, default='', help_text='frp-blog 体系只认字母数字下划线短横线，如 kongjian-liuyan', max_length=30, verbose_name='站点名（ASCII）')),
+                ('服务名', models.CharField(blank=True, default='', help_text='只认字母、数字、下划线、短横线，如 my-app', max_length=30, verbose_name='站点名（ASCII）')),
                 ('启动方式', models.CharField(blank=True, choices=[('入口', 'Python 入口文件'), ('命令', '任意命令')], default='', max_length=4, verbose_name='启动方式')),
                 ('入口', models.CharField(blank=True, default='', help_text='如 app.py（WSGI 对象默认找 app/application）', max_length=120, verbose_name='入口文件')),
                 ('命令', models.CharField(blank=True, default='', help_text='如 node server.js；端口用占位符 {port}', max_length=300, verbose_name='启动命令')),

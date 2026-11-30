@@ -226,7 +226,7 @@
         for (var i = 0; i < 都们.length; i++) {
           var t = 都们[i];
           if (!t.url) continue;
-          if (/^https?:\/\/(127\.0\.0\.1|localhost|zishumengxia\.xyz)/.test(t.url)) {
+          if (/^https?:\/\//.test(t.url)) {
             await chrome.tabs.reload(t.id, { bypassCache: true });
           }
         }

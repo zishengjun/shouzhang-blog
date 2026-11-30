@@ -1272,9 +1272,9 @@ class 空间应用(models.Model):
         静态   —— 纯前端。文件要么在 静态/ 下（老应用，路径=登记），
                   要么后台传 zip/HTML 解压进 上传/空间应用/<键>/（路径=包）。
                   浏览器 iframe 里直接跑，不需要任何进程。
-        服务   —— 要跑后端进程的（Flask/Node/...）。文件解压进 F:\\空间应用\\<键>\\，
-                  由 frp-blog 那套 site-run.py 启动，走独立端口 + frp 隧道，
-                  iframe 地址是公网入口 https://47.107.31.94/<站名>/。
+        服务   —— 要跑后端进程的（Flask/Node/...）。文件解压进 空间应用目录/<键>/，
+                  由站点体系目录里的守护脚本启动，走独立端口 + 反向代理，
+                  iframe 地址是公网入口 <配置.py 里的 站点公网入口>/<站名>/。
         未做   —— 占位（留言板、照片墙这种「还没做」的白纸）。
     """
 
@@ -1325,9 +1325,9 @@ class 空间应用(models.Model):
     包版本 = models.IntegerField("包版本", default=0,
                                  help_text="每传一次包 +1，拼在地址 ?v= 后面让浏览器拿新的")
 
-    # ---- 服务：怎么跑（复用 frp-blog 的 new-pysite / start-all / site-guard 体系）
+    # ---- 服务：怎么跑（交给 配置.py 的 站点体系目录 里那套守护脚本）
     服务名 = models.CharField("站点名（ASCII）", max_length=30, blank=True, default="",
-                              help_text="frp-blog 体系只认字母数字下划线短横线，如 kongjian-liuyan")
+                              help_text="只认字母、数字、下划线、短横线，如 my-app")
     启动方式 = models.CharField("启动方式", max_length=4, blank=True, default="",
                                 choices=[("入口", "Python 入口文件"), ("命令", "任意命令")])
     入口 = models.CharField("入口文件", max_length=120, blank=True, default="",
@@ -1359,10 +1359,10 @@ class 空间应用(models.Model):
         return os.path.join(str(settings.MEDIA_ROOT), "空间应用", self.键)
 
     def 服务目录(self):
-        """服务类应用的项目目录（frp-blog 体系的 -Dir）。"""
+        """服务类应用的项目目录。"""
         from django.conf import settings
 
-        # 2026-11-30 开源：不再写死作者机器上的 F:\空间应用，改由 配置.py 指定
+        # 服务类应用的代码目录由 配置.py 的 空间应用目录 指定
         return os.path.join(settings.空间应用目录, self.键)
 
     def 是内置(self):
@@ -1400,7 +1400,10 @@ class 空间应用(models.Model):
         if self.类型 == "服务" and self.服务名:
             # 服务走独立站点入口（IP 域名 + 站名前缀），必须 https：
             # 博客页面是 https，iframe 里嵌 http 会被浏览器当混合内容拦掉。
-            return "https://47.107.31.94/%s/" % self.服务名
+            _入口 = (getattr(settings, "站点公网入口", "") or "").rstrip("/")
+            if not _入口:
+                return ""
+            return "%s/%s/" % (_入口, self.服务名)
         return ""
 
     def 给前台(self):

@@ -1,5 +1,5 @@
 {
-  "name": "zisheng-frontend",
+  "name": "shouzhang-blog-frontend",
   "private": true,
   "description": "站点前端的 React 岛：源码在这里，构建产物进 静态/应用/（浏览器只碰产物）",
   "type": "module",

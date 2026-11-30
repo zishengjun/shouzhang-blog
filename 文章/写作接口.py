@@ -1687,7 +1687,7 @@ def 文档页(请求):
         "<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
         "<meta name='robots' content='noindex,nofollow'>"
-        "<title>子书梦夏博客 · 写作接口说明书（给 AI 看）</title>"
+        "<title>写作接口说明书（给 AI 看）</title>"
         "<style>%s</style></head><body><div class='纸'>%s%s</div></body></html>"
     ) % (_文档样式(), _文档页的头部(请求), 正文)
 

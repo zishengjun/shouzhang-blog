@@ -35,7 +35,7 @@
       "matches": [
         "*://127.0.0.1/*",
         "*://localhost/*",
-        "*://zishumengxia.xyz/*"
+        "*://*/*"
       ],
       "js": [
         "打招呼.js"

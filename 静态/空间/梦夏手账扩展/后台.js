@@ -26,11 +26,9 @@
  */
 
 const 允许的站 = [
-  "http://127.0.0.1:8094",
-  "http://127.0.0.1:8090",
-  "http://localhost:8094",
-  "http://localhost:8090",
-  "https://zishumengxia.xyz",
+  "http://127.0.0.1:8000",
+  "http://localhost:8000",
+  // 把你自己的站点地址加在这里
 ];
 
 /* 记住上次问过的片，省得同一部片问两遍。
