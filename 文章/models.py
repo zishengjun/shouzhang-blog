@@ -1360,7 +1360,10 @@ class 空间应用(models.Model):
 
     def 服务目录(self):
         """服务类应用的项目目录（frp-blog 体系的 -Dir）。"""
-        return os.path.join("F:\\空间应用", self.键)
+        from django.conf import settings
+
+        # 2026-11-30 开源：不再写死作者机器上的 F:\空间应用，改由 配置.py 指定
+        return os.path.join(settings.空间应用目录, self.键)
 
     def 是内置(self):
         """站内真页面撑起来的应用（见 内置路由）。

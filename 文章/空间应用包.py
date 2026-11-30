@@ -55,8 +55,12 @@ from django.conf import settings
     ".sh", ".bat", ".cmd", ".ps1", ".c", ".h", ".go", ".rs", ".node", ".dll",
 }
 
-服务根 = "F:\\空间应用"
-站点体系目录 = "F:\\zishengfuwuqi\\frp-blog"
+from django.conf import settings as _设置
+
+# 2026-11-30 开源：这两个路径原来写死成作者机器上的 F:\，现在从 配置.py 读。
+# 留空时服务根落在项目旁边的 空间应用/；站点体系目录留空 = 不支持服务类部署。
+服务根 = _设置.空间应用目录
+站点体系目录 = _设置.站点体系目录
 默认解释器 = r"C:\Users\zisheng\AppData\Local\Programs\Python\Python315\pythonw.exe"
 
 

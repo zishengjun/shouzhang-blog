@@ -121,6 +121,12 @@ STATICFILES_DIRS = [基础目录 / "静态"]
 
 MEDIA_URL = "上传/"
 MEDIA_ROOT = 基础目录 / "上传"
+
+# 服务类空间应用（要跑后端进程的）放哪：配置里没写就用项目旁边的 空间应用/
+空间应用目录 = str(getattr(本机配置, "空间应用目录", "") or (基础目录 / "空间应用"))
+# 原作者的守护脚本目录（frp-blog 那套）。留空 = 不支持服务类部署
+站点体系目录 = str(getattr(本机配置, "站点体系目录", "") or "")
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # 自定义鼠标用的 .cur 是「Windows 光标文件」，Python 的 mimetypes 不认识它，
