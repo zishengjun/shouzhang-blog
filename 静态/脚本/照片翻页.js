@@ -114,12 +114,24 @@
   function 翻(址, 向) {
     if (忙) return;
     忙 = true;
+    /* 翻页期间锁住尺寸重算（见 照片跨页.js 里 缩() 开头的说明）：
+       不然插进盖板 → 容器变高 → ResizeObserver 立刻重算倍率 → 画布缩一圈，
+       而翻页层还是旧倍率，动画就会"突然变小"、和书页对不上。 */
+    window.__照片墙忙 = true;
+    var 解锁 = function () {
+      window.__照片墙忙 = false;
+      忙 = false;
+      /* 翻完重新对齐一次尺寸（这期间窗口可能真的被转过 / 缩过） */
+      try {
+        window.dispatchEvent(new Event("resize"));
+      } catch (错) { }
+    };
 
     取新(址).then(function (新) {
       /* 减少动态效果：直接换，不做动画 */
       if (减动) {
         换内容(新);
-        忙 = false;
+        解锁();
         记址(址);
         return;
       }
@@ -145,6 +157,23 @@
       层.appendChild(翻面);
       外.appendChild(层);
 
+      /* 自我校准（2026-11-30 修「手机上翻页动画变小」）：
+         翻页层是按 1500×900 设计坐标摆的，外面只乘了 倍()。
+         但有些页面宽度下，这层外面还叠着别的缩放/换算，
+         于是实拍出来只有书页的 60% —— 用户看到的就是「动画突然变小、不固定」。
+         插进去之后量一次真实尺寸，按实际比例反推该乘多少，位置也对齐画布左缘。 */
+      (function 校准() {
+        var 画框 = 画布.getBoundingClientRect();
+        var 层框 = 层.getBoundingClientRect();
+        if (!(画框.width > 0) || !(层框.width > 0)) return;
+        var 缩放 = 倍() * (画框.width / 层框.width);
+        层.style.transform = "scale(" + 缩放 + ")";
+        var 差 = 层.getBoundingClientRect().left - 画框.left;
+        if (Math.abs(差) > 0.5) {
+          层.style.left = (parseFloat(层.style.left || 0) - 差) + "px";
+        }
+      })();
+
       /* 底下先换成新的一页：纸翻过去时露出来的就是它。
          索引贴也一起换（它在画布外面，不跟着翻，但高亮必须立刻更新）。 */
       换内容(新);
@@ -157,7 +186,7 @@
            万一 decode 永远不回来，也不能让 忙 卡住（卡住就再也翻不了页）。 */
       var 收 = function () {
         if (层.parentNode) 层.parentNode.removeChild(层);
-        忙 = false;
+        解锁();
       };
       var 动画好了 = new Promise(function (好) { setTimeout(好, 翻时长 + 90); });
       Promise.all([动画好了, 等图(画布)]).then(收);
@@ -165,8 +194,9 @@
 
       记址(址);
     }).catch(function () {
-      /* 任何一步失败（网络、解析）：退回普通跳转，别把用户卡住 */
-      忙 = false;
+      /* 任何一步失败（网络、解析）：退回普通跳转，别把用户卡住。
+         注意要把「锁尺寸」也解开，否则跳过去以后整页再也不会重新缩放。 */
+      解锁();
       window.location.href = 址;
     });
   }
