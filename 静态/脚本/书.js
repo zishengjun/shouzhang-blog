@@ -270,13 +270,29 @@
     元.src = 带戳(原);
   }, true);
 
-  // 样式表：等 load 之后再统一查一遍，没建起 sheet 的就是没加载成功
+  // 样式表：没建起 sheet，或者建起来了但**里面一条规则都没有**，都算没拿到。
+  // 为什么第二种也要管（2026-11-30 实测）：
+  //   请求被截断 / 拿到空响应时，浏览器照样会生成 link.sheet，
+  //   只是 cssRules.length === 0 —— 页面于是完全没样式，而 Chrome 不会自己重试。
+  //   用户看到的就是「整页白底黑字」，刷新一次才恢复。
   function 补样式() {
     var 链们 = document.querySelectorAll('link[rel="stylesheet"]');
     for (var i = 0; i < 链们.length; i++) {
       var 链 = 链们[i];
-      if (链.sheet || 链.dataset.已重试) continue;
-      链.dataset.已重试 = "1";
+      var 是空的 = false;
+      if (!链.sheet) {
+        是空的 = true;
+      } else {
+        try {
+          if (链.sheet.cssRules.length === 0) 是空的 = true;
+        } catch (错误) {
+          是空的 = false;          // 跨源读不到规则，别乱重试
+        }
+      }
+      if (!是空的) continue;
+      var 轮 = parseInt(链.dataset.已重试 || "0", 10);
+      if (轮 >= 2) continue;
+      链.dataset.已重试 = String(轮 + 1);
       window.__资源自愈.重试++;
       var 新链 = 链.cloneNode(false);
       新链.href = 带戳(链.href);
@@ -285,7 +301,78 @@
   }
 
   window.__资源自愈.补样式 = 补样式;
-  if (document.readyState === "complete") 补样式();
-  else window.addEventListener("load", 补样式);
+
+  // 为什么不能只挂 window.load（2026-11-30 踩到）：
+  //   Edge 在把 loading="lazy" 的图片替换成占位图时，会**推迟 load 事件**
+  //   （控制台那条 "Load events are deferred"）。
+  //   挂在 load 上的自愈于是永远不执行 —— 等于没写。
+  //   改成 DOMContentLoaded 立刻查，再隔一段时间补查几次，不依赖 load。
+  function 起查() {
+    补样式();
+    window.setTimeout(补样式, 800);
+    window.setTimeout(补样式, 2500);
+    window.setTimeout(补样式, 6000);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", 起查);
+  } else {
+    起查();
+  }
+  window.addEventListener("load", 补样式);
 })();
 
+
+/* ---------------- 样式自检：只在真的不对时出现 ----------------
+   为什么放这里：有的问题在开发机上复现不出来（浏览器差异、扩展、渲染模式）。
+   与其猜，不如让页面自己把结论写在屏幕上：哪份样式没加载、加载了但规则是空的、
+   页面是不是跑在「怪异模式」（compatMode 不是 CSS1Compat）。
+   正常时完全不显示，不打扰任何人。 */
+(function () {
+  "use strict";
+  function 报(内容) {
+    if (document.getElementById("__样式自检")) return;
+    var 盒 = document.createElement("div");
+    盒.id = "__样式自检";
+    盒.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:99999;max-width:min(600px,92vw);" +
+      "background:#2b1b1b;color:#ffe9e9;font:13px/1.75 system-ui,-apple-system,'Microsoft YaHei',sans-serif;" +
+      "padding:12px 15px;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.45);" +
+      "border:1px solid #ff8a8a;white-space:pre-wrap;word-break:break-all";
+    盒.textContent = 内容;
+    document.body.appendChild(盒);
+  }
+
+  function 查() {
+    var 问题 = [];
+    if (document.compatMode !== "CSS1Compat") {
+      问题.push("页面跑在怪异模式：" + document.compatMode + "（doctype 没被识别）");
+    }
+    var 链们 = document.querySelectorAll('link[rel="stylesheet"]');
+    for (var i = 0; i < 链们.length; i++) {
+      var 链 = 链们[i];
+      var 名 = decodeURIComponent((链.getAttribute("href") || "").split("/").pop().split("?")[0]);
+      if (!链.sheet) {
+        问题.push("没加载：" + 名);
+        continue;
+      }
+      var 数 = -1;
+      try { 数 = 链.sheet.cssRules.length; } catch (错误) { 数 = -2; }
+      if (数 === 0) 问题.push("加载了但 0 条规则：" + 名);
+      if (数 === -2) 问题.push("读不到规则（跨源？）：" + 名);
+    }
+    if (问题.length) {
+      报("样式自检发现问题：\n· " + 问题.join("\n· ") +
+         "\n\n浏览器：" + navigator.userAgent);
+    }
+  }
+
+  // 同样不能依赖 load（见上面「文档 load 会被推迟」那段）。
+  // 等到重试都跑过一轮再看，避免误报。
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      window.setTimeout(查, 9000);
+    });
+  } else {
+    window.setTimeout(查, 9000);
+  }
+})();
