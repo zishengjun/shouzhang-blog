@@ -129,3 +129,12 @@ node 构建.mjs --watch        # 开发时用
 ## 许可
 
 MIT，见 `LICENSE`。
+
+## 实测记录（2026-11-30）
+
+- **Windows + SQLite**：在干净副本里跑 `安装.py` → 45 个迁移全部 OK → 建好站长账号 →
+  `manage.py runserver` 首页返回 200（19.9 KB）→ 库里只有 1 个站长账号、0 篇文章、0 个分类（确认是空库）。
+- **Windows + MySQL**：未在干净环境验证（本机已装驱动，不代表别人机器上的情况；
+  `mysqlclient` 在 Windows 上通常需要先装 Microsoft C++ Build Tools）。
+- **Ubuntu**：未验证。本机没有可用的 WSL 发行版，无法实跑 `安装.sh`。
+  脚本里已经把需要的 apt 包写在报错提示里：`python3-dev default-libmysqlclient-dev build-essential pkg-config`。

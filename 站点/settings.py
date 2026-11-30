@@ -103,6 +103,12 @@ DATABASES = {
     }
 }
 
+# SQLite 不认 MySQL 那一套 OPTIONS（charset / init_command），
+# 会直接报 TypeError: Connection() got an unexpected keyword argument 'charset'。
+# 2026-11-30 开源：一键安装允许选 SQLite，所以这里按引擎把它摘掉。
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    DATABASES["default"].pop("OPTIONS", None)
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

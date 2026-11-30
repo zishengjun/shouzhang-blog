@@ -133,7 +133,9 @@ def 跑(*命令, 干跑=False):
 
 
 def 迁移(干跑):
-    return 跑("-m", "django", "migrate", "--noinput", 干跑=干跑)
+    """走 manage.py 而不是 -m django：后者不会自动设置 DJANGO_SETTINGS_MODULE，
+       真跑会报 "settings are not configured"（第一次自测就踩到了）。"""
+    return 跑("manage.py", "migrate", "--noinput", 干跑=干跑)
 
 
 def 建站长(参数, 干跑):
