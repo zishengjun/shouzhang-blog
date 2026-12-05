@@ -149,7 +149,7 @@ def 后台角标(请求):
     if 请求 is None or not 请求.path.startswith("/写/"):
         return {}
     try:
-        from 文章.models import 纸条, 留言
+        from 文章.models import 纸条, 留言, 友链申请
 
         返回 = {"待审数": 留言.objects.filter(已通过=False).count()}
         # 留言板（空间那个）的待审数，2026-11-27 加：
@@ -157,6 +157,9 @@ def 后台角标(请求):
         # 和上面的「评论管理」不是一回事 —— 那个是文章底下的留言，
         # 这个是留言簿墙上贴的纸条，两张表。
         返回["纸条待审数"] = 纸条.objects.filter(状态="待审", 已隐藏=False).count()
+        # 换友链的申请（2026-12-05）：侧栏「友链审核」上的红点。
+        # 访客递的名片不会自己冒出来，不提醒的话站长根本想不起来去审。
+        返回["友链待审数"] = 友链申请.objects.filter(状态="待审").count()
         return 返回
     except Exception:
         # 数据库没起来时别让整页 500，角标不显示就行

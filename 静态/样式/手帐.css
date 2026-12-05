@@ -3452,6 +3452,60 @@ body.手帐页 .主区 ::selection { background: rgba(255, 210, 90, .62); color:
 .帐复制.好了 { border-style: solid; background: #e6f4ed; border-color: #5aa985; color: #2f7a57; }
 .帐名片注 { margin: 0; font-size: 12.5px; line-height: 1.8; color: var(--帐墨浅); }
 
+/* ---------------------------------------------------------------- 申请友链
+   名片下面那张「你递过来」的卡（2026-12-05）。
+   和上面的 .帐名片 配成一对：那张是「我的名片」，这张是「你的名片」。
+   所以底子用同一种信纸横线，但倾斜方向反过来（-.7deg）——
+   两张纸一正一反叠着，像真的夹在档案袋里，而不是复制粘贴出来的第二张。
+   注：.帐档案 是 flex + gap，卡与卡之间的间距已经由父级给了，这里不再加 margin。 */
+.帐申请 {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(110, 140, 190, .16) 31px 32px) 0 52px / 100% 100% no-repeat,
+    var(--帐卡纸);
+  transform: rotate(-.7deg);
+}
+
+.帐申请表 label {
+  display: block;
+  margin-bottom: 11px;
+  font-family: var(--帐楷);
+  font-size: 12.5px;
+  letter-spacing: .04em;
+  color: var(--帐墨浅);
+}
+
+/* 输入框沿用 .帐留言纸 那套「横线信纸」的写法：
+   不要方框、只要一条虚线，写完像写在纸上 —— 这是整页手帐的调子，
+   放一个浏览器默认的灰方框进去会显得很突兀。 */
+.帐申请表 input {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 5px 2px;
+  border: none;
+  border-bottom: 1.5px dashed rgba(110, 90, 60, .38);
+  background: transparent;
+  outline: none;
+  font-family: var(--帐楷);
+  font-size: 14px;
+  color: #283a5e;
+  transition: border-color .2s;
+}
+
+.帐申请表 input:focus { border-bottom-color: var(--帐红); }
+.帐申请表 ::placeholder { color: var(--帐墨淡); opacity: .7; }
+
+/* 称呼 / 邮箱并排；窄的时候自动折成一列（auto-fit，不用再写媒体查询） */
+.帐申请两列 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0 14px;
+}
+
+/* 递交按钮直接借用「复制这张名片」那颗，
+   但它是 submit，浏览器会按默认给它一点行高 —— 统一成一致的观感 */
+.帐申请表 :is(.帐复制, button) { margin-top: 4px; }
+
 /* ============================================================ 关于：夹在手帐最后的一封信 */
 .帐关于信 {
   max-width: 780px;

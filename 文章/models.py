@@ -472,6 +472,84 @@ class 友链(models.Model):
         return (self.名字.strip()[:1] or "✦").upper()
 
 
+class 友链申请(models.Model):
+    """访客在安利页递上来的一张「换友链」名片，等站长审核。
+
+    为什么单独一张表、不复用 友链 表：
+        友链 是「已经挂上去的」，这条是「还没决定要不要挂的」。混在一起的话，
+        前台查友链时每一处都得记得加一个「已上架 且 已审核」的条件，
+        漏一处就会把没审的申请直接露出去。分表之后，友链 表里永远只有真友链。
+
+    审核三档（和 纸条 那套一致，站长用起来不用重新学）：
+        待审 —— 刚递上来，只有站长在后台看得到
+        通过 —— 同时自动在 友链 表里建一条（种类=友链），前台立刻出现
+        退回 —— 不显示、**不删**。万一是误判能改回来，也留个记录防重复递
+
+    「自动建友链」这件事记在 已建友链 上：
+        站长通过以后还想改名字、换图标、调顺序，就去「安利管理」里改那条真友链；
+        这里只留一根线，万一要撤销（比如后来发现是垃圾站），知道该删哪一条。
+    """
+
+    状态选项 = [
+        ("待审", "待审核"),
+        ("通过", "已通过"),
+        ("退回", "已退回"),
+    ]
+
+    站点名 = models.CharField("站点名", max_length=60)
+    地址 = models.URLField("网址", help_text="对方站点的完整地址，带 https:// 或 http://")
+    简介 = models.CharField(
+        "一句话简介", max_length=120, blank=True, default="",
+        help_text="名片下面那行小字。留空就用「一位很好的小伙伴」",
+    )
+    昵称 = models.CharField(
+        "怎么称呼你", max_length=40, blank=True, default="",
+        help_text="站长回复时用得上。留空就是「匿名访客」",
+    )
+    邮箱 = models.EmailField(
+        "联系邮箱", max_length=80, blank=True, default="",
+        help_text="退了或过了想通知一声。只有站长在后台能看到",
+    )
+    状态 = models.CharField("状态", max_length=4, choices=状态选项, default="待审")
+
+    投递时间 = models.DateTimeField("投递时间", auto_now_add=True)
+    审核时间 = models.DateTimeField("审核时间", null=True, blank=True)
+    审核人 = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="审核过的友链申请", verbose_name="审核人",
+    )
+    退回理由 = models.CharField("退回理由", max_length=100, blank=True, default="")
+
+    # 通过时自动建的那条真友链。撤销通过 / 删申请时靠它找到要清的记录
+    已建友链 = models.ForeignKey(
+        "友链", verbose_name="通过后建的友链", blank=True, null=True,
+        on_delete=models.SET_NULL, related_name="来源申请",
+    )
+
+    来源IP = models.GenericIPAddressField("来源 IP", null=True, blank=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "友链申请"
+        ordering = ["-投递时间"]
+        indexes = [
+            models.Index(fields=("状态", "-投递时间"), name="友链申请_状态_时间"),
+        ]
+
+    def __str__(self):
+        return "%s（%s）" % (self.站点名, self.状态)
+
+    def 显示称呼(self):
+        """后台列表里那个人叫什么。昵称留空就写「匿名访客」。"""
+        return (self.昵称 or "").strip() or "匿名访客"
+
+    def 域名(self):
+        """列表里那列小字：去掉协议和末尾斜杠，一眼能看出是哪家。"""
+        from urllib.parse import urlparse
+
+        解析 = urlparse(self.地址 or "")
+        return (解析.netloc + 解析.path).rstrip("/") or self.地址
+
+
 # ================================================================ 用户等级
 # 站长之外把用户分成两级：
 #   二级（默认）：普通注册用户，能留言、点赞、签到 —— 和以前一样

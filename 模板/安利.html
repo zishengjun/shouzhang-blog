@@ -23,6 +23,15 @@
 {% endcomment %}
 <div class="帐纸">
 
+  {% comment %}
+  表单递上来以后的回话（收到 / 已经加过 / 太频繁）都走这里。
+  基页.html 不渲染 messages，所以每个用到提示的页面得自己摆一块 ——
+  和 文章.html、空间留言板.html 一个做法。
+  {% endcomment %}
+  {% if messages %}
+  {% for 消息 in messages %}<p class="帐提示 {{ 消息.tags }}">{{ 消息 }}</p>{% endfor %}
+  {% endif %}
+
   <header class="帐页眉">
     <div>
       <p class="帐日期行">
@@ -116,7 +125,39 @@
           <div><dt>简介</dt><dd>{{ 一句话 }}</dd></div>
         </dl>
         <button class="帐复制" type="button" data-复制="名称：{{ 站点名 }}&#10;地址：{{ 本站地址 }}&#10;简介：{{ 一句话 }}">复制这张名片</button>
-        <p class="帐名片注">把你的站点名、地址、一句话简介，留言在任意一篇文章底下，我看到就加上 ✎</p>
+        <p class="帐名片注">把你的站点名、地址、一句话简介填进下面那张「申请友链」卡，我看到就加上 ✎</p>
+      </section>
+
+      {% comment %}
+      申请友链（2026-12-05）：上面那张是「我这边的名片」，这张是「你递过来的名片」。
+      两个方向正好配成一对 —— 访客照着上面的信息复制，反过来把自己的填在下面。
+      递上来先进 友链申请 表，站长在后台「友链审核」点头以后才会在这一页出现卡片。
+      {% endcomment %}
+      <section class="帐卡 帐申请" aria-label="申请交换友链">
+        <span class="帐胶带 樱粉"></span>
+        <h3 class="帐卡题">申请友链 <small>leave yours</small></h3>
+        <form class="帐申请表" method="post" action="{% url '申请友链' %}">
+          {% csrf_token %}
+          <label>站点名
+            <input type="text" name="站点名" maxlength="60" required placeholder="你的小站叫什么">
+          </label>
+          <label>网址
+            <input type="text" name="地址" maxlength="300" required placeholder="https://example.com">
+          </label>
+          <label>一句话简介
+            <input type="text" name="简介" maxlength="120" placeholder="你的站主要写些什么">
+          </label>
+          <div class="帐申请两列">
+            <label>怎么称呼你
+              <input type="text" name="昵称" maxlength="40" placeholder="可空">
+            </label>
+            <label>联系邮箱
+              <input type="email" name="邮箱" maxlength="80" placeholder="可空，退了能通知你">
+            </label>
+          </div>
+          <button class="帐复制" type="submit">递上这张名片</button>
+          <p class="帐名片注">递上来我先看一眼，通过了这一页就会多一张你的卡片 ✎</p>
+        </form>
       </section>
     </aside>
   </div>

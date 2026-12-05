@@ -1,0 +1,275 @@
+{% extends "后台基页.html" %}
+{% load 版本 %}
+{% block 标题 %}友链审核{% endblock %}
+
+{% block 主区 %}
+{% comment %}
+友链申请审核台（2026-12-05）。
+
+访客在安利页「交换友链」那张卡底下递名片（站点名 / 网址 / 一句话简介），
+落在 友链申请 表里，先出现在这一页；站长点了「通过」，才真的在安利页上
+长出一张卡片，同时 友链 表里也多一条（那条以后就在「安利管理」里改）。
+
+三档和留言审核一样：
+  待审 —— 最上面，那是要干的活
+  已通过 —— 已经挂到安利页；能「撤销」（下架，不删），也能删
+  已退回 —— 没删，只是没挂；误判了能「改回」
+
+为什么「撤销」只下架不删：删了对方那张卡片就凭空没了，也没法一键放回；
+下架等于先收进抽屉，改天想放回，重新点「通过」就行（不会再建一条重复的）。
+{% endcomment %}
+
+<div class="区块">
+  <span class="区块圆 青">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/>
+      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>
+    </svg>
+  </span>
+  友链审核
+  <span class="区块数">
+    {% if 待审数 %}<b>{{ 待审数 }}</b> 张待审{% else %}没有待审的{% endif %}
+    · 已通过 {{ 已过们|length }}
+  </span>
+</div>
+
+<p class="说明" style="margin:-6px 0 16px">
+  访客在安利页递的「换友链」名片先落在这里，通过以后才会挂到安利页上。
+  通过时会自动在「安利管理」里建一条友链，想改图标、改顺序去那边改。
+  <a href="{% url '安利' %}#友链" target="_blank">去安利页看看 →</a>
+</p>
+
+{# ------------------------------------------------ 待审 #}
+<div class="白卡" style="margin-bottom:20px">
+  <h3 class="白卡题">
+    待审核
+    {% if 待审数 %}
+    <form method="post" style="display:inline;float:right"
+          onsubmit="return confirm('把 {{ 待审数 }} 张待审的名片全部通过？\n只该在确认都是正经站点时用。')">
+      {% csrf_token %}
+      <input type="hidden" name="动作" value="全部通过">
+      <button class="行钮" type="submit">全部通过</button>
+    </form>
+    {% endif %}
+  </h3>
+
+  {% if 待审们 %}
+  <div class="申请们">
+    {% for 张 in 待审们 %}
+    <article class="申请条">
+      <header class="申请头">
+        <b>{{ 张.站点名 }}</b>
+        <time class="淡字">{{ 张.投递时间|date:"Y.n.j H:i" }}</time>
+      </header>
+
+      <a class="申请址" href="{{ 张.地址 }}" target="_blank" rel="noopener nofollow">{{ 张.域名 }} ↗</a>
+      {% if 张.简介 %}<p class="申请语">{{ 张.简介 }}</p>{% endif %}
+
+      <p class="申请落">
+        {{ 张.显示称呼 }}{% if 张.邮箱 %} · ✉ {{ 张.邮箱 }}{% endif %}
+      </p>
+
+      <div class="申请钮们">
+        <form method="post" class="行表单">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="通过">
+          <input type="hidden" name="编号" value="{{ 张.pk }}">
+          <button class="行钮" type="submit">通过，挂上去</button>
+        </form>
+        <form method="post" class="行表单 退表单">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="退回">
+          <input type="hidden" name="编号" value="{{ 张.pk }}">
+          <input class="输入 退理由" type="text" name="理由" maxlength="100"
+                 placeholder="退回理由（可空）" aria-label="退回理由">
+          <button class="行钮 险" type="submit">退回</button>
+        </form>
+        <form method="post" class="行表单"
+              onsubmit="return confirm('直接删掉这张申请？删了就找不回来了。')">
+          {% csrf_token %}
+          <input type="hidden" name="动作" value="删除">
+          <input type="hidden" name="编号" value="{{ 张.pk }}">
+          <button class="行钮 险" type="submit">删</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="空行">没有待审的申请。安利页那边现在没人递名片。</div>
+  {% endif %}
+</div>
+
+{# ------------------------------------------------ 已通过 #}
+<div class="白卡" style="margin-bottom:20px">
+  <h3 class="白卡题">已经挂到安利页的<span style="font-weight:400;font-size:12.5px;color:#93a9b8">最近 40 张</span></h3>
+  {% if 已过们 %}
+  <table class="媒体表">
+    <thead>
+      <tr>
+        <th>站点</th>
+        <th>网址</th>
+        <th class="窄藏">简介</th>
+        <th class="窄藏">谁递的</th>
+        <th class="窄藏">通过时间</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for 张 in 已过们 %}
+      <tr>
+        <td class="媒体名"><b>{{ 张.站点名 }}</b></td>
+        <td><a class="申请址" href="{{ 张.地址 }}" target="_blank" rel="noopener nofollow">{{ 张.域名 }} ↗</a></td>
+        <td class="窄藏"><span class="申请摘要">{{ 张.简介|default:"—" }}</span></td>
+        <td class="窄藏"><span class="淡字">{{ 张.显示称呼 }}</span></td>
+        <td class="窄藏"><span class="淡字">{{ 张.审核时间|date:"Y.n.j"|default:"—" }}</span></td>
+        <td>
+          <span class="行钮们">
+            <form method="post" class="行表单"
+                  onsubmit="return confirm('把「{{ 张.站点名 }}」从安利页撤下来？\n（只是下架，不删，还能点「通过」放回去）')">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="撤销">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮" type="submit">撤销</button>
+            </form>
+            <form method="post" class="行表单"
+                  onsubmit="return confirm('删掉这条申请，连同安利页上那张名片？')">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="删除">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮 险" type="submit">删</button>
+            </form>
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="空行">还没有通过的申请。</div>
+  {% endif %}
+</div>
+
+{# ------------------------------------------------ 已退回 #}
+{% if 退回们 %}
+<div class="白卡">
+  <h3 class="白卡题">已退回<span style="font-weight:400;font-size:12.5px;color:#93a9b8">没删，能改回</span></h3>
+  <table class="媒体表">
+    <thead>
+      <tr>
+        <th>站点</th>
+        <th>网址</th>
+        <th class="窄藏">理由</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for 张 in 退回们 %}
+      <tr>
+        <td class="媒体名"><b>{{ 张.站点名 }}</b></td>
+        <td><a class="申请址" href="{{ 张.地址 }}" target="_blank" rel="noopener nofollow">{{ 张.域名 }} ↗</a></td>
+        <td class="窄藏"><span class="淡字">{{ 张.退回理由|default:"—" }}</span></td>
+        <td>
+          <span class="行钮们">
+            <form method="post" class="行表单">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="通过">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮" type="submit">挂上去</button>
+            </form>
+            <form method="post" class="行表单" onsubmit="return confirm('删掉这条申请？')">
+              {% csrf_token %}
+              <input type="hidden" name="动作" value="删除">
+              <input type="hidden" name="编号" value="{{ 张.pk }}">
+              <button class="行钮 险" type="submit">删</button>
+            </form>
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block 头部 %}
+<style>
+/* 待审那几张：做成一张名片的样子，站长一眼看出「这是别人递来的名片」。
+   纸色比留言审核用的便签冷一点（偏天蓝），两种活摆在侧栏挨着也不容易看混。 */
+.申请们 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.申请条 {
+  position: relative;
+  padding: 15px 16px 12px;
+  background: #f2f7fd;
+  border: 1px solid rgba(80, 110, 150, .22);
+  border-radius: 4px;
+  box-shadow: 0 3px 9px -4px rgba(50, 70, 110, .28);
+}
+
+.申请头 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(80, 110, 150, .25);
+  font-size: 13px;
+}
+
+.申请头 time { margin-left: auto; font-size: 11px; }
+
+.申请址 {
+  display: inline-block;
+  font-family: var(--衬线, inherit);
+  font-size: 12px;
+  color: #3f6fa3;
+  text-decoration: none;
+  word-break: break-all;
+}
+.申请址:hover { text-decoration: underline; }
+
+.申请语 {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #3a4356;
+}
+
+.申请落 {
+  margin: 8px 0 0;
+  text-align: right;
+  font-size: 12px;
+  color: #7d8ba0;
+}
+
+.申请钮们 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(80, 110, 150, .25);
+}
+
+.退表单 { display: flex; align-items: center; gap: 6px; }
+.退理由 { width: 132px; height: 28px; font-size: 12px; padding: 0 8px; }
+
+.申请摘要 {
+  font-size: 12.5px;
+  color: #4a4030;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+}
+</style>
+{% endblock %}

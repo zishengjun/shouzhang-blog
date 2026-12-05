@@ -839,6 +839,130 @@ def 友链页(请求):
     return redirect(reverse("安利") + "#友链")
 
 
+def 申请友链(请求):
+    """安利页「交换友链」那张卡底下的申请表单：访客递名片，站长审核。
+
+    只用 POST：这是个写操作（要往库里落一条），GET 会被浏览器预取、被爬虫
+    顺手点一下，凭空多一堆待审。和「提交留言」同一个理由。
+
+    为什么地址要自己再校一遍而不是光靠 URLField：
+        表单没走 Django 的 Form（这套模板是手写的，前台没有 form 层），
+        所以 URLField 的类型校验在这里不生效。手动解析一遍，
+        既挡住 javascript: / data: 这类根本不是网址的东西，
+        顺便把末尾斜杠、大小写统一掉 —— 不然同一个站能递三次。
+    """
+    if 请求.method != "POST":
+        return redirect(reverse("安利") + "#友链")
+
+    from urllib.parse import urlparse, urlunparse
+
+    from .models import 友链, 友链申请
+
+    站点名 = (请求.POST.get("站点名") or "").strip()[:60]
+    原址 = (请求.POST.get("地址") or "").strip()[:300]
+    简介 = (请求.POST.get("简介") or "").strip()[:120]
+    昵称 = (请求.POST.get("昵称") or "").strip()[:40]
+    邮箱 = (请求.POST.get("邮箱") or "").strip()[:80]
+
+    回哪 = reverse("安利") + "#友链"
+
+    if not 站点名 or not 原址:
+        messages.error(请求, "站点名和网址都得填，不然我没法加。")
+        return redirect(回哪)
+
+    # ---- 网址规整：只收 http / https，统一成「协议://域名/路径」，不带末尾斜杠
+    解析 = urlparse(原址 if "//" in 原址 else "https://" + 原址)
+    if 解析.scheme not in ("http", "https") or not 解析.netloc:
+        messages.error(请求, "网址好像不太对，写成 https://example.com 这样试试。")
+        return redirect(回哪)
+    地址 = urlunparse((解析.scheme, 解析.netloc.lower(), 解析.path.rstrip("/"), "", 解析.query, "")).rstrip("/")
+
+    if len(站点名) < 2:
+        messages.error(请求, "站点名太短了，至少两个字。")
+        return redirect(回哪)
+
+    # ---- 限流：同一个 IP 一小时最多递 3 次。
+    # 就算全都进待审，也不能让脚本一口气灌几百条把审核台淹掉。
+    from . import 限流
+
+    能, 等 = 限流.还能试吗("友链申请", 请求, 3, 3600)
+    if not 能:
+        messages.error(请求, "递得有点勤，歇 %d 分钟再来吧。" % max(1, 等 // 60))
+        return redirect(回哪)
+
+    # ---- 已经是友链了 / 已经递过还没审：都别重复落库
+    def 同一个站(址):
+        """两家站点算不算同一家：只比域名，忽略协议、路径、www 前缀。"""
+        return (urlparse(址).netloc.lower().removeprefix("www.") ==
+                解析.netloc.lower().removeprefix("www."))
+
+    已有 = next((条 for 条 in 友链.objects.filter(种类="友链", 已上架=True) if 同一个站(条.地址)), None)
+    if 已有:
+        messages.info(请求, "「%s」已经在这页上啦，谢谢你还特地递一次 ✎" % 已有.名字)
+        return redirect(回哪)
+
+    重复 = next((条 for 条 in 友链申请.objects.filter(状态="待审") if 同一个站(条.地址)), None)
+    if 重复:
+        messages.info(请求, "之前收到过「%s」的申请，还在我的待审里，稍等就好。" % 重复.站点名)
+        return redirect(回哪)
+
+    限流.数一下("友链申请", 请求, 3, 3600)
+    新申请 = 友链申请.objects.create(
+        站点名=站点名,
+        地址=地址,
+        简介=简介,
+        昵称=昵称,
+        邮箱=邮箱,
+        来源IP=_取IP(请求),
+    )
+
+    # 站长自己递的直接过：自己审自己没意义，也不该在待审里留一条自己的
+    if 请求.user.is_authenticated and 请求.user.is_staff:
+        从申请直接建友链(新申请, 请求.user)
+        messages.success(请求, "名片收到了，你是站长，已经直接挂上去了。")
+    else:
+        messages.success(请求, "名片收到了！等我看过就会挂到这一页上 ✎")
+    return redirect(回哪)
+
+
+def 从申请直接建友链(申请, 审核人=None):
+    """把一条通过的申请变成安利页上真正的友链，并把线记回申请上。
+
+    放在 views 里、后台审核也用它的原因：
+        前台「站长自己递的」和后台点「通过」走的是同一件事，
+        逻辑写两份迟早会不一致（比如一处忘了写排序、新友链跑到最前面）。
+    """
+    from django.utils import timezone
+
+    from .models import 友链
+
+    if 申请.已建友链_id and 友链.objects.filter(pk=申请.已建友链_id).exists():
+        # 已经建过了：重复点「通过」不该再冒出一条一样的
+        申请.状态 = "通过"
+        申请.审核时间 = timezone.now()
+        申请.审核人 = 审核人
+        申请.退回理由 = ""
+        申请.save(update_fields=["状态", "审核时间", "审核人", "退回理由"])
+        return 申请.已建友链
+
+    尾 = 友链.objects.order_by("-排序").values_list("排序", flat=True).first() or 0
+    新友链 = 友链.objects.create(
+        种类="友链",
+        名字=申请.站点名,
+        地址=申请.地址,
+        描述=申请.简介,
+        已上架=True,
+        排序=尾 + 1,
+    )
+    申请.状态 = "通过"
+    申请.审核时间 = timezone.now()
+    申请.审核人 = 审核人
+    申请.退回理由 = ""
+    申请.已建友链 = 新友链
+    申请.save(update_fields=["状态", "审核时间", "审核人", "退回理由", "已建友链"])
+    return 新友链
+
+
 def _本站正式地址(请求):
     import 配置 as 本机配置
 
