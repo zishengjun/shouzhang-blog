@@ -21,8 +21,80 @@
   var 测题 = document.getElementById("测题");
   var 测说 = document.getElementById("测说");
 
+  // 「我的站点」那一栏
+  var 站点 = document.getElementById("站点");
+  var 存站点 = document.getElementById("存站点");
+  var 站点灯 = document.getElementById("站点灯");
+  var 站点说 = document.getElementById("站点说");
+
   document.getElementById("版本").textContent =
     chrome.runtime.getManifest().version;
+
+  /* ============================================================
+     「我的站点」
+
+     扩展要知道「哪个网页有资格调我」—— 否则任何网站都能借用户的
+     B 站身份去取流、读大会员状态。原来这个清单写死在 后台.js 里，
+     别人部署自己的站点就得改代码重新打包；现在做成一个输入框。
+
+     规范化：没写协议就补 https，去掉末尾斜杠和路径，只留 origin。
+     这样用户填 "blog.example.com/" 和 "https://blog.example.com"
+     是同一件事，不会因为少个斜杠就「不是本站」。
+     ============================================================ */
+  function 规范化站点(址) {
+    var 原 = String(址 || "").trim();
+    if (!原) return "";
+    if (!/^https?:\/\//i.test(原)) 原 = "https://" + 原;
+    原 = 原.replace(/\/+$/, "");
+    try {
+      var u = new URL(原);
+      if (!u.hostname) return "";
+      return u.protocol + "//" + u.host;
+    } catch (错) {
+      return "";
+    }
+  }
+
+  function 画站点状态(另附) {
+    var 值 = 规范化站点(站点.value);
+    if (!值) {
+      站点灯.className = "灯 差";
+      站点说.textContent = "还没填。现在只有本机（127.0.0.1 / localhost）能用扩展，线上站点调不动它。";
+      return;
+    }
+    站点灯.className = "灯 好";
+    站点说.textContent = "只认 " + 值 + " 这一个站点。" + (另附 || "");
+  }
+
+  function 读站点() {
+    try {
+      chrome.storage.local.get({ 站点地址: "" }, function (项) {
+        站点.value = (项 && 项.站点地址) || "";
+        画站点状态();
+      });
+    } catch (错) {
+      站点说.textContent = "读不到设置：" + String(错);
+    }
+  }
+
+  站点.addEventListener("input", function () { 画站点状态(); });
+
+  存站点.addEventListener("click", function () {
+    var 值 = 规范化站点(站点.value);
+    if (String(站点.value).trim() && !值) {
+      站点灯.className = "灯 差";
+      站点说.textContent = "这个地址看不懂。写成 https://你的域名 这样试试。";
+      return;
+    }
+    try {
+      chrome.storage.local.set({ 站点地址: 值 }, function () {
+        站点.value = 值;   // 顺手把规范化的结果写回输入框，用户能看到实际存的是什么
+        画站点状态(" 已保存，刷新站点页面就生效。");
+      });
+    } catch (错) {
+      站点说.textContent = "保存失败：" + String(错);
+    }
+  });
 
   function 说(灯状态, 题, 体) {
     账号灯.className = "灯 " + 灯状态;
@@ -227,4 +299,5 @@
   重查.addEventListener("click", 看状态);
 
   看状态();
+  读站点();
 })();

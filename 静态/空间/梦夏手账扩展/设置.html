@@ -145,6 +145,29 @@
     text-align: center;
     letter-spacing: .06em;
   }
+
+  /* 「我的站点」那一栏：输入框 + 保存按钮并排 */
+  .输入行 {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .输入行 input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--线);
+    border-radius: 2px;
+    background: var(--纸);
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--墨);
+    outline: none;
+  }
+
+  .输入行 input:focus { border-color: rgba(207, 79, 57, .5); }
+  .输入行 input::placeholder { color: var(--墨淡); }
 </style>
 </head>
 <body>
@@ -175,6 +198,24 @@
     <button class="次" id="重查" hidden>重新检查</button>
     <button class="次" id="测4k" hidden>测一下能不能出 4K</button>
   </div>
+</div>
+
+<!-- ========== 我的站点 ========== -->
+<div class="卡">
+  <p class="卡题">
+    <span class="灯" id="站点灯"></span>
+    <span>我的站点</span>
+  </p>
+  <p class="卡体">
+    填你自己部署的博客地址，例如 <b>https://blog.example.com</b>。
+    这个扩展只肯跟这个站点说话 —— 别的网页就算知道它装着，也调不动，
+    更拿不到你的 B 站身份。
+  </p>
+  <div class="输入行">
+    <input id="站点" type="text" placeholder="https://你的域名" spellcheck="false" autocomplete="off">
+    <button class="主" id="存站点" type="button">保存</button>
+  </div>
+  <p class="卡体" id="站点说" style="margin:9px 0 0"></p>
 </div>
 
 <!-- ========== 测试结果 ========== -->

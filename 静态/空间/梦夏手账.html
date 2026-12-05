@@ -222,6 +222,24 @@
     letter-spacing: .03em;
   }
 
+  /* 第五步的说明文字（没有配图，纯段落） */
+  .步注 {
+    margin: 9px 0 0;
+    font-size: 13px;
+    line-height: 1.85;
+    color: var(--墨浅);
+  }
+
+  .步注 code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    background: var(--纸深);
+    padding: 1px 5px;
+    border-radius: 2px;
+  }
+
+  .步注 b { font-weight: normal; color: var(--红); }
+
   .步题 code {
     font-family: Consolas, "Courier New", monospace;
     font-size: 12.5px;
@@ -531,6 +549,25 @@
         <text class="字 字小" x="378" y="98" text-anchor="middle">回放映室</text>
         <text class="字 字小" x="378" y="110" text-anchor="middle">点开映即可</text>
       </svg>
+    </li>
+
+    <!-- ============ 第五步：填上自己的站点地址 ============
+         2026-12-05 加：扩展原来把站点清单写死在 后台.js 里（作者本机端口 + 作者域名），
+         别人部署自己的站点时一律被拒。现在改成在设置页填，这一步必须写出来 ——
+         不填的话扩展在别人的站点上完全不工作（放映室退回 1080P）。
+    -->
+    <li class="步卡">
+      <div class="步头">
+        <span class="步号">5</span>
+        <span class="步题">右键扩展图标 →「选项」，把<b>你自己的站点地址</b>填进去</span>
+      </div>
+      <p class="步注">
+        扩展只肯跟一个站点说话 —— 这样别的网页就算知道你装了它，也借不走你的 B 站身份。
+        默认只认本机（<code>127.0.0.1</code> / <code>localhost</code>）；
+        线上部署就填你的域名，例如 <code>https://blog.example.com</code>，点「保存」，刷新站点页面即生效。
+        <br>
+        不填也不会坏，只是扩展在别的站点上不工作，放映室退回 1080P。
+      </p>
     </li>
 
   </ol>
