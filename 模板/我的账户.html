@@ -158,7 +158,7 @@
         {% if 用户等级 == 1 and not 请求.user.is_staff %}
         <p class="帐一级注">站长授权的一级用户：能看到<a href="{% url '安利' %}">安利页</a>里的私藏收藏，也能进<a href="{% url '后台安利' %}">安利管理</a>帮忙整理。</p>
         {% endif %}
-        <span class="帐方章">{% if 用户等级 <= 1 %}梦夏知己{% else %}梦夏友人{% endif %}</span>
+        <span class="帐方章">{% if 用户等级 <= 1 %}{{ 站点昵称 }}知己{% else %}{{ 站点昵称 }}友人{% endif %}</span>
       </section>
 
       <section class="帐卡">

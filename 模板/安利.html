@@ -3,7 +3,7 @@
 {% load static %}
 
 {% block 标题 %}安利 · {{ 站点名 }}{% endblock %}
-{% block 描述 %}子书梦夏收藏的好网站，和小伙伴们的友链。{% endblock %}
+{% block 描述 %}{{ 站点名 }}收藏的好网站，和小伙伴们的友链。{% endblock %}
 {% block 页面类型 %}手帐页 夜空侧栏{% endblock %}
 
 {% block 头部 %}
@@ -50,7 +50,7 @@
       <g filter="url(#帐粗糙)">
         <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
         <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
-        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">GOOD THINGS ✦ 子书梦夏 ✦ SHARE ✦</textPath></text>
+        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">GOOD THINGS ✦ {{ 站点名 }} ✦ SHARE ✦</textPath></text>
         <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">♥</text>
         <text class="帐戳字" x="60" y="80" text-anchor="middle" font-size="10" letter-spacing="2">安利 · LIKE</text>
       </g>

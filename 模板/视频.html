@@ -47,7 +47,7 @@
       <g filter="url(#帐粗糙)">
         <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
         <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
-        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">CINEMA ✦ 梦夏放映室 ✦ TONIGHT ✦</textPath></text>
+        <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">CINEMA ✦ {{ 站点昵称 }}放映室 ✦ TONIGHT ✦</textPath></text>
         <text x="60" y="64" text-anchor="middle" font-size="25" font-weight="700">{{ 片们|length }}</text>
         <text class="帐戳字" x="60" y="80" text-anchor="middle" font-size="10" letter-spacing="2">部 · FILMS</text>
       </g>
@@ -129,7 +129,7 @@
         <article class="院票">
           <span class="帐胶带 樱粉"></span>
           <div class="院票主">
-            <p class="院票头"><span>ADMIT ONE</span><span>·</span><span>梦夏放映室</span></p>
+            <p class="院票头"><span>ADMIT ONE</span><span>·</span><span>{{ 站点昵称 }}放映室</span></p>
             {% if 当前片 %}
             <h2 class="院片名" id="片名">{{ 当前片.标题 }}</h2>
             <p class="院片信息" id="片信息">{{ 当前片.片单 }}{% if 当前片.片单 and 当前片.片长 %} · {% endif %}{{ 当前片.片长 }}</p>
@@ -323,7 +323,7 @@
           <div class="帐借书行"><dt>来源</dt><dd>B站 {{ B站片数 }} · 本地 {{ 本地片数 }}</dd></div>
           <div class="帐借书行"><dt>最近</dt><dd>{% if 最近添片 %}{{ 最近添片|date:"Y.n.j" }}{% else %}—{% endif %}</dd></div>
         </dl>
-        <span class="帐方章">梦夏影院</span>
+        <span class="帐方章">{{ 站点昵称 }}影院</span>
       </section>
 
       {% if 片单们 %}

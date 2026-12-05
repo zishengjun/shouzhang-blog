@@ -61,7 +61,7 @@
         <label class="表单标">作者（谁做的）</label>
         <input class="输入" type="text" name="作者" maxlength="60"
                value="{% if 对象 %}{{ 对象.作者 }}{% else %}{{ 表单.作者|default:'' }}{% endif %}"
-               placeholder="如：某某 / 自己做的就填子书梦夏">
+               placeholder="如：某某 / 自己做的就填{{ 站点名 }}">
         <p class="说明">商店卡片上会显示成「作者：某某」。留空就整行不显示。</p>
       </div>
       <div class="表单行">

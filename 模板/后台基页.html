@@ -52,7 +52,7 @@
         <path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 18 9 5 9-5"/>
       </svg>
     </span>
-    <span class="牌字">子书梦夏</span>
+    <span class="牌字">{{ 站点名 }}</span>
   </a>
 
   <form class="搜索" method="get" action="{% if request.user.is_staff %}{% url '后台文章' %}{% else %}{% url '后台安利' %}{% endif %}">
@@ -90,7 +90,7 @@
     <div class="站长">
       <img class="站长头" src="{% 头像 %}" alt="">
       <div class="站长文">
-        <b>{{ request.user.username|default:"子书梦夏" }}</b>
+        <b>{{ request.user.username|default:站点名 }}</b>
         <span>{% if request.user.is_staff %}正在写东西{% else %}一级用户 · 管收藏{% endif %}</span>
       </div>
     </div>

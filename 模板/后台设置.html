@@ -24,6 +24,16 @@
       <p class="说明">显示在首页最上方和浏览器标题</p>
     </div>
 
+    {% comment %}
+    站点昵称（2026-12-05）：印章上那两个字的简称。
+    原来模板里到处写死「梦夏」，开源以后别人只能一个个改模板，这里一处就够。
+    {% endcomment %}
+    <div class="表单行">
+      <label class="表单标">站点昵称</label>
+      <input class="输入" type="text" name="站点昵称" value="{{ 能改的.站点昵称 }}" maxlength="8">
+      <p class="说明">印章和自称里的简称，两个字最好。改成「阿岚」，站里那几枚章就变成「阿岚藏书」「阿岚亲笔」「阿岚知己」</p>
+    </div>
+
     <div class="表单行">
       <label class="表单标">站点副标题</label>
       <input class="输入" type="text" name="站点副标题" value="{{ 能改的.站点副标题 }}">
@@ -184,9 +194,9 @@
       <label class="表单标">正文</label>
       <textarea class="文本域" name="关于正文" rows="20" spellcheck="false"
                 style="font-family:ui-monospace,Consolas,'Courier New',monospace;font-size:13.5px;line-height:1.85"
-                placeholder="见字如面：&#10;&#10;你好，我是子书梦夏。这里是我的个人博客 ——&#10;&#10;## 这个站是怎么跑的&#10;&#10;……">{{ 能改的.关于正文 }}</textarea>
+                placeholder="见字如面：&#10;&#10;你好，我是{{ 站点名 }}。这里是我的个人博客 ——&#10;&#10;## 这个站是怎么跑的&#10;&#10;……">{{ 能改的.关于正文 }}</textarea>
       <p class="说明">
-        落款和方章（「—— 子书梦夏 / 梦夏亲笔」）是自动加的，正文里不用再写一遍。
+        落款和方章（「—— {{ 站点名 }} / {{ 站点昵称 }}亲笔」）是自动加的，正文里不用再写一遍。
       </p>
     </div>
   </div>

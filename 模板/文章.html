@@ -65,7 +65,7 @@
             <g filter="url(#帐粗糙)">
               <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.6"/>
               <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.2"/>
-              <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">POSTMARK ✦ 子书梦夏 ✦ {{ 文章.发布时间|date:"Y" }} ✦</textPath></text>
+              <text font-size="10" letter-spacing="1.5"><textPath href="#帐戳弧" textLength="276" lengthAdjust="spacing">POSTMARK ✦ {{ 站点名 }} ✦ {{ 文章.发布时间|date:"Y" }} ✦</textPath></text>
               <text x="60" y="58" text-anchor="middle" font-size="11" letter-spacing="1">{{ 文章.发布时间|date:"Y.m" }}</text>
               <text x="60" y="82" text-anchor="middle" font-size="26" font-weight="700">{{ 文章.发布时间|date:"d" }}</text>
             </g>
@@ -206,7 +206,7 @@
           <div class="帐借书行"><dt>翻阅</dt><dd><b>{{ 文章.浏览量 }}</b>次</dd></div>
           <div class="帐借书行"><dt>留言</dt><dd><b>{{ 留言集|length }}</b>条</dd></div>
         </dl>
-        <span class="帐方章">梦夏藏书</span>
+        <span class="帐方章">{{ 站点昵称 }}藏书</span>
       </section>
 
       <a class="帐回顶" href="#帐页顶">↑ 回到这页开头</a>
