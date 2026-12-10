@@ -44,15 +44,24 @@
 
   window.addEventListener("message", function (事) {
     // 只认同源。别的网页嵌我们、或者我们嵌别人，一律不理。
-    if (事.source !== window) return;
+    //
+    // 为什么不写「事.source !== window」：本站的页面经常跑在「空间」的 iframe 里，
+    // 那时候消息是 iframe 发给 window.top 的，source 是那一帧而不是顶层窗口，
+    // 按旧写法会被直接丢掉（表现就是一键按钮点了没反应）。
+    // 同源已经能保证「发信的是本站自己的页面」，够用了。
     if (事.origin !== location.origin) return;
 
     var 包 = 事.data;
     if (!包 || 包.类型 !== 问 || !包.序号) return;
 
-    // 只转发认识的几种
-    var 认得 = ["状态", "取地址", "有权限"];
+    // 只转发认识的几种。
+    // 认本站 是「一键绑定」用的：它允许在**还没绑定**时调用（见 后台.js 的说明），
+    // 所以这里不加额外限制，绑定校验全在后台做。
+    var 认得 = ["状态", "取地址", "有权限", "认本站"];
     if (认得.indexOf(包.要) < 0) return;
+
+    // 回到「发信的那一帧」：顶层页面发就回顶层，iframe 发就回 iframe。
+    var 回信窗 = 事.source || window;
 
     try {
       chrome.runtime.sendMessage(
@@ -60,21 +69,21 @@
         function (回) {
           // 扩展被禁用/出错时 chrome.runtime.lastError 会有值，别让它冒到控制台
           var 错 = chrome.runtime.lastError;
-          window.postMessage(
+          回信窗.postMessage(
             {
               类型: 答,
               序号: 包.序号,
               结果: 回 || null,
               错: 错 ? String(错.message || 错) : null,
             },
-            location.origin
+            事.origin
           );
         }
       );
     } catch (错) {
-      window.postMessage(
+      回信窗.postMessage(
         { 类型: 答, 序号: 包.序号, 结果: null, 错: String(错) },
-        location.origin
+        事.origin
       );
     }
   });

@@ -31,10 +31,21 @@ import urllib.request
 
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 
-# B 站接口不认 Python 默认的 UA，会直接 403
+# B 站接口的请求头。
+#
+# UA 为什么是 curl 而不是浏览器：
+#   2026-12-10 迁到海外机房后发现，B 站风控对「浏览器 UA + 机房 IP」直接回
+#   HTTP 412 Precondition Failed（连 /x/web-interface/view 这种普通接口都挡），
+#   而 curl 的 UA 能正常拿到 code 0、1080P 的 dash 轨。
+#   实测对照（同一台机器、同一个视频，只改 UA）：
+#       Chrome UA        → 412
+#       curl UA          → 200 + 完整 dash
+#       不带 UA          → 412
+#   Referer 反过来无所谓（只带 Referer、不带 UA 时走的是 urllib 默认 UA，也 412；
+#   所以关键在 UA 这一项）。
+#   换回国内机器或者哪天 B 站放宽了，把 UA 改回浏览器那句即可 —— 这里只有这一处。
 _B站头 = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "User-Agent": "curl/8.5.0",
     "Referer": "https://www.bilibili.com/",
 }
 

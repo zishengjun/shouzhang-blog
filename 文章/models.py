@@ -752,6 +752,41 @@ def 签到天数(用户):
     return 签到.objects.filter(用户=用户).count()
 
 
+# ================================================================ 滑雪手账排行榜
+class 滑雪成绩(models.Model):
+    """「折折的滑雪手账」的一局成绩。一个人可以有很多局。
+
+    为什么要逐局记、而不是只在 用户 表上存一个最高分：
+        排行榜要做「我的第几名 / 比上次快了没有 / 最近谁又超过了谁」，
+        只留一个最高分的话，这些全算不出来；旧纪录被谁哪天破的也无从追。
+        局数在个人站这个量级（几百人、几天几百分）完全放得下。
+
+    按 最高分 排就算「排名」，同一局分数并列时先到先得（用时更短）。
+
+    为什么 成绩 存一份「分数 = 距离 + 奖励」而不是分开存：
+        游戏里的 分数() 就是这两项相加（见 静态 里那份 HTML），
+        拆两栏只在想统计「空翻贡献了多少分」时才有用，现在用不上。
+    """
+
+    用户 = models.ForeignKey(User, verbose_name="账号", on_delete=models.CASCADE,
+                             related_name="滑雪成绩集")
+    分数 = models.PositiveIntegerField("得分", db_index=True)
+    距离 = models.PositiveIntegerField("距离（米）", default=0)
+    贴纸 = models.PositiveIntegerField("贴纸张数", default=0)
+    最佳空翻 = models.PositiveSmallIntegerField("最佳空翻", default=0)
+    页码 = models.PositiveSmallIntegerField("滑到第几页", default=1)
+    提交时间 = models.DateTimeField("提交时间", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "滑雪成绩"
+        ordering = ["-分数", "提交时间"]
+        # 排行榜就是「按分数倒序取前 N」，这条索引让查询直接走索引，不用排序整个表
+        indexes = [models.Index(fields=["-分数", "提交时间"], name="滑雪排行_分数时间")]
+
+    def __str__(self):
+        return "%s %d 分" % (self.用户.username, self.分数)
+
+
 # ================================================================ 音乐台 / 放映室
 # 只允许这些后缀：别让 .svg/.html 之类能执行脚本的东西混进来（和正文媒体内嵌同一套白名单）
 音频后缀 = {".mp3", ".ogg", ".wav", ".m4a", ".flac", ".aac"}
@@ -1454,7 +1489,12 @@ class 空间应用(models.Model):
         return self.键 in self.内置路由
 
     def 前台地址(self):
-        """iframe 该指向哪。空串 = 还没做（前台画白纸）。"""
+        """iframe 该指向哪。空串 = 还没做（前台画白纸）。
+
+        子路径部署（/zisheng）不用在这里补前缀：settings.py 已经在进程启动时
+        把前缀拼进了 MEDIA_URL / STATIC_URL（见那里的 _脚本前缀），
+        这里再加一次就变成 /zisheng/zisheng/上传/…，nginx 那边 404。
+        """
         from django.conf import settings
         from django.templatetags.static import static
 

@@ -337,6 +337,22 @@
     border-bottom: 1px solid rgba(207, 79, 57, .4);
   }
 
+  /* 底部那条里的一键按钮：装上扩展但还没绑定本站时出现 */
+  .底钮 {
+    flex: none;
+    font: inherit;
+    padding: 3px 11px 4px;
+    border: 1.3px solid var(--红);
+    border-radius: 6px 4px 7px 4px;
+    background: var(--红);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 1px 2px 0 rgba(70, 52, 44, .2);
+  }
+  .底钮:hover { filter: brightness(1.06); }
+  .底钮:active { transform: translate(1px, 1px); box-shadow: none; }
+  .底钮[disabled] { opacity: .6; cursor: default; }
+
   /* 滚动条：跟手帐其它页一个样 */
   .整::-webkit-scrollbar { width: 8px; }
   .整::-webkit-scrollbar-thumb {
@@ -559,14 +575,16 @@
     <li class="步卡">
       <div class="步头">
         <span class="步号">5</span>
-        <span class="步题">右键扩展图标 →「选项」，把<b>你自己的站点地址</b>填进去</span>
+        <span class="步题">装好就完事了 —— <b>扩展会自动认本站</b>，不用填任何东西</span>
       </div>
       <p class="步注">
-        扩展只肯跟一个站点说话 —— 这样别的网页就算知道你装了它，也借不走你的 B 站身份。
-        默认只认本机（<code>127.0.0.1</code> / <code>localhost</code>）；
-        线上部署就填你的域名，例如 <code>https://blog.example.com</code>，点「保存」，刷新站点页面即生效。
+        回到站里点一次「开映」，扩展就会把自己绑到本站，之后一直有效。
+        <b>不用去选项里填域名，也不用点任何按钮。</b>
         <br>
-        不填也不会坏，只是扩展在别的站点上不工作，放映室退回 1080P。
+        万一哪天想换站点、或者想收回许可：右键扩展图标 →「选项」，
+        把站点地址改掉或清空即可。
+        <br>
+        绑好之前放映室只有官方 360P；绑好之后就是 1080P 直连。
       </p>
     </li>
 
@@ -575,6 +593,7 @@
   <div class="底" id="底">
     <span class="灯"></span>
     <span class="底字" id="底字">正在看看装没装……</span>
+    <button class="底钮" type="button" id="认站" hidden>一键允许本站</button>
     <a id="刷新" hidden>已经装好了，刷新一下</a>
   </div>
 
@@ -595,6 +614,7 @@
   var 底 = document.getElementById("底");
   var 底字 = document.getElementById("底字");
   var 刷新 = document.getElementById("刷新");
+  var 认站 = document.getElementById("认站");
 
   function 顶层根() {
     try {
@@ -621,6 +641,7 @@
       底.className = "底 好";
       底字.textContent = "扩展正在工作（v" + 版 + "）。放映室会自动走直连，不用管它。";
       刷新.hidden = false;
+      查绑定();
       return true;
     }
     票钮.textContent = "撕下来";
@@ -628,8 +649,88 @@
     底.className = "底 差";
     底字.textContent = "还没装。上面四步走完就行，装好了不用回来这里。";
     刷新.hidden = true;
+    认站.hidden = true;
     return false;
   }
+
+  /* ---------------- 一键绑定本站 ----------------
+   *
+   * 为什么要它：原来装完扩展还得去「选项」页手打一遍域名，忘了就一直是 360P。
+   * 现在这里点一下就完事。
+   *
+   * 为什么要问后台「绑的是谁」：装了扩展不等于绑了本站，
+   * 只有绑过本站（或本机调试地址）它才肯替我们取流。
+   */
+  function 问后台(要, 附加) {
+    return new Promise(function (解决) {
+      var 序号 = "P" + Date.now() + Math.random().toString(36).slice(2, 7);
+      var 等 = setTimeout(function () {
+        window.removeEventListener("message", 收);
+        解决(null);
+      }, 6000);
+      function 收(事) {
+        if (!事.data || 事.data.类型 !== "梦夏手账:答" || 事.data.序号 !== 序号) return;
+        clearTimeout(等);
+        window.removeEventListener("message", 收);
+        解决(事.data);
+      }
+      window.addEventListener("message", 收);
+      var 包 = { 类型: "梦夏手账:问", 序号: 序号, 要: 要 };
+      if (附加) for (var k in 附加) 包[k] = 附加[k];
+      // 页面常在「空间」的 iframe 里，桥在顶层窗口上，所以发给顶层；
+      // 顶层就是自己的话（直接打开这个页面）发给自己。
+      try {
+        (window.top || window).postMessage(包, location.origin);
+      } catch (e) {
+        window.postMessage(包, location.origin);
+      }
+    });
+  }
+
+  function 查绑定() {
+    问后台("状态").then(function (答) {
+      var 结 = (答 && 答.结果) || {};
+      var 已绑 = 结.站点 || "";
+      var 本站 = location.origin;
+      if (已绑 && 已绑 === 本站) {
+        认站.hidden = true;
+        底字.textContent = "扩展已绑定本站（v" + 版号() + "），放映室会自动走直连。";
+        return;
+      }
+      if (已绑 && 已绑 !== 本站) {
+        认站.hidden = true;
+        底字.textContent = "扩展已绑定别的站点（" + 已绑 + "）。要换成本站，"
+          + "去插件的「选项」里改一下。";
+        return;
+      }
+      // 没绑（或是旧版扩展没这个字段）：把一键按钮亮出来
+      认站.hidden = false;
+      底字.textContent = "还差一步：点右边这个按钮，允许扩展在本站工作。";
+    });
+  }
+
+  function 版号() {
+    try { return 顶层根().getAttribute("data-梦夏手账-版") || "?"; } catch (e) { return "?"; }
+  }
+
+  认站.addEventListener("click", function () {
+    认站.setAttribute("disabled", "disabled");
+    认站.textContent = "正在绑定…";
+    问后台("认本站").then(function (答) {
+      认站.removeAttribute("disabled");
+      var 结 = (答 && 答.结果) || {};
+      if (结.好) {
+        认站.hidden = true;
+        认站.textContent = "一键允许本站";
+        底.className = "底 好";
+        底字.textContent = "绑定好了。回放映室点开映，就是 1080P 直连。";
+        return;
+      }
+      认站.textContent = "一键允许本站";
+      底.className = "底 差";
+      底字.textContent = "没绑上：" + (结.错 || "扩展没回话，刷新页面再试");
+    });
+  });
 
   // 刚装完扩展时浏览器不会刷新已打开的页面，所以装完要手动刷一下才认得到。
   // 这里给一句明确的话，别让人猜。
